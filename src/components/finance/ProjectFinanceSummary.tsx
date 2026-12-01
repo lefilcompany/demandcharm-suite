@@ -14,16 +14,16 @@ import { cn } from "@/lib/utils";
 import { formatBRL, formatPct, resultTone } from "@/lib/finance/engine";
 import { projectResult, type ProjectMonth } from "@/lib/finance/projectRollup";
 import { fmtHours } from "@/lib/finance/timeSlices";
-import { computeDre, type Dre, type DreMonth } from "@/lib/finance/dre";
+import { computeDre, resolveRateSource, revenueDeductions, type Dre, type DreMonth, type Deductions, type RateRow } from "@/lib/finance/dre";
 
 type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean };
-function dreRows(d: Dre, taxRate: number, hours: number, months: DreMonth[]): DreRow[] {
+function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth[]): DreRow[] {
   const x = d.values;
   const contracts = months.reduce((a, m) => a + (Number(m.gross) > 0 ? 1 : 0), 0);
   const active = months.length ? Number(months[months.length - 1].active_projects ?? 0) : 0;
   return [
     { l: "Receita bruta", v: x.gross, sign: "+", h: `Contratos do projeto distribuídos por mês (${contracts} ${contracts === 1 ? "mês com receita" : "meses com receita"}).` },
-    { l: `Deduções (impostos · ${formatPct(taxRate)})`, v: x.tax, sign: "−", h: "Receita bruta × alíquota vigente da competência." },
+    { l: `Deduções sobre a receita · ${ded.weightedRate == null ? "—" : formatPct(ded.weightedRate)}${ded.distinctRates > 1 ? " (média)" : ""}`, v: x.tax, sign: "−", h: deductionHint(ded) },
     { l: "Receita líquida", v: x.net, sign: "=", total: true, h: "Receita bruta menos deduções." },
     { l: `Pessoal dedicado · ${d.peopleDedicated} ${d.peopleDedicated === 1 ? "pessoa" : "pessoas"}`, v: x.staffDedicated, sign: "−", h: "Custo mensal de quem está alocado só neste projeto." },
     { l: `Pessoal compartilhado · ${d.peopleShared} ${d.peopleShared === 1 ? "pessoa" : "pessoas"}`, v: x.staffShared, sign: "−", h: `Parcela de quem atua em vários projetos (custo dividido igualmente entre eles). Total de ${fmtHours(hours)} contratadas.` },
@@ -59,7 +59,10 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange }: { projec
   const m0 = q.data?.[0];
   const single = from === to;
   const closedCount = (q.data ?? []).filter((m) => m.period_status !== "open").length;
-  const taxRate = single && m0 ? Number(m0.tax_rate) : r && r.gross > 0 ? r.tax / r.gross : Number(m0?.tax_rate ?? 0);
+  const rh = useRateHistory(projectId);
+  const ded = revenueDeductions(((q.data ?? []) as DreMonth[]).map((m) => ({
+    ...m, source: rh.data ? resolveRateSource(m.competence, m.period_status !== "open", rh.data.preset, rh.data.team) : undefined,
+  })));
   const dre = q.data && q.data.length ? computeDre(q.data as DreMonth[]) : null;
   const adjustments = (q.data ?? []).flatMap((m) => m.adjustments ?? []);
 
@@ -103,7 +106,7 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange }: { projec
             <div className="px-4 py-3 sm:px-5">
               <OpsLabel>DRE gerencial</OpsLabel>
               <dl className="mt-1.5 text-sm">
-                {dreRows(dre!, taxRate, r.totals.hours, (q.data ?? []) as DreMonth[]).map((row) => (
+                {dreRows(dre!, ded, r.totals.hours, (q.data ?? []) as DreMonth[]).map((row) => (
                   <div key={row.l} className={cn("flex items-center gap-2 py-1",
                     row.total && "border-t border-ops-ink-foreground/15 mt-1 pt-1.5 font-semibold",
                     !row.total && row.v === 0 && "text-ops-ink-foreground/40")}>
@@ -123,6 +126,12 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange }: { projec
           )}
           {(q.data ?? []).every((m) => m.board_ids.length === 0) && <p className="px-4 pb-3 text-xs text-ops-ink-foreground/70">Nenhum quadro vinculado no período.</p>}
         </section>
+      )}
+      {ded.missing.length > 0 && (
+        <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          Alíquota não definida para {ded.missing.map((m) => m.split("-").reverse().join("/")).join(", ")}. As deduções desses meses ficam zeradas até o gestor financeiro cadastrar a alíquota em Configurações Gerais.
+        </p>
       )}
       {adjustments.length > 0 && (
         <div className="rounded-lg border text-sm">
@@ -145,9 +154,36 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange }: { projec
   );
 }
 
+const SRC_LABEL = (k: string, since: string | null) =>
+  k === "closed" ? "alíquota do fechamento" : k === "missing" ? "sem alíquota definida"
+  : `${k === "preset" ? "perfil do projeto" : "valores da equipe"}${since ? ` desde ${since.split("-").reverse().join("/")}` : ""}`;
+function deductionHint(d: Deductions): string {
+  const lines = d.months.filter((m) => m.gross > 0).map((m) =>
+    `${m.competence.split("-").reverse().join("/")}: ${m.rate == null ? "—" : formatPct(m.rate)} (${SRC_LABEL(m.source.kind, m.source.since)}) → ${formatBRL(m.tax)}`);
+  return `Receita bruta × alíquota gerencial vigente em cada mês. Tributos sobre o lucro não entram aqui.${d.distinctRates > 1 ? " Alíquotas diferentes no período: a % mostrada é a média ponderada." : ""}\n${lines.join("\n")}`;
+}
+
+function useRateHistory(projectId: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["project-rate-history", projectId, user?.id],
+    enabled: !!user && !!projectId,
+    queryFn: async () => {
+      const { data: p, error } = await supabase.from("projects").select("team_id, finance_preset_id").eq("id", projectId).single();
+      if (error) throw error;
+      const [team, preset] = await Promise.all([
+        supabase.from("finance_team_defaults").select("valid_from, tax_rate").eq("team_id", p.team_id),
+        p.finance_preset_id ? supabase.from("finance_project_settings").select("valid_from, tax_rate").eq("project_id", projectId) : Promise.resolve({ data: null, error: null }),
+      ]);
+      if (team.error) throw team.error;
+      return { team: (team.data ?? []) as RateRow[], preset: (preset.data ?? null) as RateRow[] | null };
+    },
+  });
+}
+
 const hint = (t: string) => (
   <Tooltip><TooltipTrigger asChild><button type="button" className="text-ops-ink-foreground/60 hover:text-ops-ink-foreground" aria-label="Explicação"><Info className="h-3 w-3" /></button></TooltipTrigger>
-    <TooltipContent className="max-w-[15rem] text-xs leading-snug">{t}</TooltipContent></Tooltip>
+    <TooltipContent className="max-w-[18rem] whitespace-pre-line text-xs leading-snug">{t}</TooltipContent></Tooltip>
 );
 
 const ADJ_LABEL: Record<string, string> = {

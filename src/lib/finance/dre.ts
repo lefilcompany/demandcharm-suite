@@ -57,3 +57,42 @@ export function computeDre(months: DreMonth[]): Dre {
     peopleDedicated: pd, peopleShared: ps, undetailedMonths: undetailed,
   };
 }
+
+// ---- 1.0-02: deduções sobre a receita por competência ----
+export type RateRow = { valid_from: string; tax_rate: number | null };
+export type RateSource = { kind: "closed" | "preset" | "team" | "missing"; since: string | null };
+
+/** Espelha _finance_project_rates: perfil do projeto (vigente ≤ mês, senão o mais antigo), senão padrão da equipe ≤ mês. */
+export function resolveRateSource(comp: string, closed: boolean, preset: RateRow[] | null, team: RateRow[]): RateSource {
+  if (closed) return { kind: "closed", since: null };
+  const m = comp.substring(0, 7);
+  const pick = (rows: RateRow[]) => {
+    const s = rows.filter((r) => r.tax_rate != null).sort((a, b) => a.valid_from.localeCompare(b.valid_from));
+    return s.filter((r) => r.valid_from.substring(0, 7) <= m).pop() ?? null;
+  };
+  if (preset && preset.length) {
+    const s = [...preset].filter((r) => r.tax_rate != null).sort((a, b) => a.valid_from.localeCompare(b.valid_from));
+    const p = s.filter((r) => r.valid_from.substring(0, 7) <= m).pop() ?? s[0];
+    if (p) return { kind: "preset", since: p.valid_from.substring(0, 7) };
+  }
+  const t = pick(team);
+  return t ? { kind: "team", since: t.valid_from.substring(0, 7) } : { kind: "missing", since: null };
+}
+
+export interface DeductionMonth { competence: string; gross: number; rate: number | null; tax: number; net: number; source: RateSource }
+export interface Deductions { gross: number; tax: number; net: number; weightedRate: number | null; distinctRates: number; months: DeductionMonth[]; missing: string[] }
+
+export function revenueDeductions(months: (DreMonth & { source?: RateSource })[]): Deductions {
+  let g = 0, t = 0;
+  const rates = new Set<number>();
+  const out: DeductionMonth[] = months.map((m) => {
+    const gross = c(m.gross), tax = c(m.tax);
+    g += gross; t += tax;
+    const source = m.source ?? { kind: "team", since: null };
+    const rate = source.kind === "missing" ? null : m.tax_rate == null ? null : Number(m.tax_rate);
+    if (rate != null && gross > 0) rates.add(rate);
+    return { competence: m.competence.substring(0, 7), gross: gross / 100, rate, tax: tax / 100, net: (gross - tax) / 100, source };
+  });
+  const missing = out.filter((m) => m.gross > 0 && (m.rate == null || m.source.kind === "missing")).map((m) => m.competence);
+  return { gross: g / 100, tax: t / 100, net: (g - t) / 100, weightedRate: g > 0 ? t / g : null, distinctRates: rates.size, months: out, missing };
+}

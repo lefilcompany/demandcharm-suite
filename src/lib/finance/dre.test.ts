@@ -38,3 +38,28 @@ describe("computeDre", () => {
     expect(d.values.managerialResult).toBe(projectResult([base]).result);
   });
 });
+
+import { resolveRateSource, revenueDeductions } from "./dre";
+describe("revenueDeductions (1.0-02)", () => {
+  const mk = (competence: string, gross: number, rate: number, extra: object = {}) =>
+    ({ competence: `${competence}-01`, gross, tax: gross * rate, tax_rate: rate, period_status: "open", ...extra }) as any;
+  it("R$ 30.000 × 12% → dedução 3.600, líquida 26.400", () => {
+    const d = revenueDeductions([mk("2026-03", 30000, 0.12)]);
+    expect(d.tax).toBe(3600); expect(d.net).toBe(26400); expect(d.weightedRate).toBeCloseTo(0.12);
+  });
+  it("alíquotas diferentes por mês usam média ponderada", () => {
+    const d = revenueDeductions([mk("2026-01", 10000, 0.1), mk("2026-02", 30000, 0.2)]);
+    expect(d.tax).toBe(7000); expect(d.weightedRate).toBeCloseTo(0.175); expect(d.distinctRates).toBe(2);
+  });
+  it("mês sem alíquota vigente é sinalizado", () => {
+    const d = revenueDeductions([{ ...mk("2026-01", 5000, 0), source: { kind: "missing", since: null } }]);
+    expect(d.missing).toEqual(["2026-01"]);
+  });
+  it("vigência: usa o padrão da equipe válido no mês; mês fechado usa o fechamento", () => {
+    const team = [{ valid_from: "2026-01-01", tax_rate: 0.1 }, { valid_from: "2026-06-01", tax_rate: 0.15 }];
+    expect(resolveRateSource("2026-03-01", false, null, team)).toEqual({ kind: "team", since: "2026-01" });
+    expect(resolveRateSource("2026-07-01", false, null, team)).toEqual({ kind: "team", since: "2026-06" });
+    expect(resolveRateSource("2025-12-01", false, null, team).kind).toBe("missing");
+    expect(resolveRateSource("2026-07-01", true, null, team).kind).toBe("closed");
+  });
+});
