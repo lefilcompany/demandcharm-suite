@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Power } from "lucide-react";
+import { HeartHandshake, Power } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -62,8 +62,8 @@ export function useProjectStatusToggle(onDone?: () => void) {
           <AlertDialogTitle>{next === "inactive" ? `Inativar "${target?.name}"?` : `Ativar "${target?.name}"?`}</AlertDialogTitle>
           <AlertDialogDescription>
             {next === "inactive"
-              ? "Os quadros do projeto ficam somente leitura para todos: não será possível criar demandas, abrir solicitações, mudar etapas nem contar tempo. Timers em andamento serão parados, e o projeto deixa de dividir os custos da equipe a partir do próximo mês. Quadros que também estão em outro projeto ativo continuam funcionando."
-              : "Os quadros voltam a funcionar normalmente e o projeto volta a dividir os custos da equipe."}
+              ? "Os quadros do projeto ficam somente leitura para todos: não será possível criar demandas, abrir solicitações, mudar etapas nem contar tempo. Timers em andamento serão parados, e o projeto recebe custos da equipe só pelos dias em que esteve ativo no mês. Quadros que também estão em outro projeto ativo continuam funcionando."
+              : "Os quadros voltam a funcionar normalmente e o projeto volta a dividir os custos da equipe, proporcional aos dias ativos no mês."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -90,6 +90,63 @@ export function ProjectStatusButton({ project, onDone }: { project: { id: string
         <span className="hidden md:inline text-xs font-medium text-muted-foreground">{active ? "Inativar projeto" : "Ativar projeto"}</span>
       </button>
       {dialog}
+    </>
+  );
+}
+
+/** Selo discreto de projeto pró-bono (fora da divisão dos custos gerais). */
+export function ProBonoBadge({ proBono, className }: { proBono?: boolean | null; className?: string }) {
+  if (!proBono) return null;
+  return (
+    <span title="Projeto pró-bono: não recebe parte dos custos fixos, operacionais e administrativos"
+      className={cn("inline-flex h-5 shrink-0 items-center rounded-full border border-border bg-muted/70 px-2 text-[11px] font-semibold uppercase leading-none tracking-[0.08em] text-muted-foreground", className)}>
+      Pró-bono
+    </span>
+  );
+}
+
+/** Liga/desliga pró-bono (servidor confere dono / gestor de projetos e registra a mudança). */
+export function ProjectProBonoButton({ project }: { project: { id: string; name: string; is_pro_bono?: boolean | null } }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const on = !!project.is_pro_bono;
+  const run = async () => {
+    setBusy(true);
+    const { error } = await supabase.rpc("set_project_pro_bono" as any, { _project_id: project.id, _pro_bono: !on });
+    setBusy(false);
+    if (error) {
+      toast({ title: String(error.message).includes("FORBIDDEN") ? "Só o dono da equipe ou o gestor de projetos pode fazer isso." : "Não foi possível alterar o projeto.", variant: "destructive" });
+      return;
+    }
+    toast({ title: on ? "Projeto deixou de ser pró-bono" : "Projeto marcado como pró-bono" });
+    setOpen(false);
+    for (const k of ["demand-folders", "finance-table", "project-finance", "project-finance-config"]) qc.invalidateQueries({ queryKey: [k] });
+  };
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}
+        className="flex items-center gap-1.5 p-2 md:px-3 md:py-1.5 rounded-lg border border-border/60 hover:bg-muted/60 transition-colors">
+        <HeartHandshake className="h-4 w-4 text-muted-foreground" />
+        <span className="hidden md:inline text-xs font-medium text-muted-foreground">{on ? "Tirar pró-bono" : "Marcar pró-bono"}</span>
+      </button>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{on ? `"${project.name}" deixa de ser pró-bono?` : `Marcar "${project.name}" como pró-bono?`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {on
+                ? "O projeto volta a receber parte dos custos fixos, operacionais e administrativos nos meses em aberto."
+                : "O projeto deixa de receber parte dos custos fixos, operacionais e administrativos; os demais projetos ativos dividem tudo. Meses já fechados não mudam."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={(e) => { e.preventDefault(); run(); }} disabled={busy}>{on ? "Tirar pró-bono" : "Marcar pró-bono"}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

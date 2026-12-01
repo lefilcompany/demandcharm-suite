@@ -14,6 +14,7 @@ export interface ProjectStaff {
   performanceId: string;
   userIds: string[];
   presetId?: string | null;
+  proBono?: boolean;
 }
 
 interface CreateFolderDialogProps {
@@ -70,14 +71,15 @@ export function CreateFolderDialog({
 
   const { data: presets = [] } = useFinancePresets(needsStaff ? teamId : null);
   const [presetId, setPresetId] = useState("");
-  useEffect(() => { if (open) setPresetId(""); }, [open]);
+  const [proBono, setProBono] = useState(false);
+  useEffect(() => { if (open) { setPresetId(""); setProBono(false); } }, [open]);
   const effectivePreset = presetId || presets.find((p) => p.is_default)?.id || "";
   const canSubmit = !!name.trim() && (!needsStaff || (!!performanceId && selected.size > 0));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    onConfirm(name.trim(), color, needsStaff ? { performanceId, userIds: [...selected], presetId: effectivePreset || null } : undefined);
+    onConfirm(name.trim(), color, needsStaff ? { performanceId, userIds: [...selected], presetId: effectivePreset || null, proBono } : undefined);
     onOpenChange(false);
   };
 
@@ -118,6 +120,14 @@ export function CreateFolderDialog({
                 </SelectContent>
               </Select>
             </div>
+          )}
+
+          {needsStaff && (
+            <label className="flex items-start gap-2 rounded-lg border p-3 text-sm cursor-pointer">
+              <Checkbox checked={proBono} onCheckedChange={(v) => setProBono(v === true)} aria-label="Projeto pró-bono" className="mt-0.5" />
+              <span><span className="font-medium">Projeto pró-bono</span>
+                <span className="block text-xs text-muted-foreground">Não recebe parte dos custos fixos, operacionais e administrativos da equipe.</span></span>
+            </label>
           )}
 
           {needsStaff && (

@@ -19,7 +19,7 @@ import { useBoards } from "@/hooks/useBoards";
 import { useFinanceAccess } from "@/hooks/useFinance";
 import { useQuery } from "@tanstack/react-query";
 import { Power } from "lucide-react";
-import { ProjectStatusBadge, useProjectStatusToggle } from "@/components/projects/ProjectStatusControl";
+import { ProBonoBadge, ProjectStatusBadge, useProjectStatusToggle } from "@/components/projects/ProjectStatusControl";
 import { supabase } from "@/integrations/supabase/client";
 import { CreateFolderDialog, type ProjectStaff } from "@/components/CreateFolderDialog";
 import { FolderShareDialog } from "@/components/FolderShareDialog";
@@ -356,7 +356,7 @@ function ProjectCard({ project, performance, staffIds, boardNames, memberMap, ow
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="font-semibold text-foreground truncate">{project.name}</h3>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><ProjectStatusBadge status={project.status} />Criado em {createdDate}</p>
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><ProjectStatusBadge status={project.status} /><ProBonoBadge proBono={project.is_pro_bono} />Criado em {createdDate}</p>
           </div>
         </div>
 

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { ProjectStatusBadge, ProjectStatusButton } from "@/components/projects/ProjectStatusControl";
+import { ProBonoBadge, ProjectStatusBadge, ProjectStatusButton } from "@/components/projects/ProjectStatusControl";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useParams, useNavigate } from "react-router-dom";
 import { openDemandOnAuxClick } from "@/lib/demandAuxClick";
@@ -274,6 +274,7 @@ export default function FolderDetail() {
           )}
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
             <ProjectStatusBadge status={folder.status} />
+            <ProBonoBadge proBono={folder.is_pro_bono} />
             {filteredDemands.length} {filteredDemands.length === 1 ? "demanda" : "demandas"}
             {groupedByBoard.length > 0 && ` em ${groupedByBoard.length} ${groupedByBoard.length === 1 ? "quadro" : "quadros"}`}
           </p>

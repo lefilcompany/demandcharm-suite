@@ -12,7 +12,12 @@ import { OpsLabel } from "@/components/ops/OpsParts";
 import { formatBRL } from "@/lib/finance/engine";
 import { TeamCostsHistory } from "./TeamCostsHistory";
 import { useFinanceMutation } from "@/hooks/useFinance";
-import { shareAll, TEAM_COST_HINT, TEAM_COST_LABEL, TEAM_COST_TYPES, TeamCostType } from "@/lib/finance/projectShare";
+import { TEAM_COST_HINT, TEAM_COST_LABEL, TEAM_COST_TYPES, TeamCostType } from "@/lib/finance/projectShare";
+
+type ShareProject = { id: string; name: string; days: number; weight: number; fixa: number; operacional: number; administrativa: number; total: number };
+type ShareData = { active_projects: number; days_in_month: number; projects: ShareProject[]; pro_bono: { id: string; name: string }[];
+  unallocated: Record<TeamCostType, number>; fixa: number; operacional: number; administrativa: number };
+const round2 = (v: number) => Math.round(v * 100) / 100;
 
 const ICON: Record<TeamCostType, typeof Building2> = { fixa: Building2, operacional: Wrench, administrativa: Briefcase };
 
@@ -28,7 +33,7 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_team_cost_share" as any, { _team_id: teamId, _competence: `${month}-01` });
       if (error) throw error;
-      return data as { active_projects: number; projects: { id: string; name: string }[]; fixa: number; operacional: number; administrativa: number };
+      return data as ShareData;
     },
   });
   const [editing, setEditing] = useState<TeamCostType | null>(null);
@@ -45,8 +50,10 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
   const d = share.data!;
   const costs = { fixa: Number(d.fixa), operacional: Number(d.operacional), administrativa: Number(d.administrativa) };
   const n = Number(d.active_projects);
-  const { parts, totalPerProject } = shareAll(costs, n);
-  const total = costs.fixa + costs.operacional + costs.administrativa;
+  const total = round2(costs.fixa + costs.operacional + costs.administrativa);
+  const distributed = round2(d.projects.reduce((acc, p) => acc + Number(p.total), 0));
+  const unallocated = round2(TEAM_COST_TYPES.reduce((acc, t) => acc + Number(d.unallocated?.[t] ?? 0), 0));
+  const diff = round2(total - distributed - unallocated);
 
   return (
     <div className="space-y-4">
@@ -81,29 +88,37 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
         })}
       </div>
 
-      <section className="rounded-xl bg-ops-ink text-ops-ink-foreground p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div><OpsLabel>Rateio por projeto ativo</OpsLabel><div className="font-ops-display text-3xl font-semibold tabular-nums">{formatBRL(totalPerProject)}</div>
-            <p className="text-xs opacity-70">{formatBRL(total)} ÷ {n} {n === 1 ? "projeto ativo" : "projetos ativos"}</p></div>
+      <section className="rounded-xl bg-ops-ink text-ops-ink-foreground p-4 sm:p-5 space-y-4" aria-label="Conferência do rateio">
+        <div className="grid gap-4 sm:grid-cols-4">
+          <div><OpsLabel>Custo de origem</OpsLabel><div className="font-ops-display text-2xl font-semibold tabular-nums">{formatBRL(total)}</div></div>
+          <div><OpsLabel>Distribuído</OpsLabel><div className="font-ops-display text-2xl font-semibold tabular-nums">{formatBRL(distributed)}</div>
+            <p className="text-xs opacity-70">{n} {n === 1 ? "projeto" : "projetos"}, pelos dias ativos</p></div>
+          <div><OpsLabel>Não distribuído</OpsLabel><div className={`font-ops-display text-2xl font-semibold tabular-nums ${unallocated > 0 ? "text-primary" : ""}`}>{formatBRL(unallocated)}</div></div>
+          <div><OpsLabel>Diferença</OpsLabel><div className="font-ops-display text-2xl font-semibold tabular-nums">{formatBRL(diff)}</div>
+            <p className="text-xs opacity-70">{diff === 0 ? "Soma confere com a origem" : "Soma não confere"}</p></div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm tabular-nums">
-            <thead><tr className="text-left text-xs opacity-70"><th className="py-1 font-medium">Custo</th><th className="py-1 font-medium text-right">Total</th><th className="py-1 font-medium text-right">÷ projetos</th><th className="py-1 font-medium text-right">Por projeto</th></tr></thead>
-            <tbody>{parts.map((p) => (
-              <tr key={p.type} className="border-t border-ops-ink-foreground/10"><td className="py-1.5">{TEAM_COST_LABEL[p.type]}</td><td className="text-right">{formatBRL(p.total)}</td><td className="text-right">{n}</td><td className="text-right font-semibold">{formatBRL(p.perProject)}</td></tr>
-            ))}</tbody>
-          </table>
-        </div>
-        {n === 0 ? <p className="text-xs text-primary">Nenhum projeto ativo com gestão financeira: os custos não estão sendo divididos.</p> : (
-          <div><OpsLabel>Projetos que dividem os custos</OpsLabel>
-            <ul className="mt-1 flex flex-wrap gap-1.5">{d.projects.map((p) => <li key={p.id} className="rounded-full bg-ops-ink-foreground/10 px-2.5 py-0.5 text-xs">{p.name}</li>)}</ul></div>
+        {n === 0 ? <p className="text-xs text-primary">Nenhum projeto ativo com gestão financeira neste mês: o valor fica como não distribuído.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm tabular-nums">
+              <thead><tr className="text-left text-xs opacity-70"><th className="py-1 font-medium">Projeto</th><th className="py-1 font-medium text-right">Dias ativos</th>
+                {TEAM_COST_TYPES.map((t) => <th key={t} className="py-1 font-medium text-right">{TEAM_COST_LABEL[t]}</th>)}<th className="py-1 font-medium text-right">Total</th></tr></thead>
+              <tbody>{d.projects.map((p) => (
+                <tr key={p.id} className="border-t border-ops-ink-foreground/10"><td className="py-1.5">{p.name}</td><td className="text-right">{p.days}/{d.days_in_month}</td>
+                  {TEAM_COST_TYPES.map((t) => <td key={t} className="text-right">{formatBRL(Number(p[t]))}</td>)}<td className="text-right font-semibold">{formatBRL(Number(p.total))}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+        {d.pro_bono?.length > 0 && (
+          <div><OpsLabel>Pró-bono (fora do rateio)</OpsLabel>
+            <ul className="mt-1 flex flex-wrap gap-1.5">{d.pro_bono.map((p) => <li key={p.id} className="rounded-full bg-ops-ink-foreground/10 px-2.5 py-0.5 text-xs">{p.name}</li>)}</ul></div>
         )}
       </section>
 
       <TeamCostsHistory teamId={teamId} />
 
       <p className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        O custo das pessoas (RH) entra pelas horas gastas em cada projeto, usando a hora/homem. Marketing e comercial não entram nos custos dos projetos. Inativar um projeto aumenta a parte dos que continuam ativos a partir daquele mês.</p>
+        O custo das pessoas (RH) entra pelas horas gastas em cada projeto, usando a hora/homem. Marketing e comercial não entram nos custos dos projetos. Cada projeto recebe pelos dias em que esteve ativo no mês; projetos pró-bono ficam fora. Meses fechados não mudam.</p>
     </div>
   );
 }

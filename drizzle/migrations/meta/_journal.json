@@ -540,6 +540,13 @@
       "when": 1796130394774,
       "tag": "0076_project_direct_costs_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796132120092,
+      "tag": "0077_indirect_cost_prorata_pro_bono",
+      "breakpoints": true
     }
   ]
 }

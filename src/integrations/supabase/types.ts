@@ -4262,6 +4262,7 @@ export type Database = {
           finance_preset_id: string | null
           id: string
           integration_key: string
+          is_pro_bono: boolean
           name: string
           performance_id: string | null
           source_scenario_id: string | null
@@ -4280,6 +4281,7 @@ export type Database = {
           finance_preset_id?: string | null
           id?: string
           integration_key?: string
+          is_pro_bono?: boolean
           name: string
           performance_id?: string | null
           source_scenario_id?: string | null
@@ -4297,6 +4299,7 @@ export type Database = {
           finance_preset_id?: string | null
           id?: string
           integration_key?: string
+          is_pro_bono?: boolean
           name?: string
           performance_id?: string | null
           source_scenario_id?: string | null
@@ -5828,6 +5831,10 @@ export type Database = {
           team_cost: number
         }[]
       }
+      _finance_project_active_days: {
+        Args: { _comp: string; _project_id: string }
+        Returns: number
+      }
       _finance_project_month: {
         Args: { _competence: string; _project_id: string }
         Returns: Json
@@ -6714,6 +6721,10 @@ export type Database = {
           _project_id: string
           _user_id: string
         }
+        Returns: undefined
+      }
+      set_project_pro_bono: {
+        Args: { _pro_bono: boolean; _project_id: string }
         Returns: undefined
       }
       set_project_staff: {
