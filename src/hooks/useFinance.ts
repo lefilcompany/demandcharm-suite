@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { RateVersion } from "@/lib/finance/memberRate";
 import { useAuth } from "@/lib/auth";
 
 export type FinancePermission =
@@ -145,6 +146,23 @@ export function useMemberRates(teamId: string | null, enabled = true) {
       const { data, error } = await supabase.from("finance_member_rates").select("*").eq("team_id", teamId!).order("updated_at", { ascending: false });
       if (error) throw error;
       return ((data ?? []) as any[]).map((r) => ({ ...r, monthly_cost: Number(r.monthly_cost), productive_hours: Number(r.productive_hours) })) as MemberRate[];
+    },
+  });
+}
+
+/** Dated per-person cost versions (1.0-06): each one is valid from its month until the next. */
+export function useMemberRateVersions(teamId: string | null, userId: string | null) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["finance-table", "finance_member_rate_versions", teamId, user?.id, userId],
+    enabled: !!teamId && !!user && !!userId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("finance_member_rate_versions").select("*")
+        .eq("team_id", teamId!).eq("user_id", userId!).order("valid_from", { ascending: false });
+      if (error) throw error;
+      const n = (v: unknown) => Number(v ?? 0);
+      return ((data ?? []) as any[]).map((r) => ({ ...r, salary: n(r.salary), charges: n(r.charges), benefits: n(r.benefits),
+        hourly_rate: n(r.hourly_rate), productive_hours: n(r.productive_hours), monthly_cost: n(r.monthly_cost) })) as RateVersion[];
     },
   });
 }

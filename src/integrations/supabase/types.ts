@@ -2476,6 +2476,69 @@ export type Database = {
           },
         ]
       }
+      finance_member_rate_versions: {
+        Row: {
+          benefits: number
+          charges: number
+          created_at: string
+          created_by: string | null
+          hourly_rate: number
+          id: string
+          input_mode: string
+          monthly_cost: number | null
+          notes: string | null
+          productive_hours: number
+          salary: number
+          team_id: string
+          updated_at: string
+          user_id: string
+          valid_from: string
+        }
+        ComputedFields: never
+        Insert: {
+          benefits?: number
+          charges?: number
+          created_at?: string
+          created_by?: string | null
+          hourly_rate?: number
+          id?: string
+          input_mode?: string
+          monthly_cost?: never
+          notes?: string | null
+          productive_hours: number
+          salary?: number
+          team_id: string
+          updated_at?: string
+          user_id: string
+          valid_from: string
+        }
+        Update: {
+          benefits?: number
+          charges?: number
+          created_at?: string
+          created_by?: string | null
+          hourly_rate?: number
+          id?: string
+          input_mode?: string
+          monthly_cost?: never
+          notes?: string | null
+          productive_hours?: number
+          salary?: number
+          team_id?: string
+          updated_at?: string
+          user_id?: string
+          valid_from?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_member_rate_versions_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_member_rates: {
         Row: {
           created_at: string
@@ -6092,6 +6155,10 @@ export type Database = {
       finance_delete_contract: {
         Args: { _contract_id: string }
         Returns: number
+      }
+      finance_freeze_member_costs: {
+        Args: { _month: string; _team_id: string }
+        Returns: undefined
       }
       finance_pending_demands: {
         Args: { _competence: string; _team_id: string }
