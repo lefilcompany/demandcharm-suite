@@ -145,3 +145,8 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] Faturamento geral da equipe no topo de "Por projeto": total do mês (bruto, NF, líquido) + lista por projeto, com linha "Sem projeto" para lançamentos antigos.
 - [x] Ao criar um projeto, dono e gestores financeiros recebem aviso in-app e e-mail para configurar o faturamento; quem criou não recebe.
 - [x] Conferido na tela: cartão do total, abas Faturamento e Configuração do projeto, aviso no sino e e-mail enviado (log do envio) — dados de teste apagados.
+
+## Demandas financeiras — 1.0-08 (rateio de despesas indiretas)
+- [x] Rateio dos custos gerais proporcional aos dias ativos do mês (pró-bono fora, resíduo na maior parte, mês sem elegível = não distribuído).
+- [x] Marcação pró-bono na criação e na tela do projeto, com auditoria; quadro de conferência na aba Custos.
+- [x] Testes do rateio (8) e conferência na tela com dados reais (origem = distribuído, diferença R$ 0,00).
