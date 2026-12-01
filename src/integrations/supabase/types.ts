@@ -2370,10 +2370,14 @@ export type Database = {
           created_at: string
           created_by: string
           description: string
+          direct_category: string | null
           expense_type: string
           hours_weight: number | null
           id: string
+          project_id: string | null
+          supplier: string | null
           team_id: string
+          tech_kind: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -2388,10 +2392,14 @@ export type Database = {
           created_at?: string
           created_by: string
           description: string
+          direct_category?: string | null
           expense_type?: string
           hours_weight?: number | null
           id?: string
+          project_id?: string | null
+          supplier?: string | null
           team_id: string
+          tech_kind?: string | null
           updated_at?: string
         }
         Update: {
@@ -2405,10 +2413,14 @@ export type Database = {
           created_at?: string
           created_by?: string
           description?: string
+          direct_category?: string | null
           expense_type?: string
           hours_weight?: number | null
           id?: string
+          project_id?: string | null
+          supplier?: string | null
           team_id?: string
+          tech_kind?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -2417,6 +2429,13 @@ export type Database = {
             columns: ["board_id"]
             isOneToOne: false
             referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_expenses_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
           {
@@ -6287,6 +6306,22 @@ export type Database = {
       get_project_billing_recipients: {
         Args: { _project_id: string }
         Returns: string[]
+      }
+      get_project_direct_costs: {
+        Args: { _from: string; _project_id: string; _to: string }
+        Returns: {
+          amount: number
+          board_id: string
+          competence: string
+          created_at: string
+          created_by: string
+          description: string
+          direct_category: string
+          id: string
+          legacy: boolean
+          supplier: string
+          tech_kind: string
+        }[]
       }
       get_project_finance_overview: {
         Args: { _from: string; _project_id: string; _to: string }

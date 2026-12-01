@@ -14,9 +14,10 @@ import { cn } from "@/lib/utils";
 import { formatBRL, formatPct, resultTone } from "@/lib/finance/engine";
 import { projectResult, type ProjectMonth } from "@/lib/finance/projectRollup";
 import { fmtHours } from "@/lib/finance/timeSlices";
+import type { DirectCategory } from "@/lib/finance/directCosts";
 import { computeDre, resolveRateSource, revenueDeductions, type Dre, type DreMonth, type Deductions, type RateRow } from "@/lib/finance/dre";
 
-type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean };
+type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean; cat?: DirectCategory };
 function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth[]): DreRow[] {
   const x = d.values;
   const contracts = months.reduce((a, m) => a + (Number(m.gross) > 0 ? 1 : 0), 0);
@@ -28,9 +29,12 @@ function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth[]): Dr
     { l: `Pessoal dedicado · ${d.peopleDedicated} ${d.peopleDedicated === 1 ? "pessoa" : "pessoas"}`, v: x.staffDedicated, sign: "−", h: "Custo mensal de quem está alocado só neste projeto." },
     { l: `Pessoal compartilhado · ${d.peopleShared} ${d.peopleShared === 1 ? "pessoa" : "pessoas"}`, v: x.staffShared, sign: "−", h: `Parcela de quem atua em vários projetos (custo dividido igualmente entre eles). Total de ${fmtHours(hours)} contratadas.` },
     { l: "Custos variáveis", v: x.variable, sign: "−", h: "Percentual de custos variáveis da equipe aplicado à receita bruta." },
-    { l: "Tecnologia", v: x.tech, sign: "−", h: "Despesas diretas dos quadros do projeto com categoria Tecnologia." },
-    { l: "Terceiros", v: x.third, sign: "−", h: "Despesas diretas dos quadros do projeto com categoria Terceiros." },
-    { l: "Outros custos diretos", v: x.otherDirect, sign: "−", h: "Demais despesas lançadas nos quadros do projeto." },
+    { l: "Tecnologia", v: x.tech, sign: "−", cat: "tecnologia", h: "APIs, infraestrutura e licenças. Desenvolvimento da equipe já está no pessoal." },
+    { l: "Terceiros", v: x.third, sign: "−", cat: "terceiros", h: "Fornecedores externos contratados para o projeto." },
+    { l: "Viagens", v: x.travel, sign: "−", cat: "viagens", h: "Deslocamentos, hospedagem e diárias do projeto." },
+    { l: "Eventos", v: x.events, sign: "−", cat: "eventos", h: "Eventos realizados para o projeto." },
+    { l: "Materiais", v: x.materials, sign: "−", cat: "materiais", h: "Materiais comprados para o projeto." },
+    { l: "Outros custos diretos", v: x.otherDirect, sign: "−", cat: "outros", h: "Demais custos lançados no projeto." },
     { l: "Resultado direto", v: x.directResult, sign: "=", total: true, h: "Receita líquida menos os custos diretos." },
     { l: "Rateio indireto", v: x.indirect, sign: "−", h: `Custos fixos, operacionais e administrativos da equipe divididos entre ${active || "os"} projetos ativos.` },
     { l: "Resultado gerencial", v: x.managerialResult, sign: "=", total: true, h: "Resultado direto menos o rateio indireto." },
@@ -51,7 +55,7 @@ export function useProjectFinanceOverview(projectId: string, month: string, toMo
   });
 }
 
-export function ProjectFinanceSummary({ projectId, from, to, onRange }: { projectId: string; from: string; to: string; onRange: (from: string, to: string) => void }) {
+export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory }: { projectId: string; from: string; to: string; onRange: (from: string, to: string) => void; onCategory?: (c: DirectCategory) => void }) {
   const q = useProjectFinanceOverview(projectId, from, to);
   if (q.isError && String((q.error as any)?.message).includes("FORBIDDEN"))
     return <p className="text-sm text-muted-foreground">Você ainda não tem acesso aos números deste projeto. O dono da equipe pode liberar em Configurações da equipe.</p>;
@@ -112,7 +116,9 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange }: { projec
                     !row.total && row.v === 0 && "text-ops-ink-foreground/40")}>
                     <dt className="flex min-w-0 flex-1 items-center gap-1.5">
                       <span className="w-4 shrink-0 text-ops-ink-foreground/50 tabular-nums">{row.sign}</span>
-                      <span className="truncate">{row.l}</span>{hint(row.h)}
+                      {row.cat && onCategory
+                        ? <button type="button" onClick={() => onCategory(row.cat!)} className="truncate underline decoration-dotted underline-offset-2 hover:text-primary" aria-label={`Ver lançamentos de ${row.l}`}>{row.l}</button>
+                        : <span className="truncate">{row.l}</span>}{hint(row.h)}
                     </dt>
                     <dd className={cn("tabular-nums whitespace-nowrap", row.total && resultTone(row.v))}>{formatBRL(row.sign === "−" ? -row.v : row.v)}</dd>
                   </div>

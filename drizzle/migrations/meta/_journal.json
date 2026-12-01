@@ -533,6 +533,13 @@
       "when": 1796129823016,
       "tag": "0075_finance_member_rate_versions",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796130394774,
+      "tag": "0076_project_direct_costs_categories",
+      "breakpoints": true
     }
   ]
 }

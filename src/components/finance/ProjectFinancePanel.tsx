@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LineChart, Receipt, Clock, Tag } from "lucide-react";
+import { LineChart, Receipt, Clock, Tag, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCanManageFinance, useProjectBoards } from "@/hooks/useProjectFinance";
 import { ProjectHoursCosts } from "./ProjectHoursCosts";
@@ -10,10 +10,13 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import type { Scenario } from "@/lib/finance/simulator";
 import { ProjectFinanceSummary } from "./ProjectFinanceSummary";
+import { ProjectDirectCosts } from "./ProjectDirectCosts";
+import type { DirectCategory } from "@/lib/finance/directCosts";
 
 const SECTIONS = [
   { v: "result", label: "Resultado", hint: "Lucro e margem do período", icon: LineChart },
   { v: "revenue", label: "Faturamento", hint: "Contratos do projeto", icon: Receipt },
+  { v: "direct", label: "Custos diretos", hint: "Tecnologia, terceiros, viagens e outros", icon: Wallet },
   { v: "hours", label: "Horas e custos", hint: "Horas contratadas × custo", icon: Clock },
   { v: "price", label: "Proposta simulada", hint: "Valores da simulação de origem", icon: Tag },
 ] as const;
@@ -42,6 +45,7 @@ export function ProjectFinancePanel({ projectId, teamId }: { projectId: string; 
   const [from, setFrom] = useState(competence.substring(0, 7));
   const [to, setTo] = useState(competence.substring(0, 7));
   const [active, setActive] = useState<SectionId>("result");
+  const [costFilter, setCostFilter] = useState<DirectCategory | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Partial<Record<SectionId, HTMLElement | null>>>({});
   const jumping = useRef<number | null>(null);
@@ -127,7 +131,9 @@ export function ProjectFinancePanel({ projectId, teamId }: { projectId: string; 
               </h2>
               <p className="mt-1 pl-8 text-[11px] leading-tight text-muted-foreground">{hint}</p>
             </header>
-            {v === "result" && <ProjectFinanceSummary projectId={projectId} from={from} to={to} onRange={(f, t) => { setFrom(f); setTo(t); }} />}
+            {v === "result" && <ProjectFinanceSummary projectId={projectId} from={from} to={to} onRange={(f, t) => { setFrom(f); setTo(t); }}
+              onCategory={(c) => { setCostFilter(c); jumpTo("direct"); }} />}
+            {v === "direct" && <ProjectDirectCosts projectId={projectId} teamId={teamId} canManage={!!canManage} from={from} to={to} filter={costFilter} onFilter={setCostFilter} />}
             {v === "revenue" && <ProjectRevenue projectId={projectId} teamId={teamId} canManage={!!canManage} />}
             {v === "hours" && <ProjectHoursCosts projectId={projectId} canExport={!!canManage} />}
             {v === "price" && proposal.data && <ProjectScenarioProposal scenario={proposal.data} />}
