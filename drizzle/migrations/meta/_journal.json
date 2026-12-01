@@ -498,6 +498,20 @@
       "when": 1796121282807,
       "tag": "0070_project_dre_breakdown",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796125915126,
+      "tag": "0071_finance_contract_amendments",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796125951882,
+      "tag": "0072_finance_contract_changes_insert",
+      "breakpoints": true
     }
   ]
 }

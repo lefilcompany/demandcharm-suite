@@ -52,3 +52,37 @@ export function contractEnd(startISO: string, duration: number, unit: ContractUn
   else end = new Date(Date.UTC(y, m - 1 + (unit === "months" ? duration : duration * 12), d - 1));
   return end.toISOString().substring(0, 10);
 }
+
+/**
+ * Amendment of a contract (1.0-03). Months before `effectiveFrom` or already closed keep their stored values;
+ * the balance (newTotal − kept) is spread over the remaining open months of the new schedule,
+ * proportionally to splitContract weights, rounding cents to the last month. Mirrors RPC finance_amend_contract.
+ */
+export function amendContract(
+  current: Installment[], closed: Set<string>, newTotal: number, startISO: string, duration: number, unit: ContractUnit, effectiveFrom: string,
+): { kept: Installment[]; rows: Installment[] } {
+  const eff = `${effectiveFrom.substring(0, 7)}-01`;
+  const month = (c: string) => `${c.substring(0, 7)}-01`;
+  const kept = current.filter((r) => month(r.competence) < eff || closed.has(month(r.competence)));
+  const keptMonths = new Set(kept.map((r) => month(r.competence)));
+  const keptCents = kept.reduce((s, r) => s + toCents(r.amount), 0);
+  const balance = toCents(newTotal) - keptCents;
+  if (balance < 0) throw new Error("BALANCE_NEGATIVE");
+  const targets = splitContract(newTotal, startISO, duration, unit).filter((p) => p.competence >= eff && !keptMonths.has(p.competence));
+  if (!targets.length) { if (balance !== 0) throw new Error("NO_OPEN_MONTHS"); return { kept, rows: [] }; }
+  const w = targets.reduce((s, p) => s + toCents(p.amount), 0);
+  let used = 0;
+  const rows = targets.map((p, i) => {
+    const c = i === targets.length - 1 ? balance - used : (w > 0 ? Math.floor((balance * toCents(p.amount)) / w) : 0);
+    used += c;
+    return { competence: p.competence, amount: c / 100 };
+  });
+  return { kept, rows };
+}
+
+/** Sum per month of several contracts (simultaneous and additional), in cents-safe reais. */
+export function sumByMonth(lists: Installment[][]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const l of lists) for (const p of l) m.set(p.competence, (m.get(p.competence) ?? 0) + toCents(p.amount));
+  return new Map([...m].map(([k, c]) => [k, c / 100]));
+}

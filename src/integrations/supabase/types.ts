@@ -2196,6 +2196,58 @@ export type Database = {
           },
         ]
       }
+      finance_contract_changes: {
+        Row: {
+          board_id: string | null
+          changed_by: string
+          contract_id: string
+          created_at: string
+          effective_from: string
+          id: string
+          new_duration: number | null
+          new_total: number | null
+          new_unit: string | null
+          old_duration: number | null
+          old_total: number | null
+          old_unit: string | null
+          project_id: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          board_id?: string | null
+          changed_by: string
+          contract_id: string
+          created_at?: string
+          effective_from: string
+          id?: string
+          new_duration?: number | null
+          new_total?: number | null
+          new_unit?: string | null
+          old_duration?: number | null
+          old_total?: number | null
+          old_unit?: string | null
+          project_id: string
+          team_id: string
+        }
+        Update: {
+          board_id?: string | null
+          changed_by?: string
+          contract_id?: string
+          created_at?: string
+          effective_from?: string
+          id?: string
+          new_duration?: number | null
+          new_total?: number | null
+          new_unit?: string | null
+          old_duration?: number | null
+          old_total?: number | null
+          old_unit?: string | null
+          project_id?: string
+          team_id?: string
+        }
+        Relationships: []
+      }
       finance_demand_attributions: {
         Row: {
           competence: string
@@ -2816,7 +2868,10 @@ export type Database = {
           description: string | null
           gross_amount: number
           id: string
+          parent_contract_id: string | null
           project_id: string | null
+          realized_at: string | null
+          status: string
           tax_rate: number | null
           team_id: string
           updated_at: string
@@ -2835,7 +2890,10 @@ export type Database = {
           description?: string | null
           gross_amount: number
           id?: string
+          parent_contract_id?: string | null
           project_id?: string | null
+          realized_at?: string | null
+          status?: string
           tax_rate?: number | null
           team_id: string
           updated_at?: string
@@ -2853,7 +2911,10 @@ export type Database = {
           description?: string | null
           gross_amount?: number
           id?: string
+          parent_contract_id?: string | null
           project_id?: string | null
+          realized_at?: string | null
+          status?: string
           tax_rate?: number | null
           team_id?: string
           updated_at?: string
@@ -5978,6 +6039,17 @@ export type Database = {
         }
         Returns: string
       }
+      finance_amend_contract: {
+        Args: {
+          _contract_id: string
+          _duration: number
+          _effective_from: string
+          _rows: Json
+          _total: number
+          _unit: string
+        }
+        Returns: undefined
+      }
       finance_api_v1_page: {
         Args: {
           _competence: string
@@ -6006,6 +6078,10 @@ export type Database = {
       finance_close_preview: {
         Args: { _month: string; _team_id: string }
         Returns: Json
+      }
+      finance_delete_contract: {
+        Args: { _contract_id: string }
+        Returns: number
       }
       finance_pending_demands: {
         Args: { _competence: string; _team_id: string }

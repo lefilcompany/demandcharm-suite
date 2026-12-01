@@ -1,7 +1,7 @@
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
+import { Trash2, Pencil, ChevronDown, Check, Lock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { OpsLabel } from "@/components/ops/OpsParts";
 import { formatBRL } from "@/lib/finance/engine";
 import { useFinanceMutation } from "@/hooks/useFinance";
-import { splitContract, contractEnd, periodValue, unitLabel, type ContractUnit } from "@/lib/finance/revenueContract";
+import { splitContract, contractEnd, periodValue, unitLabel, amendContract, type ContractUnit } from "@/lib/finance/revenueContract";
 import { cn } from "@/lib/utils";
 
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) =>
@@ -29,7 +29,9 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
   const { user } = useAuth();
   const { toast } = useToast();
   const today = new Date().toISOString().substring(0, 10);
-  const [f, setF] = useState({ start: today, total: "", duration: "1", unit: "months" as ContractUnit, description: "" });
+  const [f, setF] = useState({ start: today, total: "", duration: "1", unit: "months" as ContractUnit, description: "", parent: "" });
+  const [open, setOpen] = useState<string | null>(null);
+  const [edit, setEdit] = useState<{ key: string; total: string; duration: string; unit: ContractUnit; from: string } | null>(null);
   const dur = Math.max(0, Math.floor(Number(f.duration) || 0));
   const total = Number(f.total) || 0;
   const plan = useMemo(() => (f.start ? splitContract(total, f.start, dur, f.unit) : []), [total, f.start, dur, f.unit]);
@@ -43,12 +45,30 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
       return data as any[];
     },
   });
+  const closedQ = useQuery({
+    queryKey: ["finance-table", "closed-periods", teamId, user?.id],
+    enabled: !!user && !!teamId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("finance_periods").select("competence").eq("team_id", teamId!);
+      if (error) throw error;
+      return new Set((data ?? []).map((r: any) => `${String(r.competence).substring(0, 7)}-01`));
+    },
+  });
+  const closed = closedQ.data ?? new Set<string>();
+  const isClosed = (c: string) => closed.has(`${String(c).substring(0, 7)}-01`);
+  const totals = useMemo(() => {
+    let forecast = 0, realized = 0;
+    for (const r of list.data ?? []) { const c = Math.round(Number(r.gross_amount) * 100); forecast += c; if (r.status === "realized") realized += c; }
+    return { forecast: forecast / 100, realized: realized / 100 };
+  }, [list.data]);
   const groups = useMemo(() => {
     const m = new Map<string, any[]>();
     for (const r of list.data ?? []) { const k = r.contract_id ?? `single:${r.id}`; m.set(k, [...(m.get(k) ?? []), r]); }
     return [...m.entries()].map(([key, rows]) => ({ key, rows, head: rows[0] }))
       .sort((a, b) => String(b.head.contract_start ?? b.head.competence).localeCompare(String(a.head.contract_start ?? a.head.competence)));
   }, [list.data]);
+  const mains = groups.filter((g) => !g.head.parent_contract_id || !groups.some((x) => x.key === g.head.parent_contract_id));
+  const childrenOf = (k: string) => groups.filter((g) => g.head.parent_contract_id === k);
 
   const add = useFinanceMutation(async () => {
     if (!plan.length) throw new Error("INVALID");
@@ -56,17 +76,41 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
     const rows = plan.map((p) => ({
       team_id: teamId!, project_id: projectId, competence: p.competence, gross_amount: p.amount,
       description: f.description || null, created_by: user!.id, contract_id: contractId,
-      contract_total: total, contract_start: f.start, contract_duration: dur, contract_unit: f.unit,
+      contract_total: total, contract_start: f.start, contract_duration: dur, contract_unit: f.unit, parent_contract_id: f.parent || null,
     }));
     const { error } = await supabase.from("finance_revenues").insert(rows as any);
     if (error) throw error;
   });
   const del = useFinanceMutation(async (key: string) => {
-    const q = supabase.from("finance_revenues").delete();
-    const { error } = key.startsWith("single:") ? await q.eq("id", key.slice(7)) : await q.eq("contract_id", key);
+    if (key.startsWith("single:")) {
+      const { error } = await supabase.from("finance_revenues").delete().eq("id", key.slice(7));
+      if (error) throw error;
+      return 0;
+    }
+    const { data, error } = await (supabase.rpc as any)("finance_delete_contract", { _contract_id: key });
+    if (error) throw error;
+    return Number(data) || 0;
+  });
+  const amend = useFinanceMutation(async () => {
+    const g = groups.find((x) => x.key === edit!.key)!;
+    const nd = Math.max(0, Math.floor(Number(edit!.duration) || 0));
+    const cur = g.rows.map((r) => ({ competence: String(r.competence).substring(0, 10), amount: Number(r.gross_amount) }));
+    const { rows } = amendContract(cur, closed, Number(edit!.total) || 0, g.head.contract_start, nd, edit!.unit, `${edit!.from}-01`);
+    const { error } = await (supabase.rpc as any)("finance_amend_contract", {
+      _contract_id: g.key, _total: Number(edit!.total) || 0, _duration: nd, _unit: edit!.unit, _effective_from: `${edit!.from}-01`, _rows: rows,
+    });
     if (error) throw error;
   });
-  const fail = (e: any) => toast({ title: String(e?.message).includes("PERIOD_CLOSED") ? "Há mês já fechado neste contrato; ele não pode ser alterado." : "Não foi possível salvar.", variant: "destructive" });
+  const mark = useFinanceMutation(async ({ id, realized }: { id: string; realized: boolean }) => {
+    const { error } = await (supabase.from("finance_revenues") as any)
+      .update({ status: realized ? "realized" : "forecast", realized_at: realized ? today : null }).eq("id", id);
+    if (error) throw error;
+  });
+  const fail = (e: any) => { const m = String(e?.message);
+    toast({ title: m.includes("PERIOD_CLOSED") ? "Este mês já está fechado e não pode ser alterado."
+      : m.includes("BALANCE_NEGATIVE") ? "O novo valor é menor do que o já lançado nos meses mantidos."
+      : m.includes("NO_OPEN_MONTHS") ? "Não há mês aberto no novo período para receber a diferença."
+      : "Não foi possível salvar.", variant: "destructive" }); };
 
   return (
     <div className="space-y-4 pt-2">
@@ -100,6 +144,15 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
               <Field label="Início"><Input type="date" value={f.start} required aria-label="Início" onChange={(e) => setF({ ...f, start: e.target.value })} className="h-10" /></Field>
             </div>
             <Field label="Descrição"><Input value={f.description} placeholder="Ex.: contrato de manutenção" onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
+            {mains.some((g) => g.head.contract_id) && (
+              <Field label="Tipo">
+                <select aria-label="Tipo de contrato" value={f.parent} onChange={(e) => setF({ ...f, parent: e.target.value })}
+                  className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+                  <option value="">Contrato próprio (simultâneo)</option>
+                  {mains.filter((g) => g.head.contract_id).map((g) => <option key={g.key} value={g.key}>Adicional a: {g.head.description || "Contrato"}</option>)}
+                </select>
+              </Field>
+            )}
           </div>
 
           <aside className="flex flex-col gap-3 border-t bg-muted/30 p-4 lg:border-l lg:border-t-0">
@@ -121,25 +174,65 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
         </form>
       )}
       <section className="space-y-1">
-        <OpsLabel>Faturamento do projeto</OpsLabel>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <OpsLabel>Faturamento do projeto</OpsLabel>
+          {groups.length > 0 && (
+            <p className="text-xs text-muted-foreground">Previsto no contrato <b className="tabular-nums text-foreground">{formatBRL(totals.forecast)}</b> · Realizado <b className="tabular-nums text-foreground">{formatBRL(totals.realized)}</b></p>
+          )}
+        </div>
         {!groups.length ? <p className="text-sm text-muted-foreground">Nenhum faturamento lançado para este projeto.</p> : (
-          <ul className="divide-y rounded-xl border">{groups.map(({ key, rows, head }) => {
+          <ul className="divide-y rounded-xl border">{mains.flatMap((g) => [g, ...childrenOf(g.key)]).map(({ key, rows, head }) => {
             const isContract = !!head.contract_id;
+            const isChild = !!head.parent_contract_id && groups.some((x) => x.key === head.parent_contract_id);
             const sum = rows.reduce((s, r) => s + Number(r.gross_amount), 0);
+            const closedCount = rows.filter((r) => isClosed(r.competence)).length;
+            const editing = edit?.key === key;
             return (
-              <li key={key} className="flex items-center justify-between gap-2 p-3 text-sm">
+              <li key={key} className={cn("p-3 text-sm", isChild && "pl-8 bg-muted/20")}>
+                <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0">
-                  <span className="block truncate font-medium">{head.description || "Faturamento"}</span>
+                  <span className="block truncate font-medium">{isChild && <span className="mr-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">Adicional</span>}{head.description || "Faturamento"}</span>
                   <span className="block text-xs text-muted-foreground">
                     {isContract
-                      ? `${head.contract_duration} ${unitLabel(head.contract_unit, head.contract_duration)} · ${br(head.contract_start)} até ${br(contractEnd(head.contract_start, head.contract_duration, head.contract_unit))} · ${rows.length} ${rows.length === 1 ? "mês" : "meses"}`
+                      ? `${head.contract_duration} ${unitLabel(head.contract_unit, head.contract_duration)} · ${br(head.contract_start)} até ${br(contractEnd(head.contract_start, head.contract_duration, head.contract_unit))} · ${rows.length} ${rows.length === 1 ? "mês" : "meses"}${closedCount ? ` · ${closedCount} fechado${closedCount > 1 ? "s" : ""}` : ""}`
                       : `${mm(String(head.competence))} · lançamento mensal`}
                   </span>
-                  {isContract && rows.length > 1 && (() => { const now = new Date().toISOString().substring(0, 7); const done = rows.filter((r) => String(r.competence).substring(0, 7) <= now).length; return (
-                    <span className="mt-1.5 flex h-1 w-40 max-w-full overflow-hidden rounded-full bg-muted" title={`${done} de ${rows.length} meses`}><span className="bg-primary" style={{ width: `${(done / rows.length) * 100}%` }} /></span>); })()}
                 </span>
                 <span className="flex items-center gap-1 shrink-0"><span className="tabular-nums font-semibold">{formatBRL(isContract ? Number(head.contract_total) : sum)}</span>
-                  {canManage && <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Remover faturamento" onClick={() => del.mutate(key, { onSuccess: () => list.refetch(), onError: fail })}><Trash2 className="h-3.5 w-3.5" /></Button>}</span>
+                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Ver meses" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)}><ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open === key && "rotate-180")} /></Button>
+                  {canManage && isContract && <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Alterar contrato"
+                    onClick={() => setEdit(editing ? null : { key, total: String(head.contract_total), duration: String(head.contract_duration), unit: head.contract_unit, from: today.substring(0, 7) })}><Pencil className="h-3.5 w-3.5" /></Button>}
+                  {canManage && <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Remover faturamento" onClick={() => del.mutate(key, {
+                    onSuccess: (kept: any) => { if (kept) toast({ title: `${kept} ${kept === 1 ? "mês fechado foi mantido" : "meses fechados foram mantidos"}`, description: "Meses fechados não podem ser removidos." }); list.refetch(); }, onError: fail })}><Trash2 className="h-3.5 w-3.5" /></Button>}</span>
+                </div>
+                {editing && (
+                  <form className="mt-3 grid gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-4 sm:items-end" onSubmit={(e) => { e.preventDefault();
+                    amend.mutate(undefined, { onSuccess: () => { toast({ title: "Contrato alterado", description: "Meses fechados foram mantidos." }); setEdit(null); list.refetch(); }, onError: fail }); }}>
+                    <Field label="Novo valor total"><CurrencyInput value={edit.total} onValueChange={(v) => setEdit({ ...edit, total: v })} aria-label="Novo valor total" /></Field>
+                    <Field label="Nova duração"><div className="flex gap-1">
+                      <Input type="number" min={1} aria-label="Nova duração" value={edit.duration} onChange={(e) => setEdit({ ...edit, duration: e.target.value })} className="w-16" />
+                      <select aria-label="Unidade" value={edit.unit} onChange={(e) => setEdit({ ...edit, unit: e.target.value as ContractUnit })} className="h-10 flex-1 rounded-md border bg-background px-2 text-sm">
+                        {UNITS.map((u) => <option key={u.v} value={u.v}>{u.label}</option>)}</select></div></Field>
+                    <Field label="Vale a partir de"><Input type="month" aria-label="Vale a partir de" value={edit.from} onChange={(e) => setEdit({ ...edit, from: e.target.value })} /></Field>
+                    <div className="flex gap-2"><Button type="submit" size="sm" disabled={amend.isPending}>Salvar alteração</Button><Button type="button" size="sm" variant="ghost" onClick={() => setEdit(null)}>Cancelar</Button></div>
+                  </form>
+                )}
+                {open === key && (
+                  <ul className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{rows.map((r) => {
+                    const done = r.status === "realized"; const locked = isClosed(r.competence);
+                    return (
+                      <li key={r.id} className="flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-xs">
+                        <span className="tabular-nums">{mm(String(r.competence))} · {formatBRL(Number(r.gross_amount))}</span>
+                        <span className="flex items-center gap-1">
+                          {locked && <Lock className="h-3 w-3 text-muted-foreground" aria-label="Mês fechado" />}
+                          <button type="button" disabled={!canManage || locked || mark.isPending} aria-pressed={done}
+                            onClick={() => mark.mutate({ id: r.id, realized: !done }, { onSuccess: () => list.refetch(), onError: fail })}
+                            className={cn("flex items-center gap-1 rounded-full px-2 py-0.5 font-medium", done ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground", canManage && !locked && "hover:ring-1 hover:ring-border")}>
+                            {done && <Check className="h-3 w-3" />}{done ? "Realizado" : "Previsto"}</button>
+                        </span>
+                      </li>);
+                  })}</ul>
+                )}
               </li>);
           })}</ul>
         )}

@@ -32,3 +32,28 @@ describe("splitContract", () => {
     expect(contractEnd("2026-11-01", 2, "months")).toBe("2026-12-31");
   });
 });
+
+import { amendContract, sumByMonth } from "./revenueContract";
+describe("1.0-03 múltiplos contratos", () => {
+  it("dois contratos simultâneos somam por mês e no total sem duplicar", () => {
+    const a = splitContract(120000, "2026-01-01", 12, "months");
+    const b = splitContract(30000, "2026-02-01", 3, "months");
+    const m = sumByMonth([a, b]);
+    expect(m.get("2026-01-01")).toBe(10000);
+    expect(m.get("2026-02-01")).toBe(20000);
+    expect(m.get("2026-05-01")).toBe(10000);
+    expect([...m.values()].reduce((s, v) => s + v, 0)).toBe(150000);
+  });
+  it("alteração autorizada mantém mês fechado e fecha no novo total", () => {
+    const cur = splitContract(120000, "2026-01-01", 12, "months");
+    const { kept, rows } = amendContract(cur, new Set(["2026-01-01", "2026-02-01"]), 150000, "2026-01-01", 12, "months", "2026-01-01");
+    expect(kept.map((k) => k.amount)).toEqual([10000, 10000]);
+    expect(rows).toHaveLength(10);
+    expect(rows.reduce((s, r) => s + r.amount, 0) + 20000).toBe(150000);
+    expect(rows.some((r) => r.competence === "2026-01-01")).toBe(false);
+  });
+  it("recusa novo total abaixo do que já está fechado", () => {
+    const cur = splitContract(120000, "2026-01-01", 12, "months");
+    expect(() => amendContract(cur, new Set(["2026-01-01", "2026-02-01"]), 15000, "2026-01-01", 12, "months", "2026-03-01")).toThrow("BALANCE_NEGATIVE");
+  });
+});
