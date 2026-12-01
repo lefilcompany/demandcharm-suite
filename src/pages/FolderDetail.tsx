@@ -285,10 +285,10 @@ export default function FolderDetail() {
             <TooltipTrigger asChild>
               <button
                 onClick={() => navigate(`/app/projects/${folder.id}/finance`)}
-                className="flex items-center gap-1.5 p-2 md:px-3 md:py-1.5 rounded-lg border border-border/60 hover:bg-muted/60 transition-colors"
+                className="group/fin flex items-center gap-1.5 p-2 md:px-3.5 md:py-1.5 rounded-lg bg-primary text-primary-foreground shadow-sm shadow-primary/30 hover:bg-[hsl(var(--primary-strong))] hover:shadow-md hover:shadow-primary/40 hover:-translate-y-px active:translate-y-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               >
-                <Wallet className="h-4 w-4 text-muted-foreground" />
-                <span className="hidden md:inline text-xs font-medium text-muted-foreground">Gestão financeira</span>
+                <Wallet className="h-4 w-4" />
+                <span className="hidden md:inline text-xs font-semibold">Gestão financeira</span>
               </button>
             </TooltipTrigger>
             <TooltipContent className="md:hidden">Gestão financeira</TooltipContent>
