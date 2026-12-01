@@ -36,3 +36,20 @@ export function shareLabel(projectsCount: number): string {
   if (projectsCount <= 1) return "Integral";
   return ({ 2: "½", 3: "⅓", 4: "¼" } as Record<number, string>)[projectsCount] ?? `1/${projectsCount}`;
 }
+
+/** 1-based pagination, clamped to the available range so a stale page never shows an empty list. */
+export function paginate<T>(items: T[], page: number, perPage: number) {
+  const total = items.length;
+  const size = Math.max(1, Math.floor(perPage) || 1);
+  const totalPages = Math.max(1, Math.ceil(total / size));
+  const current = Math.min(Math.max(1, Math.floor(page) || 1), totalPages);
+  const start = (current - 1) * size;
+  return {
+    items: items.slice(start, start + size),
+    page: current,
+    totalPages,
+    from: total ? start + 1 : 0,
+    to: Math.min(start + size, total),
+    total,
+  };
+}

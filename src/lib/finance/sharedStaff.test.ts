@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reconcileShared } from "./sharedStaff";
+import { paginate, reconcileShared } from "./sharedStaff";
 
 const p = (id: string, share: number, actual: number) => ({ project_id: id, name: id, share, dedicated: false, planned_hours: 80, actual_hours: actual });
 
@@ -23,5 +23,40 @@ describe("reconcileShared (1.0-05)", () => {
     expect(r.unpricedHours).toBe(20);
     expect(r.allocated).toBe(0);
     expect(r.reconciles).toBe(false);
+  });
+});
+
+describe("paginate (reconciliação)", () => {
+  const items = Array.from({ length: 25 }, (_, i) => i + 1);
+
+  it("primeira página de 10 traz os 10 primeiros e indica 3 páginas", () => {
+    const r = paginate(items, 1, 10);
+    expect(r.items).toEqual(items.slice(0, 10));
+    expect(r.page).toBe(1);
+    expect(r.totalPages).toBe(3);
+    expect(r.from).toBe(1);
+    expect(r.to).toBe(10);
+    expect(r.total).toBe(25);
+  });
+
+  it("última página traz as 5 restantes", () => {
+    const r = paginate(items, 3, 10);
+    expect(r.items).toEqual([21, 22, 23, 24, 25]);
+    expect(r.from).toBe(21);
+    expect(r.to).toBe(25);
+  });
+
+  it("página além do fim volta para a última existente em vez de lista vazia", () => {
+    const r = paginate(items, 9, 10);
+    expect(r.page).toBe(3);
+    expect(r.items).toEqual([21, 22, 23, 24, 25]);
+  });
+
+  it("lista vazia não quebra e não mostra intervalos", () => {
+    const r = paginate([], 1, 10);
+    expect(r.items).toEqual([]);
+    expect(r.totalPages).toBe(1);
+    expect(r.from).toBe(0);
+    expect(r.to).toBe(0);
   });
 });
