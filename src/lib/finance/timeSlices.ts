@@ -78,7 +78,7 @@ export function monthExpensesTotal(e: {
   );
 }
 
-export function hoursCostsCsv(r: HoursCostsReport): string {
+export function hoursCostsCsv(r: HoursCostsReport, dedication?: Map<string, string>): string {
   const rows: (string | number)[][] = [["Mês", r.competence.substring(0, 7)], [],
     ["Horas internas", r.summary.internal_hours], ["Horas cliente externo", r.summary.client_external_hours],
     ["Horas prestador", r.summary.contractor_hours], ["Horas sem vínculo", r.summary.unclassified_hours],
@@ -87,8 +87,8 @@ export function hoursCostsCsv(r: HoursCostsReport): string {
     ["Despesa direta", r.expenses.direct], ["Rateio fixa", r.expenses.fixa], ["Rateio operacional", r.expenses.operacional],
     ["Rateio administrativa", r.expenses.administrativa]];
   if (r.people?.length) {
-    rows.push([], ["Pessoa", "Vínculo", "Horas previstas", "Horas reais", "Custo/hora", "Custo"]);
-    for (const p of r.people) rows.push([p.name, kindLabel(p.kind), p.hours, p.actual_hours ?? 0, p.hourly_cost ?? "faltante", p.cost ?? "faltante"]);
+    rows.push([], ["Pessoa", "Vínculo", "Dedicação", "Horas previstas", "Horas reais", "Custo/hora", "Custo"]);
+    for (const p of r.people) rows.push([p.name, kindLabel(p.kind), dedication?.get(p.user_id) ?? "Compartilhado", p.hours, p.actual_hours ?? 0, p.hourly_cost ?? "faltante", p.cost ?? "faltante"]);
   }
   return rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
 }

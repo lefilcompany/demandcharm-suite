@@ -512,6 +512,13 @@
       "when": 1796125951882,
       "tag": "0072_finance_contract_changes_insert",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796126814174,
+      "tag": "0073_project_member_exclusive",
+      "breakpoints": true
     }
   ]
 }

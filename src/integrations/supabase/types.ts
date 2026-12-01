@@ -4059,6 +4059,9 @@ export type Database = {
         Row: {
           added_at: string
           added_by: string | null
+          exclusive_from: string | null
+          exclusive_note: string | null
+          is_exclusive: boolean
           project_id: string
           team_id: string
           user_id: string
@@ -4067,6 +4070,9 @@ export type Database = {
         Insert: {
           added_at?: string
           added_by?: string | null
+          exclusive_from?: string | null
+          exclusive_note?: string | null
+          is_exclusive?: boolean
           project_id: string
           team_id: string
           user_id: string
@@ -4074,6 +4080,9 @@ export type Database = {
         Update: {
           added_at?: string
           added_by?: string | null
+          exclusive_from?: string | null
+          exclusive_note?: string | null
+          is_exclusive?: boolean
           project_id?: string
           team_id?: string
           user_id?: string
@@ -5756,6 +5765,7 @@ export type Database = {
       _finance_project_staffing: {
         Args: { _comp: string; _team_id: string }
         Returns: {
+          dedicated: boolean
           monthly_cost: number
           productive_hours: number
           project_id: string
@@ -6588,6 +6598,16 @@ export type Database = {
       }
       set_member_kind: {
         Args: { _kind: string; _team_id: string; _user_id: string }
+        Returns: undefined
+      }
+      set_project_member_exclusive: {
+        Args: {
+          _exclusive: boolean
+          _from: string
+          _note: string
+          _project_id: string
+          _user_id: string
+        }
         Returns: undefined
       }
       set_project_staff: {

@@ -16,6 +16,26 @@ import { fmtHours, hoursCostsCsv, kindLabel, monthExpensesTotal, type HoursCosts
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+export type Exclusivity = Map<string, { from: string; note: string | null }>;
+export function useProjectExclusivity(projectId: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["project-staff", "exclusive", projectId, user?.id],
+    enabled: !!user && !!projectId,
+    queryFn: async (): Promise<Exclusivity> => {
+      const { data, error } = await (supabase.from("project_members") as any).select("user_id, exclusive_from, exclusive_note").eq("project_id", projectId).eq("is_exclusive", true);
+      if (error) throw error;
+      return new Map((data ?? []).map((r: any) => [r.user_id, { from: String(r.exclusive_from), note: r.exclusive_note }]));
+    },
+  });
+}
+const mmyy = (iso: string) => `${iso.substring(5, 7)}/${iso.substring(0, 4)}`;
+const dedicationLabel = (ex: Exclusivity, userId: string, month: string, planned: number) => {
+  const e = ex.get(userId);
+  if (e && e.from.substring(0, 7) <= month) return "Exclusivo";
+  return planned === 0 ? "Exclusivo de outro projeto" : "Compartilhado";
+};
+
 export function useProjectHoursCosts(projectId: string, competence: string) {
   const { user } = useAuth();
   return useQuery({
@@ -45,6 +65,7 @@ export function ProjectHoursCosts({ projectId, canExport }: { projectId: string;
   const q = useProjectHoursCosts(projectId, competence);
   const r = q.data;
   const s = r?.summary;
+  const ex = useProjectExclusivity(projectId).data ?? new Map();
   const fin = useProjectFinanceOverview(projectId, month);
   const finR = fin.data && fin.data.length ? projectResult(fin.data) : null;
   const tax = finR ? Number(finR.tax) : 0;
@@ -52,7 +73,7 @@ export function ProjectHoursCosts({ projectId, canExport }: { projectId: string;
 
   const download = () => {
     if (!r) return;
-    const url = URL.createObjectURL(new Blob(["\ufeff" + hoursCostsCsv(r)], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob(["\ufeff" + hoursCostsCsv(r, new Map((r.people ?? []).map((p) => [p.user_id, dedicationLabel(ex, p.user_id, month, Number(p.hours) || 0)])))], { type: "text/csv;charset=utf-8" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: `horas-custos-${month}.csv` });
     a.click();
     URL.revokeObjectURL(url);
@@ -65,7 +86,7 @@ export function ProjectHoursCosts({ projectId, canExport }: { projectId: string;
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-medium flex-1">Horas e custos</h3>
         <MonthField aria-label="Mês" value={month} onChange={setMonth} className="h-8 w-40" />
-        {canExport && r && <ExportReportButton className="h-8" onExport={(f) => (f === "pdf" ? downloadFinancePdf(hoursCostsCsv(r), `Horas e custos ${month}`, `horas-custos-${month}.pdf`) : download())} />}
+        {canExport && r && <ExportReportButton className="h-8" onExport={(f) => (f === "pdf" ? downloadFinancePdf(hoursCostsCsv(r, new Map((r.people ?? []).map((p) => [p.user_id, dedicationLabel(ex, p.user_id, month, Number(p.hours) || 0)]))), `Horas e custos ${month}`, `horas-custos-${month}.pdf`) : download())} />}
       </div>
 
       {q.isError ? (
@@ -86,7 +107,7 @@ export function ProjectHoursCosts({ projectId, canExport }: { projectId: string;
             <Cell label="Horas sem projeto" value={fmtHours(s.pending_hours)} note="Na equipe, aguardando destino" warn={s.pending_hours > 0} />
           </section>
 
-          <TeamTable r={r} />
+          <TeamTable r={r} ex={ex} month={month} />
 
           <div className="grid gap-3 md:grid-cols-2">
             <div className="rounded-lg border p-3 text-sm">
@@ -189,7 +210,7 @@ function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 }
 
-function TeamTable({ r }: { r: HoursCostsReport }) {
+function TeamTable({ r, ex, month }: { r: HoursCostsReport; ex: Exclusivity; month: string }) {
   if (!r.can_see_people) return <p className="text-xs text-muted-foreground">Valores por pessoa ficam visíveis só para quem tem acesso a custos individuais.</p>;
   const people = r.people ?? [];
   if (people.length === 0) return <p className="text-sm text-muted-foreground">Nenhum integrante com horas previstas neste projeto no mês.</p>;
@@ -216,7 +237,14 @@ function TeamTable({ r }: { r: HoursCostsReport }) {
                 <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">{initials(p.name)}</span>
                 <div className="min-w-0">
                   <p className="truncate font-medium leading-tight">{p.name}</p>
-                  <p className={cn("text-xs", p.kind ? "text-muted-foreground" : "text-primary")}>{kindLabel(p.kind)}</p>
+                  <p className={cn("text-xs", p.kind ? "text-muted-foreground" : "text-primary")}>{kindLabel(p.kind)}
+                    {(() => { const d = dedicationLabel(ex, p.user_id, month, planned); const e = ex.get(p.user_id);
+                      return d === "Compartilhado" ? null : (
+                        <span title={e ? `Dedicação integral desde ${mmyy(e.from)}${e.note ? ` · Base: ${e.note}` : ""}` : "100% do custo desta pessoa está em outro projeto"}
+                          className={cn("ml-1.5 rounded-full px-1.5 py-px text-[10px] font-semibold", d === "Exclusivo" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>
+                          {d}{e && d === "Exclusivo" ? ` desde ${mmyy(e.from)}` : ""}</span>); })()}
+                  </p>
+                  {ex.get(p.user_id)?.note && <p className="truncate text-[11px] text-muted-foreground">Base: {ex.get(p.user_id)!.note}</p>}
                 </div>
               </div>
               <div className="col-span-2 md:col-span-1 min-w-0">
