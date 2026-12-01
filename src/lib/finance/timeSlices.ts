@@ -61,9 +61,9 @@ export interface HoursCostsReport {
   can_see_people: boolean;
   summary: {
     internal_hours: number; client_external_hours: number; contractor_hours: number; unclassified_hours: number;
-    personnel_cost: number; missing_cost_people: number; missing_cost_hours: number; people_count: number; pending_hours: number; planned_hours?: number; actual_hours?: number;
+    personnel_cost: number; missing_cost_people: number; missing_cost_hours: number; people_count: number; pending_hours: number; planned_hours?: number; actual_hours?: number; missing_cost_actual_hours?: number;
   };
-  people: { user_id: string; name: string; kind: string | null; hours: number; actual_hours?: number; hourly_cost: number | null; cost: number | null }[] | null;
+  people: { user_id: string; name: string; kind: string | null; hours: number; actual_hours?: number; hourly_cost: number | null; cost: number | null; share?: number; projects_count?: number; other_projects?: string[]; missing_cost?: boolean }[] | null;
   audit: { overlap_entries: number; overlap_hours_removed: number; split_entries: number; running_entries: number };
   expenses: { direct: number; fixa: number; operacional: number; administrativa: number; team_unallocated: number };
 }
@@ -87,8 +87,8 @@ export function hoursCostsCsv(r: HoursCostsReport, dedication?: Map<string, stri
     ["Despesa direta", r.expenses.direct], ["Rateio fixa", r.expenses.fixa], ["Rateio operacional", r.expenses.operacional],
     ["Rateio administrativa", r.expenses.administrativa]];
   if (r.people?.length) {
-    rows.push([], ["Pessoa", "Vínculo", "Dedicação", "Horas previstas", "Horas reais", "Custo/hora", "Custo"]);
-    for (const p of r.people) rows.push([p.name, kindLabel(p.kind), dedication?.get(p.user_id) ?? "Compartilhado", p.hours, p.actual_hours ?? 0, p.hourly_cost ?? "faltante", p.cost ?? "faltante"]);
+    rows.push([], ["Pessoa", "Vínculo", "Dedicação", "Parcela", "Projetos no mês", "Sem custo cadastrado", "Horas previstas", "Horas reais", "Custo/hora", "Custo"]);
+    for (const p of r.people) rows.push([p.name, kindLabel(p.kind), dedication?.get(p.user_id) ?? "Compartilhado", p.share == null ? "" : `${Math.round(Number(p.share) * 1000) / 10}%`, p.projects_count ?? "", p.missing_cost ? "sim" : "não", p.hours, p.actual_hours ?? 0, p.hourly_cost ?? "faltante", p.cost ?? "faltante"]);
   }
   return rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
 }

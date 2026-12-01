@@ -6242,6 +6242,10 @@ export type Database = {
         Returns: Json
       }
       get_shared_board_summary: { Args: { p_token: string }; Returns: Json }
+      get_shared_staff_reconciliation: {
+        Args: { _from: string; _team_id: string; _to: string }
+        Returns: Json
+      }
       get_team_active_plan: {
         Args: { _team_id: string }
         Returns: {

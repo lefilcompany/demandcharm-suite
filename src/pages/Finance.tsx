@@ -1,3 +1,4 @@
+import { SharedStaffReconciliation } from "@/components/finance/SharedStaffReconciliation";
 import { PerformanceFinance } from "@/components/finance/PerformanceFinance";
 import { Gauge, SlidersHorizontal } from "lucide-react";
 import { GeneralSettings } from "@/components/finance/GeneralSettings";
@@ -319,7 +320,12 @@ export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: 
       case "byPerformance":
         return <PerformanceFinance teamId={selectedTeamId} from={from} to={to} />;
       case "people":
-        return <CostsProductivity rows={people.data ?? []} detailed={fin.can("finance.view_employee_costs")} isLoading={people.isLoading} isError={people.isError} onRetry={() => people.refetch()} boardOrder={boardOrder} teamId={selectedTeamId} canEdit={fin.can("finance.manage_settings")} onlyConfigured />;
+        return (
+          <div className="space-y-4">
+            <CostsProductivity rows={people.data ?? []} detailed={fin.can("finance.view_employee_costs")} isLoading={people.isLoading} isError={people.isError} onRetry={() => people.refetch()} boardOrder={boardOrder} teamId={selectedTeamId} canEdit={fin.can("finance.manage_settings")} onlyConfigured />
+            {fin.can("finance.view_employee_costs") && <SharedStaffReconciliation teamId={selectedTeamId} from={from} to={to} />}
+          </div>
+        );
       case "simulator":
         return ov.isError ? <p className="py-6 text-sm text-muted-foreground">Os quadros autorizados não puderam ser carregados. Tente novamente acima.</p> :
           <PricingSimulator key={selectedTeamId} teamId={selectedTeamId!} boards={authorizedBoards} can={fin.can} isLoading={ov.isLoading} />;

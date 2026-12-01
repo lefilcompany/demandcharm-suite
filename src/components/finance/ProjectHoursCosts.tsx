@@ -12,6 +12,7 @@ import { ExportReportButton } from "@/components/finance/ExportReportButton";
 import { cn } from "@/lib/utils";
 import { useProjectFinanceOverview } from "@/components/finance/ProjectFinanceSummary";
 import { projectResult } from "@/lib/finance/projectRollup";
+import { shareLabel } from "@/lib/finance/sharedStaff";
 import { fmtHours, hoursCostsCsv, kindLabel, monthExpensesTotal, type HoursCostsReport } from "@/lib/finance/timeSlices";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -221,8 +222,14 @@ function TeamTable({ r, ex, month }: { r: HoursCostsReport; ex: Exclusivity; mon
         <OpsLabel className="text-muted-foreground">Integrantes do projeto</OpsLabel>
         <span className="text-xs text-muted-foreground tabular-nums">{people.length} pessoa(s) · {brl(totalCost)}</span>
       </header>
+      {(() => { const miss = people.filter((p) => p.missing_cost); const h = miss.reduce((a, p) => a + (Number(p.actual_hours) || 0), 0);
+        return miss.length ? (
+          <p role="alert" className="flex items-center gap-2 border-b bg-destructive/5 px-4 py-2 text-xs text-destructive">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            {miss.length} pessoa(s) sem custo cadastrado no mês · {fmtHours(h)} realizadas sem custo. Cadastre o custo em Painel Financeiro › Pessoas.
+          </p>) : null; })()}
       <div className="hidden md:grid grid-cols-[minmax(0,1.4fr)_minmax(0,2fr)_6rem_7rem] gap-4 px-4 py-1.5 text-[11px] uppercase tracking-wide text-muted-foreground border-b bg-muted/40">
-        <span>Pessoa</span><span>Horas reais x previstas</span><span className="text-right">Custo/h</span><span className="text-right">Custo no mês</span>
+        <span>Pessoa</span><span>Horas reais x previstas</span><span className="text-right">Custo/h real</span><span className="text-right">Custo no mês</span>
       </div>
       <ul className="divide-y text-sm">
         {people.map((p) => {
@@ -244,6 +251,10 @@ function TeamTable({ r, ex, month }: { r: HoursCostsReport; ex: Exclusivity; mon
                           className={cn("ml-1.5 rounded-full px-1.5 py-px text-[10px] font-semibold", d === "Exclusivo" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>
                           {d}{e && d === "Exclusivo" ? ` desde ${mmyy(e.from)}` : ""}</span>); })()}
                   </p>
+                  {p.missing_cost && <span className="mt-0.5 inline-block rounded-full bg-destructive/10 px-1.5 py-px text-[10px] font-semibold text-destructive">Sem custo cadastrado</span>}
+                  {dedicationLabel(ex, p.user_id, month, planned) === "Compartilhado" && (p.projects_count ?? 0) > 1 && (
+                    <p className="truncate text-[11px] text-muted-foreground" title={`Custo dividido igualmente entre ${p.projects_count} projetos`}>
+                      {shareLabel(p.projects_count!)} do custo — também em {(p.other_projects ?? []).join(", ")}</p>)}
                   {ex.get(p.user_id)?.note && <p className="truncate text-[11px] text-muted-foreground">Base: {ex.get(p.user_id)!.note}</p>}
                 </div>
               </div>
@@ -256,7 +267,7 @@ function TeamTable({ r, ex, month }: { r: HoursCostsReport; ex: Exclusivity; mon
                   <div className={cn("h-full rounded-full", over ? "bg-destructive" : "bg-primary")} style={{ width: `${width}%` }} />
                 </div>
               </div>
-              <span className="tabular-nums text-left md:text-right text-muted-foreground">{p.hourly_cost == null ? "—" : `${brl(Number(p.hourly_cost))}/h`}</span>
+              <span className="tabular-nums text-left md:text-right text-muted-foreground" title="Custo atribuído ÷ horas realizadas">{p.cost == null ? "—" : actual > 0 ? `${brl(Number(p.cost) / actual)}/h real` : "sem horas"}</span>
               <span className={cn("tabular-nums text-right font-semibold", p.cost == null && "text-primary")}>{p.cost == null ? "Sem custo" : brl(Number(p.cost))}</span>
             </li>
           );
