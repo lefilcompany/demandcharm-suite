@@ -589,6 +589,13 @@
       "when": 1796210117586,
       "tag": "0083_simulator_direct_categories_discount",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796210753345,
+      "tag": "0084_finance_confidentiality_aggregates",
+      "breakpoints": true
     }
   ]
 }
