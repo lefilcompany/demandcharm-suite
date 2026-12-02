@@ -1,3 +1,4 @@
+import { emailAppOrigin } from "./emailOrigin";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchPreferencesForUsers, shouldNotifyUser } from "@/lib/notificationDispatch";
 
@@ -5,11 +6,7 @@ import { fetchPreferencesForUsers, shouldNotifyUser } from "@/lib/notificationDi
  * Base URL used inside the e-mail link. The e-mail sender only accepts approved
  * https domains, so a local/preview origin falls back to the production domain.
  */
-function buildAppOrigin(): string {
-  const origin = typeof window !== "undefined" ? window.location?.origin : "";
-  if (origin && /^https:\/\//i.test(origin) && !/localhost|127\.0\.0\.1/i.test(origin)) return origin;
-  return "https://pla.soma.lefil.com.br";
-}
+const buildAppOrigin = emailAppOrigin;
 
 /**
  * Avisa por e-mail, a quem precisa configurar o faturamento, que um projeto foi criado.

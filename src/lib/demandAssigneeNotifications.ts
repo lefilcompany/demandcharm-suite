@@ -1,3 +1,4 @@
+import { emailAppOrigin } from "./emailOrigin";
 import { supabase } from "@/integrations/supabase/client";
 import { sendPushNotification } from "@/hooks/useSendPushNotification";
 import { fetchPreferencesForUsers, shouldNotifyUser } from "@/lib/notificationDispatch";
@@ -24,12 +25,7 @@ interface NotifyDemandAssigneeChangeParams {
   actorName: string;
 }
 
-function buildAppOrigin(): string {
-  if (typeof window !== "undefined" && window.location?.origin) {
-    return window.location.origin;
-  }
-  return "https://pla.soma.lefil.com.br";
-}
+const buildAppOrigin = emailAppOrigin;
 
 interface BuiltMessages {
   inAppTitle: string;
