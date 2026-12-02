@@ -6649,6 +6649,10 @@ export type Database = {
         Args: { _board_id: string; _user_id: string }
         Returns: boolean
       }
+      is_team_admin_strict: {
+        Args: { _team_id: string; _user_id: string }
+        Returns: boolean
+      }
       is_team_creator: {
         Args: { _team_id: string; _user_id: string }
         Returns: boolean
@@ -6658,6 +6662,10 @@ export type Database = {
         Returns: boolean
       }
       is_team_owner: {
+        Args: { _team_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_team_project_manager: {
         Args: { _team_id: string; _user_id: string }
         Returns: boolean
       }

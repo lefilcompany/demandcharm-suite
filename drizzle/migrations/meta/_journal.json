@@ -617,6 +617,13 @@
       "when": 1796213640432,
       "tag": "0087_overview_all_variable_costs",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796213857447,
+      "tag": "0088_project_manager_operational_owner",
+      "breakpoints": true
     }
   ]
 }

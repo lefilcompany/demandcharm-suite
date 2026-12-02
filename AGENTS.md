@@ -40,13 +40,13 @@ One rule per decision, with the reason.
 
 ## Release news
 
-- Product-update clicks open shared `NotificationNewsDialog` via `notificationNewsBus` using the stored notification text — no access to admin release tables.
+- Product-update clicks open `NotificationNewsDialog` via `notificationNewsBus` from stored notification text — no admin table access.
 
 ## Board assistant actions
 
 - The assistant reads its board catalog live (`board-agent/catalog.ts`); read failures abort, and `history.ts` strips stale read results.
 
-- Assistant mutations use AI SDK manual approval with a server-signed input bound to user/board, then `execute_board_agent_action` (SECURITY INVOKER) validates live role/scope and commits changes plus per-user tool-call receipts atomically; replay returns the same result instead of duplicate demands/comments, while diagnostics keep canonical board metrics and explicitly flag incomplete history/sample limits.
+- Assistant mutations use AI SDK manual approval with a server-signed input bound to user/board, then `execute_board_agent_action` (SECURITY INVOKER) validates role/scope and commits changes plus per-user receipts atomically — replays return the same result, never duplicates.
 - Chat document attachments reuse the document-import extraction and review dialog pinned to the current board, with extracted text supplied as untrusted chat context; original files are not persisted, and demand creation still requires selecting valid reviewed rows and explicitly submitting them.
 
 ## Financial intelligence
@@ -68,7 +68,7 @@ One rule per decision, with the reason.
 
 ## Project visibility
 
-- Project visibility = creator, team owner, `project_manager` profile, project staff, via `can_view_project` in RLS; `project_shares` disabled, UI trusts RLS.
+- Visibility = creator, owner, `project_manager`, staff via `can_view_project` (RLS); `project_shares` off.
 
 ## Project activation
 
@@ -76,4 +76,8 @@ One rule per decision, with the reason.
 
 ## Team performances
 
-- Performances (N:N `team_performance_members`) replace deprecated `team_positions`; trigger admits internal same-team members only.
+- Performances (N:N `team_performance_members`) replace `team_positions`; trigger admits internal members only.
+
+## Project manager = operational owner
+
+- `project_manager` profile (all projects) counts in `is_team_admin`/`useTeamRole` as owner; finance, access profiles and API keys use `is_team_admin_strict` — so managers never reach financial data.

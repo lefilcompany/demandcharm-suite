@@ -30,7 +30,13 @@ export function useTeamRole(teamId: string | null) {
         if (error.code === "PGRST116") return null;
         throw error;
       }
-      return mapDbRoleToTeamRole(data?.role ?? null);
+      const mapped = mapDbRoleToTeamRole(data?.role ?? null);
+      if (mapped === "member") {
+        // Gestor de projetos (todos os projetos) = dono fora do financeiro; decided server-side.
+        const { data: isAdmin } = await supabase.rpc("is_team_admin", { _user_id: user.id, _team_id: teamId });
+        if (isAdmin) return "owner";
+      }
+      return mapped;
     },
     enabled: !!user && !!teamId,
   });
@@ -57,7 +63,12 @@ export function useTeamMembershipRole(teamId: string | null) {
         throw error;
       }
 
-      return (data?.role as TeamMembershipRole | null) ?? null;
+      const role = (data?.role as TeamMembershipRole | null) ?? null;
+      if (role && role !== "admin") {
+        const { data: isAdmin } = await supabase.rpc("is_team_admin", { _user_id: user.id, _team_id: teamId });
+        if (isAdmin) return "admin";
+      }
+      return role;
     },
     enabled: !!user && !!teamId,
   });
