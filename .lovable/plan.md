@@ -22,4 +22,4 @@ Deixar a aba **Por performance** do Painel Financeiro direta para a gestão: par
 - Regra no `src/lib/finance/AGENTS.md`: performance atribuída só uma vez a legados via RPC.
 
 ## Fora do escopo
-- Renomear ou criar performances automaticamente (feito em Equipe › Performances).
+- Criar ou renomear performances: a tela usa as que cada equipe já cadastrou (Motor 1, Motor 2, Método (IU) e Plataformas são criadas/renomeadas pela equipe em Equipe › Performances).
