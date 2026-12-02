@@ -631,6 +631,13 @@
       "when": 1796214202117,
       "tag": "0089_api_keys_project_manager_access",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1796222283122,
+      "tag": "0090_guard_closed_team_costs",
+      "breakpoints": true
     }
   ]
 }

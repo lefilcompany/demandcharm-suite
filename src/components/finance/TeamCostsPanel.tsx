@@ -72,7 +72,7 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
               {on ? (
                 <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); save.mutate({ type: t, amount: Number(value) || 0 }, {
                   onSuccess: () => { toast({ title: `${TEAM_COST_LABEL[t]} atualizado` }); setEditing(null); share.refetch(); qc.invalidateQueries({ queryKey: ["finance-table", "team-costs-history"] }); },
-                  onError: () => toast({ title: "Não foi possível salvar.", variant: "destructive" }) }); }}>
+                  onError: (e: any) => toast({ title: String(e?.message ?? "").includes("PERIOD_CLOSED") ? "Mês fechado: crie a nova vigência a partir de um mês aberto." : "Não foi possível salvar.", variant: "destructive" }) }); }}>
                   <CurrencyInput autoFocus value={value} onValueChange={setValue} aria-label={`Valor mensal de ${TEAM_COST_LABEL[t]}`} />
                   <div className="flex justify-end gap-2">
                     <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancelar</Button>

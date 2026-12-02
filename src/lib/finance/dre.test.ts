@@ -75,4 +75,11 @@ describe("revenueDeductions (1.0-02)", () => {
     expect(resolveRateSource("2025-12-01", false, null, team).kind).toBe("missing");
     expect(resolveRateSource("2026-07-01", true, null, team).kind).toBe("closed");
   });
+  it("precedência: valor copiado do perfil ao projeto vence o padrão da equipe; mês fechado vence ambos", () => {
+    const team = [{ valid_from: "2026-01-01", tax_rate: 0.1 }];
+    const preset = [{ valid_from: "2026-02-01", tax_rate: 0.08 }];
+    expect(resolveRateSource("2026-05-01", false, preset, team)).toEqual({ kind: "preset", since: "2026-02" });
+    expect(resolveRateSource("2026-05-01", false, null, team)).toEqual({ kind: "team", since: "2026-01" });
+    expect(resolveRateSource("2026-05-01", true, preset, team).kind).toBe("closed");
+  });
 });
