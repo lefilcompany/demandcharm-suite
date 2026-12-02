@@ -624,6 +624,13 @@
       "when": 1796213857447,
       "tag": "0088_project_manager_operational_owner",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796214202117,
+      "tag": "0089_api_keys_project_manager_access",
+      "breakpoints": true
     }
   ]
 }

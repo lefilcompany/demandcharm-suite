@@ -80,4 +80,4 @@ One rule per decision, with the reason.
 
 ## Project manager = operational owner
 
-- `project_manager` profile (all projects) counts in `is_team_admin`/`useTeamRole` as owner; finance, access profiles and API keys use `is_team_admin_strict` — so managers never reach financial data.
+- `project_manager` profile (all projects) counts in `is_team_admin`/`useTeamRole` as owner; finance and access profiles use `is_team_admin_strict` (API keys stay open to managers: dev account) — so managers never reach financial data.
