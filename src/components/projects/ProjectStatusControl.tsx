@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { EFFECTIVE_ERROR_TEXT } from "@/lib/finance/projectValidity";
 import { HeartHandshake, Power } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -45,20 +46,34 @@ export function useProjectStatusToggle(onDone?: () => void) {
   const [target, setTarget] = useState<{ id: string; name: string; status: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const next = target?.status === "inactive" ? "active" : "inactive";
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const [date, setDate] = useState(today);
+  const [reason, setReason] = useState("");
+  const history = useQuery({
+    queryKey: ["project-status-history", target?.id],
+    enabled: !!target,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("project_status_history" as any)
+        .select("status, effective_at, changed_at, reason").eq("project_id", target!.id).order("effective_at", { ascending: false }).limit(10);
+      if (error) throw error;
+      return (data ?? []) as unknown as { status: string; effective_at: string; changed_at: string; reason: string | null }[];
+    },
+  });
+  const openTarget = (t: { id: string; name: string; status: string } | null) => { setDate(today); setReason(""); setTarget(t); };
   const run = async () => {
     if (!target) return;
     setBusy(true);
-    const { error } = await supabase.rpc("set_project_status" as any, { _project_id: target.id, _status: next });
+    const { error } = await supabase.rpc("set_project_status" as any, { _project_id: target.id, _status: next, _effective_date: date || today, _reason: reason || null });
     setBusy(false);
     if (error) {
-      toast({ title: String(error.message).includes("FORBIDDEN") ? "Só o dono da equipe ou o gestor de projetos pode fazer isso." : "Não foi possível mudar a situação do projeto.", variant: "destructive" });
+      const msg = String(error.message);
+      const known = (Object.keys(EFFECTIVE_ERROR_TEXT) as (keyof typeof EFFECTIVE_ERROR_TEXT)[]).find((k) => msg.includes(k));
+      toast({ title: msg.includes("FORBIDDEN") ? "Só o dono da equipe ou o gestor de projetos pode fazer isso." : known ? EFFECTIVE_ERROR_TEXT[known] : "Não foi possível mudar a situação do projeto.", variant: "destructive" });
       return;
     }
-    // O controle financeiro acompanha a situação do projeto.
-    await supabase.from("projects").update({ finance_enabled: next === "active" }).eq("id", target.id);
     toast({ title: next === "active" ? "Projeto ativado" : "Projeto inativado" });
     setTarget(null);
-    for (const k of ["demand-folders", "project-status", "board-frozen", "finance-table", "project-finance", "project-finance-config"]) qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ["demand-folders", "project-status", "project-status-history", "board-frozen", "finance-table", "project-finance", "project-finance-config"]) qc.invalidateQueries({ queryKey: [k] });
     onDone?.();
   };
   const dialog = (
@@ -68,10 +83,36 @@ export function useProjectStatusToggle(onDone?: () => void) {
           <AlertDialogTitle>{next === "inactive" ? `Inativar "${target?.name}"?` : `Ativar "${target?.name}"?`}</AlertDialogTitle>
           <AlertDialogDescription>
             {next === "inactive"
-              ? "Os quadros do projeto ficam somente leitura para todos: não será possível criar demandas, abrir solicitações, mudar etapas nem contar tempo. Timers em andamento serão parados, e o projeto recebe custos da equipe só pelos dias em que esteve ativo no mês. Quadros que também estão em outro projeto ativo continuam funcionando."
-              : "Os quadros voltam a funcionar normalmente e o projeto volta a dividir os custos da equipe, proporcional aos dias ativos no mês."}
+              ? "Os quadros ficam somente leitura e os timers em andamento param. A partir da data escolhida, o projeto deixa de receber custos gerais da equipe; receita e custo de pessoal continuam. Meses fechados não mudam."
+              : "Os quadros voltam a funcionar e, a partir da data escolhida, o projeto volta a receber custos gerais da equipe, proporcional aos dias ativos."}
           </AlertDialogDescription>
         </AlertDialogHeader>
+        <div className="space-y-3">
+          <div className="grid grid-cols-[10rem_1fr] gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="status-date">A partir de</Label>
+              <Input id="status-date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="status-reason">Motivo (opcional)</Label>
+              <Input id="status-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: contrato pausado" />
+            </div>
+          </div>
+          {!!history.data?.length && (
+            <div className="rounded-lg border border-border/60 p-2">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Histórico</p>
+              <ul className="max-h-32 space-y-1 overflow-y-auto text-xs">
+                {history.data.map((h, i) => (
+                  <li key={i} className="flex gap-2">
+                    <span className="tabular-nums text-muted-foreground">{h.effective_at.substring(0, 10).split("-").reverse().join("/")}</span>
+                    <span className="font-medium">{h.status === "active" ? "Ativado" : "Inativado"}</span>
+                    {h.reason && <span className="truncate text-muted-foreground">· {h.reason}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancelar</AlertDialogCancel>
           <AlertDialogAction onClick={(e) => { e.preventDefault(); run(); }} disabled={busy}>{next === "inactive" ? "Inativar projeto" : "Ativar projeto"}</AlertDialogAction>
@@ -79,7 +120,7 @@ export function useProjectStatusToggle(onDone?: () => void) {
       </AlertDialogContent>
     </AlertDialog>
   );
-  return { open: setTarget, dialog };
+  return { open: openTarget, dialog };
 }
 
 export function ProjectStatusButton({ project, onDone }: { project: { id: string; name: string; status?: string | null }; onDone?: () => void }) {

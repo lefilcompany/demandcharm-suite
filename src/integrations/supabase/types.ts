@@ -4238,23 +4238,29 @@ export type Database = {
         Row: {
           changed_at: string
           changed_by: string | null
+          effective_at: string
           id: string
           project_id: string
+          reason: string | null
           status: string
         }
         ComputedFields: never
         Insert: {
           changed_at?: string
           changed_by?: string | null
+          effective_at?: string
           id?: string
           project_id: string
+          reason?: string | null
           status: string
         }
         Update: {
           changed_at?: string
           changed_by?: string | null
+          effective_at?: string
           id?: string
           project_id?: string
+          reason?: string | null
           status?: string
         }
         Relationships: [
@@ -6790,7 +6796,12 @@ export type Database = {
         Returns: undefined
       }
       set_project_status: {
-        Args: { _project_id: string; _status: string }
+        Args: {
+          _effective_date?: string
+          _project_id: string
+          _reason?: string
+          _status: string
+        }
         Returns: undefined
       }
       update_trial_coupon: {
