@@ -610,6 +610,13 @@
       "when": 1796211809514,
       "tag": "0086_pro_bono_applicable_allocation",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796213640432,
+      "tag": "0087_overview_all_variable_costs",
+      "breakpoints": true
     }
   ]
 }

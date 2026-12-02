@@ -122,7 +122,7 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
                       {row.cat && onCategory
                         ? <Button variant="link" onClick={() => { if (row.cat) onCategory(row.cat); }} className="h-auto p-0 text-inherit whitespace-normal text-left underline decoration-dotted underline-offset-2" aria-label={`Ver lançamentos de ${row.l}`}>{row.l}</Button>
                         : row.detail ? <details className="min-w-0"><summary className="cursor-pointer">{row.l}</summary><ul className="mt-1 space-y-1 text-xs text-ops-ink-foreground/70">
-                            <li>Custos variáveis: {formatBRL(dre.values.variable)}</li>
+                            <li>Custos variáveis{dre.values.gross > 0 ? ` · ${formatPct(dre.values.variable / dre.values.gross)} da receita bruta` : ""}: {formatBRL(dre.values.variable)}</li>
                             {([{ label: "Viagens", category: "viagens", value: dre.values.travel }, { label: "Eventos", category: "eventos", value: dre.values.events }, { label: "Materiais", category: "materiais", value: dre.values.materials }, { label: "Demais despesas", category: "outros", value: dre.values.otherDirect }] as const).map((item) => <li key={item.category}>{onCategory ? <Button variant="link" className="h-auto p-0 text-xs text-inherit" onClick={() => onCategory(item.category)}>{item.label}</Button> : item.label}: {formatBRL(item.value)}</li>)}
                           </ul></details> : <span className="break-words">{row.l}</span>}{hint(row.h)}
                     </dt>
