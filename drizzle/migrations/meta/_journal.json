@@ -603,6 +603,13 @@
       "when": 1796211397062,
       "tag": "0085_project_status_effective_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796211809514,
+      "tag": "0086_pro_bono_applicable_allocation",
+      "breakpoints": true
     }
   ]
 }

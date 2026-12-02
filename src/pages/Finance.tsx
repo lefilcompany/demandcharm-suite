@@ -1,7 +1,8 @@
 import { SharedStaffReconciliation } from "@/components/finance/SharedStaffReconciliation";
 import { ExecutiveSummary } from "@/components/finance/ExecutiveSummary";
 import { PerformanceFinance } from "@/components/finance/PerformanceFinance";
-import { Gauge, SlidersHorizontal } from "lucide-react";
+import { ProBonoInvestment } from "@/components/finance/ProBonoInvestment";
+import { Gauge, HeartHandshake, SlidersHorizontal } from "lucide-react";
 import { GeneralSettings } from "@/components/finance/GeneralSettings";
 import { generateProfitabilityPdf } from "@/lib/finance/profitabilityPdf";
 import { useAuth } from "@/lib/auth";
@@ -91,6 +92,7 @@ const SECTIONS = [
   { v: "overview", label: "Sumário", hint: "Visão consolidada da equipe", icon: LayoutDashboard },
   { v: "byProject", label: "Por projeto", hint: "Faturamento e resultado de cada projeto", icon: PieChart },
   { v: "byPerformance", label: "Por performance", hint: "Projetos, receita e custos por performance", icon: Gauge },
+  { v: "proBono", label: "Pró-bono", hint: "Investimento em projetos pró-bono", icon: HeartHandshake },
   { v: "people", label: "Pessoas", hint: "Custos e produtividade por pessoa", icon: Users },
   { v: "manage", label: "Custos", hint: "Custos gerais da equipe", icon: Wallet },
   { v: "simulator", label: "Simulador", hint: "Simulação de precificação", icon: Calculator },
@@ -327,6 +329,8 @@ export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: 
         );
       case "byPerformance":
         return <PerformanceFinance teamId={selectedTeamId} from={from} to={to} />;
+      case "proBono":
+        return <ProBonoInvestment teamId={selectedTeamId} from={from} to={to} />;
       case "people":
         return (
           <div className="space-y-4">

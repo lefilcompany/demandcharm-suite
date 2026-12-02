@@ -6352,6 +6352,14 @@ export type Database = {
       }
       get_my_finance_access: { Args: { _team_id: string }; Returns: Json }
       get_my_module_access: { Args: { _team_id: string }; Returns: Json }
+      get_pro_bono_applicable_allocation: {
+        Args: { _from: string; _team_id: string; _to: string }
+        Returns: {
+          amount: number
+          competence: string
+          project_id: string
+        }[]
+      }
       get_project_billing_recipients: {
         Args: { _project_id: string }
         Returns: string[]
