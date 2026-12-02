@@ -1,3 +1,4 @@
+import { emailAppOrigin } from "./emailOrigin";
 import { supabase } from "@/integrations/supabase/client";
 
 // Generate a cryptographically secure random token
@@ -78,7 +79,7 @@ export async function buildPublicDemandUrl(
   userId: string, 
   baseUrl?: string
 ): Promise<string | null> {
-  const origin = baseUrl || (typeof window !== 'undefined' ? window.location.origin : 'https://pla.soma.lefil.com.br');
+  const origin = baseUrl || emailAppOrigin();
   
   try {
     const token = await getOrCreateShareToken(demandId, userId);
