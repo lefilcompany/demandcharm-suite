@@ -22,7 +22,7 @@
 - Uma única função pura `simulatePricing` em `src/lib/finance/simulator.ts` reutilizando `computeFinance`/`computeDre`; `pricing.ts` (`minimumPrice` por horas, que trata rateio como % da receita) passa a delegar a ela, eliminando as duas fórmulas paralelas hoje existentes (`engine.minimumPrice` e `pricing.minimumPrice`).
 - Novos campos em `ScenarioInputs`: `direct_tech`, `direct_third`, `direct_other` (substituem `direct_expenses`, que vira a soma para cenários antigos), `discount_pct`. Migração adiciona as colunas em `finance_scenarios` com default 0 e backfill `direct_other = direct_expenses`; RLS/grants inalterados.
 - Defaults lidos de `_finance_team_rates` via o hook de padrões da equipe já usado em Configurações Gerais.
-- Estimativa do rateio: conforme resposta pendente (valor sugerido a partir de `_finance_team_cost_share` do mês ÷ projetos ativos, editável).
+- Estimativa do rateio (decisão: sugerir em reais): custos gerais da equipe em vigor no mês ÷ (projetos ativos não pró-bono + 1, contando o novo), preenchido automaticamente e editável; marcado como "sugerido" até a pessoa alterar.
 - CSV de cenários ganha colunas de desconto, preço final e margem gerencial.
 - Testes em `simulator.test.ts`: preço mínimo atinge exatamente a meta; desconto zero = sem efeito; desconto até o mínimo zera a folga; soma das linhas DRE = resultado; nenhum custo entra duas vezes; denominador ≤ 0 → indisponível.
 - Regra registrada em `src/lib/finance/AGENTS.md`.
