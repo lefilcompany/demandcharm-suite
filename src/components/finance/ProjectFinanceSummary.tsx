@@ -17,9 +17,9 @@ import { fmtHours } from "@/lib/finance/timeSlices";
 import type { DirectCategory } from "@/lib/finance/directCosts";
 import { ProBonoBudgetCard } from "./ProBonoBudgetCard";
 import { useProjectProBono } from "@/hooks/useProBonoProjects";
-import { computeDre, resolveRateSource, revenueDeductions, type Dre, type DreMonth, type Deductions, type RateRow } from "@/lib/finance/dre";
+import { computeDre, otherDirectCosts, resolveRateSource, revenueDeductions, type Dre, type DreMonth, type Deductions, type RateRow } from "@/lib/finance/dre";
 
-type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean; cat?: DirectCategory };
+type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean; cat?: DirectCategory; margin?: number | null; detail?: boolean };
 function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth[]): DreRow[] {
   const x = d.values;
   const contracts = months.reduce((a, m) => a + (Number(m.gross) > 0 ? 1 : 0), 0);
@@ -30,16 +30,14 @@ function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth[]): Dr
     { l: "Receita líquida", v: x.net, sign: "=", total: true, h: "Receita bruta menos deduções." },
     { l: `Pessoal dedicado · ${d.peopleDedicated} ${d.peopleDedicated === 1 ? "pessoa" : "pessoas"}`, v: x.staffDedicated, sign: "−", h: "Custo mensal de quem está alocado só neste projeto." },
     { l: `Pessoal compartilhado · ${d.peopleShared} ${d.peopleShared === 1 ? "pessoa" : "pessoas"}`, v: x.staffShared, sign: "−", h: `Parcela de quem atua em vários projetos (custo dividido igualmente entre eles). Total de ${fmtHours(hours)} contratadas.` },
-    { l: "Custos variáveis", v: x.variable, sign: "−", h: "Percentual de custos variáveis da equipe aplicado à receita bruta." },
     { l: "Tecnologia", v: x.tech, sign: "−", cat: "tecnologia", h: "APIs, infraestrutura e licenças. Desenvolvimento da equipe já está no pessoal." },
     { l: "Terceiros", v: x.third, sign: "−", cat: "terceiros", h: "Fornecedores externos contratados para o projeto." },
-    { l: "Viagens", v: x.travel, sign: "−", cat: "viagens", h: "Deslocamentos, hospedagem e diárias do projeto." },
-    { l: "Eventos", v: x.events, sign: "−", cat: "eventos", h: "Eventos realizados para o projeto." },
-    { l: "Materiais", v: x.materials, sign: "−", cat: "materiais", h: "Materiais comprados para o projeto." },
-    { l: "Outros custos diretos", v: x.otherDirect, sign: "−", cat: "outros", h: "Demais custos lançados no projeto." },
+    { l: "Outros custos diretos", v: otherDirectCosts(d), sign: "−", detail: true, h: "Custos variáveis, viagens, eventos, materiais e demais despesas diretas. Pessoal, tecnologia e terceiros não entram novamente." },
     { l: "Resultado direto", v: x.directResult, sign: "=", total: true, h: "Receita líquida menos os custos diretos." },
+    { l: "Margem direta", v: 0, sign: "=", margin: d.directMargin, h: "Resultado direto dividido pela receita líquida. Indisponível quando a receita líquida é zero ou negativa." },
     { l: "Rateio indireto", v: x.indirect, sign: "−", h: `Custos fixos, operacionais e administrativos da equipe divididos entre ${active || "os"} projetos ativos.` },
     { l: "Resultado gerencial", v: x.managerialResult, sign: "=", total: true, h: "Resultado direto menos o rateio indireto." },
+    { l: "Margem gerencial", v: 0, sign: "=", margin: d.managerialMargin, h: "Resultado gerencial dividido pela receita líquida. Indisponível quando a receita líquida é zero ou negativa." },
   ];
 }
 
@@ -87,19 +85,19 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
           <AlertTriangle className="h-4 w-4" />Não foi possível carregar o resultado.
           <Button variant="ghost" size="sm" className="h-7 ml-auto" onClick={() => q.refetch()}><RotateCw className="h-3.5 w-3.5 mr-1" />Tentar de novo</Button>
         </div>
-      ) : !r || !m0 ? <Skeleton className="h-28 w-full rounded-xl" /> : (
+      ) : !r || !m0 || !dre ? <Skeleton className="h-28 w-full rounded-xl" /> : (
         <section aria-label="Resultado do projeto" className="rounded-xl bg-ops-ink text-ops-ink-foreground shadow-xl overflow-hidden">
           {/* Mesmo "ledger" do Sumário do Painel Financeiro: resultado em destaque + entradas/saídas */}
           <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <div className="px-5 py-5 sm:px-6 border-b lg:border-b-0 lg:border-r border-ops-ink-foreground/10 flex flex-col justify-center gap-4">
               <div>
                 <div className="text-sm font-semibold uppercase tracking-wider text-ops-ink-foreground/80">Resultado gerencial</div>
-                <div className={cn("mt-1 font-ops-display text-2xl sm:text-3xl xl:text-4xl font-semibold tabular-nums leading-tight whitespace-nowrap", resultTone(dre!.values.managerialResult))}>
-                  {formatBRL(dre!.values.managerialResult)}
+                <div className={cn("mt-1 font-ops-display text-2xl sm:text-3xl xl:text-4xl font-semibold tabular-nums leading-tight break-words", resultTone(dre.values.managerialResult))}>
+                  {formatBRL(dre.values.managerialResult)}
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-ops-ink-foreground/80">
                   <span>Margem gerencial</span>
-                  <span className={cn("font-ops-display text-xl font-semibold tabular-nums", resultTone(dre!.values.managerialResult))}>{dre!.managerialMargin == null ? (proBono ? "Não se aplica · pró-bono" : "Indisponível") : formatPct(dre!.managerialMargin)}</span>
+                  <span className={cn("font-ops-display text-xl font-semibold tabular-nums", resultTone(dre.values.managerialResult))}>{proBono ? "Não se aplica · pró-bono" : dre.managerialMargin == null ? "Indisponível" : formatPct(dre.managerialMargin)}</span>
                   {hint(proBono ? "Projeto pró-bono: sem receita comercial, então não há margem. Custos e horas continuam contando." : "Resultado gerencial ÷ receita líquida. Indisponível quando não há receita líquida.")}
                 </div>
                 <div className="mt-1 text-xs text-ops-ink-foreground/60">meta da equipe {formatPct(r.totals.marginTarget)}</div>
@@ -107,29 +105,32 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
               <div className="border-t border-ops-ink-foreground/10 pt-3">
                 <OpsLabel>Resultado direto</OpsLabel>
                 <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3">
-                  <span className={cn("font-ops-display text-lg font-semibold tabular-nums", resultTone(dre!.values.directResult))}>{formatBRL(dre!.values.directResult)}</span>
-                  <span className="text-sm text-ops-ink-foreground/70">margem direta {dre!.directMargin == null ? (proBono ? "não se aplica" : "indisponível") : formatPct(dre!.directMargin)}</span>
+                  <span className={cn("font-ops-display text-lg font-semibold tabular-nums", resultTone(dre.values.directResult))}>{formatBRL(dre.values.directResult)}</span>
+                  <span className="text-sm text-ops-ink-foreground/70">margem direta {proBono ? "não se aplica" : dre.directMargin == null ? "indisponível" : formatPct(dre.directMargin)}</span>
                 </div>
               </div>
             </div>
             <div className="px-4 py-3 sm:px-5">
               <OpsLabel>DRE gerencial</OpsLabel>
               <dl className="mt-1.5 text-sm">
-                {dreRows(dre!, ded, r.totals.hours, (q.data ?? []) as DreMonth[]).map((row) => (
+                {dreRows(dre, ded, r.totals.hours, (q.data ?? []) as DreMonth[]).map((row) => (
                   <div key={row.l} className={cn("flex items-center gap-2 py-1",
                     row.total && "border-t border-ops-ink-foreground/15 mt-1 pt-1.5 font-semibold",
-                    !row.total && row.v === 0 && "text-ops-ink-foreground/40")}>
+                    !row.total && row.v === 0 && !("margin" in row) && "text-ops-ink-foreground/40")}>
                     <dt className="flex min-w-0 flex-1 items-center gap-1.5">
                       <span className="w-4 shrink-0 text-ops-ink-foreground/50 tabular-nums">{row.sign}</span>
                       {row.cat && onCategory
-                        ? <button type="button" onClick={() => onCategory(row.cat!)} className="truncate underline decoration-dotted underline-offset-2 hover:text-primary" aria-label={`Ver lançamentos de ${row.l}`}>{row.l}</button>
-                        : <span className="truncate">{row.l}</span>}{hint(row.h)}
+                        ? <Button variant="link" onClick={() => { if (row.cat) onCategory(row.cat); }} className="h-auto p-0 text-inherit whitespace-normal text-left underline decoration-dotted underline-offset-2" aria-label={`Ver lançamentos de ${row.l}`}>{row.l}</Button>
+                        : row.detail ? <details className="min-w-0"><summary className="cursor-pointer">{row.l}</summary><ul className="mt-1 space-y-1 text-xs text-ops-ink-foreground/70">
+                            <li>Custos variáveis: {formatBRL(dre.values.variable)}</li>
+                            {([{ label: "Viagens", category: "viagens", value: dre.values.travel }, { label: "Eventos", category: "eventos", value: dre.values.events }, { label: "Materiais", category: "materiais", value: dre.values.materials }, { label: "Demais despesas", category: "outros", value: dre.values.otherDirect }] as const).map((item) => <li key={item.category}>{onCategory ? <Button variant="link" className="h-auto p-0 text-xs text-inherit" onClick={() => onCategory(item.category)}>{item.label}</Button> : item.label}: {formatBRL(item.value)}</li>)}
+                          </ul></details> : <span className="break-words">{row.l}</span>}{hint(row.h)}
                     </dt>
-                    <dd className={cn("tabular-nums whitespace-nowrap", row.total && resultTone(row.v))}>{formatBRL(row.sign === "−" ? -row.v : row.v)}</dd>
+                    <dd className={cn("tabular-nums whitespace-nowrap text-right", "margin" in row && "max-w-[45%] whitespace-normal", row.total && resultTone(row.v))}>{"margin" in row ? (proBono ? "Não se aplica · pró-bono" : row.margin == null ? "Indisponível" : formatPct(row.margin)) : formatBRL(row.sign === "−" ? -row.v : row.v)}</dd>
                   </div>
                 ))}
               </dl>
-              {dre!.undetailedMonths > 0 && <p className="mt-2 text-xs text-ops-ink-foreground/60">{dre!.undetailedMonths} {dre!.undetailedMonths === 1 ? "mês fechado antes" : "meses fechados antes"} do detalhamento: pessoal aparece todo como dedicado e despesas como outros custos diretos.</p>}
+              {dre.undetailedMonths > 0 && <p className="mt-2 text-xs text-ops-ink-foreground/60">{dre.undetailedMonths} {dre.undetailedMonths === 1 ? "mês fechado antes" : "meses fechados antes"} do detalhamento: pessoal aparece todo como dedicado e despesas como outros custos diretos.</p>}
             </div>
           </div>
           {r.totals.hoursWithoutCost > 0 && (

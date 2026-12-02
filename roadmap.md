@@ -1,5 +1,10 @@
 # Roadmap
 
+## Reorganização da tela de resultado
+- [x] Reordenar DRE do projeto e Sumário, com margens em linhas próprias e custos diretos agrupados sem perda de detalhamento.
+- [x] Verificar cálculos existentes: 23 testes passaram, incluindo reconciliação em centavos e custos legados.
+- [ ] Conferir apresentação com dados reais — a conta atual não tem acesso ao Painel Financeiro na LeFil Company; nenhum acesso foi alterado.
+
 ## 1.0-12 — Sumário executivo da operação
 - [x] Consolidar DRE por projeto, separando valores não atribuídos e ajustes já incorporados.
 - [x] Alinhar evolução mensal, projetos e performances; manter alertas comerciais.

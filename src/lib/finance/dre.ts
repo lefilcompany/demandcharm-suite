@@ -23,6 +23,12 @@ export interface Dre {
   undetailedMonths: number;
 }
 
+/** Presentation-only grouping: keep every direct cost while the executive model has three expense categories. */
+export function otherDirectCosts(d: Dre): number {
+  const v = d.values;
+  return [v.variable, v.travel, v.events, v.materials, v.otherDirect].reduce((sum, n) => sum + Math.round(n * 100), 0) / 100;
+}
+
 const c = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 
 export function computeDre(months: DreMonth[]): Dre {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeDre, type DreMonth } from "./dre";
+import { computeDre, otherDirectCosts, type DreMonth } from "./dre";
 import { projectResult } from "./projectRollup";
 
 const base: DreMonth = {
@@ -11,6 +11,19 @@ const base: DreMonth = {
 };
 
 describe("computeDre", () => {
+  it("agrupa outros custos sem duplicar pessoal, tecnologia ou terceiros e preserva o resultado do motor", () => {
+    const month = { ...base, direct_expenses: 1500.15, direct_travel: 200.05, direct_events: 300.05, direct_materials: 100.05 };
+    const d = computeDre([month]);
+    expect(otherDirectCosts(d)).toBe(1300.15);
+    const direct = d.values.net - d.values.staffDedicated - d.values.staffShared - d.values.tech - d.values.third - otherDirectCosts(d);
+    expect(Math.round(direct * 100) / 100).toBe(2999.85);
+    expect(Math.round((direct - d.values.indirect) * 100) / 100).toBe(d.values.managerialResult);
+    expect(d.values.managerialResult).toBe(Math.round(projectResult([month]).result * 100) / 100);
+  });
+  it("mantém custos legados sem detalhamento no agrupamento executivo", () => {
+    const { team_cost_dedicated, direct_other, ...old } = base;
+    expect(otherDirectCosts(computeDre([old]))).toBe(1400);
+  });
   it("fecha os subtotais e bate com o resultado do motor (lucro)", () => {
     const d = computeDre([base]);
     expect(d.values.net).toBe(9000);

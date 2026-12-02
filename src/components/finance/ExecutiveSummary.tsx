@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useTeamPerformances } from "@/hooks/useTeamPositions";
 import { executiveSummary, type OperationMonth } from "@/lib/finance/executiveSummary";
+import { otherDirectCosts } from "@/lib/finance/dre";
 import type { PerfProjectInput } from "@/lib/finance/performanceRollup";
 import { formatBRL, formatPct, resultLegendTones, resultTone } from "@/lib/finance/engine";
 import { Button } from "@/components/ui/button";
@@ -49,19 +50,16 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
     { label: "Receita bruta", value: d.gross },
     { label: "(−) Deduções sobre a receita", value: d.tax },
     { label: "Receita líquida", value: d.net, subtotal: true },
-    { label: "(−) Pessoal · custo hora/homem", value: pr.totals.teamCost },
-    { label: "(−) Custos variáveis", value: d.variable },
+    { label: "(−) Pessoal dedicado", value: d.staffDedicated },
+    { label: "(−) Pessoal compartilhado", value: d.staffShared },
     { label: "(−) Tecnologia", value: d.tech },
     { label: "(−) Terceiros", value: d.third },
-    { label: "(−) Viagens", value: d.travel },
-    { label: "(−) Eventos", value: d.events },
-    { label: "(−) Materiais", value: d.materials },
-    { label: "(−) Outros custos diretos", value: d.otherDirect },
-    { label: "Resultado direto", value: d.directResult, subtotal: true, result: true, pct: dre.directMargin },
-    { label: "(−) Rateio · custos fixos", value: pr.totals.fixed },
-    { label: "(−) Rateio · operacionais", value: pr.totals.operational },
-    { label: "(−) Rateio · administrativos", value: pr.totals.admin },
-    { label: "Resultado gerencial dos projetos", value: d.managerialResult, subtotal: true, result: true, pct: dre.managerialMargin },
+    { label: "(−) Outros custos diretos", value: otherDirectCosts(dre), detail: true },
+    { label: "Resultado direto", value: d.directResult, subtotal: true, result: true },
+    { label: "Margem direta", value: 0, pct: dre.directMargin },
+    { label: "(−) Rateio indireto", value: d.indirect },
+    { label: "Resultado gerencial dos projetos", value: d.managerialResult, subtotal: true, result: true },
+    { label: "Margem gerencial", value: 0, pct: dre.managerialMargin },
   ];
   const chart = summary.monthly.map((m) => ({ month: ml(m.competence), Receita: m.gross, "Custos + impostos": m.cost, Resultado: m.result }));
   return <div className="space-y-4">
@@ -81,8 +79,10 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
           <h3 className="mb-3 text-sm font-semibold">DRE dos projetos</h3>
           <dl className="text-xs sm:text-sm">
             {lines.map((line) => <div key={line.label} className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5", line.subtotal && "border-t border-ops-ink-foreground/20 mt-1 py-2 font-semibold")}>
-              <dt className="min-w-0 flex-1 text-ops-ink-foreground/80">{line.label}{"pct" in line && <span className="block text-xs font-normal text-ops-ink-foreground/60">Margem {margin(line.pct ?? null)}</span>}</dt>
-              <dd className={cn("tabular-nums shrink-0", line.result && resultTone(line.value))}>{formatBRL(line.value)}</dd>
+              <dt className="min-w-0 flex-1 text-ops-ink-foreground/80">{line.detail ? <details><summary className="cursor-pointer">{line.label}</summary><dl className="mt-2 space-y-1 text-xs text-ops-ink-foreground/60">
+                {[{ label: "Custos variáveis", value: d.variable }, { label: "Viagens", value: d.travel }, { label: "Eventos", value: d.events }, { label: "Materiais", value: d.materials }, { label: "Demais despesas diretas", value: d.otherDirect }].map((item) => <div key={item.label} className="flex justify-between gap-3"><dt>{item.label}</dt><dd className="tabular-nums">{formatBRL(item.value)}</dd></div>)}
+              </dl></details> : line.label}</dt>
+              <dd className={cn("tabular-nums shrink-0", line.result && resultTone(line.value))}>{"pct" in line ? margin(line.pct ?? null) : formatBRL(line.value)}</dd>
             </div>)}
           </dl>
         </div>
