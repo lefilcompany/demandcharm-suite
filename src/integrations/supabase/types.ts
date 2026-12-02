@@ -6736,6 +6736,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_project_performance_once: {
+        Args: { _performance_id: string; _project_id: string }
+        Returns: undefined
+      }
       set_project_pro_bono: {
         Args: { _pro_bono: boolean; _project_id: string }
         Returns: undefined
