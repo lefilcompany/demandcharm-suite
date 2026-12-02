@@ -1,4 +1,5 @@
 import { SharedStaffReconciliation } from "@/components/finance/SharedStaffReconciliation";
+import { ExecutiveSummary } from "@/components/finance/ExecutiveSummary";
 import { PerformanceFinance } from "@/components/finance/PerformanceFinance";
 import { Gauge, SlidersHorizontal } from "lucide-react";
 import { GeneralSettings } from "@/components/finance/GeneralSettings";
@@ -223,6 +224,12 @@ export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: 
   const renderSection = (v: SectionId) => {
     switch (v) {
       case "overview":
+        if (boardFilter === "all" && !boardScope && fin.can("finance.view_team")) return (
+          <div className="space-y-4">
+            <ExecutiveSummary teamId={selectedTeamId} from={from} to={to} />
+            <ProjectsPortfolioSummary teamId={selectedTeamId} from={from} to={to} />
+          </div>
+        );
         return (
           <div className="space-y-4">
             {/* Ledger strip: the P&L read top to bottom */}

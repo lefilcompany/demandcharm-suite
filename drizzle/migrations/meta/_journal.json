@@ -568,6 +568,20 @@
       "when": 1796207973528,
       "tag": "0080_set_project_performance_once",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1796209164982,
+      "tag": "0081_executive_operation_summary",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796209344592,
+      "tag": "0082_executive_adjustment_ownership",
+      "breakpoints": true
     }
   ]
 }

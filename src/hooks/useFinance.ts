@@ -106,6 +106,8 @@ export function useInvalidateFinance() {
     qc.invalidateQueries({ queryKey: ["project-hours-costs"] });
     qc.invalidateQueries({ queryKey: ["project-finance-overview"] });
     qc.invalidateQueries({ queryKey: ["team-projects-finance"] });
+    qc.invalidateQueries({ queryKey: ["executive-summary"] });
+    qc.invalidateQueries({ queryKey: ["performance-finance"] });
   };
 }
 

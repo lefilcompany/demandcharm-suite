@@ -1,5 +1,10 @@
 # Roadmap
 
+## 1.0-12 — Sumário executivo da operação
+- [x] Consolidar DRE por projeto, separando valores não atribuídos e ajustes já incorporados.
+- [x] Alinhar evolução mensal, projetos e performances; manter alertas comerciais.
+- [x] Testar reconciliação, resíduos e receita zero; conferir a tela autenticada em desktop e celular (LIMA TESTES, 2026). Nenhum fechamento real foi realizado.
+
 ## Base financeira — Sprint 04
 - [x] Ajustes pós-fechamento somados ao resultado do projeto e listados na aba Resultado; 3 cenários homologados no banco (sem gravar).
 - [ ] Ligar controle financeiro nos projetos reais — aguardando decisão do usuário (nenhum projeto ligado hoje).

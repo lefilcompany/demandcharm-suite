@@ -1,0 +1,123 @@
+import { useQuery } from "@tanstack/react-query";
+import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { RefreshCw } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
+import { useTeamPerformances } from "@/hooks/useTeamPositions";
+import { executiveSummary, type OperationMonth } from "@/lib/finance/executiveSummary";
+import type { PerfProjectInput } from "@/lib/finance/performanceRollup";
+import { formatBRL, formatPct, resultLegendTones, resultTone } from "@/lib/finance/engine";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { FinanceNotice } from "@/components/ops/FinanceUI";
+import { cn } from "@/lib/utils";
+
+const margin = (v: number | null) => v === null ? "Indisponível" : formatPct(v);
+const ml = (v: string) => `${v.substring(5, 7)}/${v.substring(0, 4)}`;
+
+export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; from: string; to: string }) {
+  const { user } = useAuth();
+  const perfs = useTeamPerformances(teamId);
+  const q = useQuery({
+    queryKey: ["executive-summary", teamId, from, to, user?.id],
+    enabled: !!user && !!teamId && from <= to,
+    queryFn: async () => {
+      if (!teamId) throw new Error("TEAM_REQUIRED");
+      const args = { _team_id: teamId, _from: `${from}-01`, _to: `${to}-01` };
+      const [projectResponse, outsideResponse] = await Promise.all([
+        supabase.rpc("get_team_projects_finance", args), supabase.rpc("get_team_unattributed_summary", args),
+      ]);
+      if (projectResponse.error) throw projectResponse.error;
+      if (outsideResponse.error) throw outsideResponse.error;
+      const projects = (projectResponse.data ?? []) as unknown as PerfProjectInput[];
+      const ids = projects.map((p) => p.project_id);
+      const meta = ids.length ? await supabase.from("projects").select("id,performance_id,status,is_pro_bono").in("id", ids) : { data: [], error: null };
+      if (meta.error) throw meta.error;
+      const byId = new Map((meta.data ?? []).map((p) => [p.id, p]));
+      return {
+        projects: projects.map((p) => ({ ...p, performance_id: byId.get(p.project_id)?.performance_id ?? null, active: byId.get(p.project_id)?.status !== "inactive", proBono: !!byId.get(p.project_id)?.is_pro_bono })),
+        outside: (outsideResponse.data ?? []) as unknown as OperationMonth[],
+      };
+    },
+  });
+  if (q.isError || perfs.isError) return <FinanceNotice tone="error" action={<Button size="sm" variant="outline" onClick={() => { q.refetch(); perfs.refetch(); }}><RefreshCw />Tentar de novo</Button>}>Não foi possível carregar a DRE consolidada. Os valores não estão disponíveis.</FinanceNotice>;
+  if (q.isLoading || perfs.isLoading || !q.data) return <Skeleton className="h-80 w-full" />;
+  const summary = executiveSummary(q.data.projects, perfs.data ?? [], q.data.outside);
+  const { dre, projectsResult: pr, operation, outside } = summary;
+  const d = dre.values;
+  const lines = [
+    { label: "Receita bruta", value: d.gross },
+    { label: "(−) Deduções sobre a receita", value: d.tax },
+    { label: "Receita líquida", value: d.net, subtotal: true },
+    { label: "(−) Pessoal · custo hora/homem", value: pr.totals.teamCost },
+    { label: "(−) Custos variáveis", value: d.variable },
+    { label: "(−) Tecnologia", value: d.tech },
+    { label: "(−) Terceiros", value: d.third },
+    { label: "(−) Viagens", value: d.travel },
+    { label: "(−) Eventos", value: d.events },
+    { label: "(−) Materiais", value: d.materials },
+    { label: "(−) Outros custos diretos", value: d.otherDirect },
+    { label: "Resultado direto", value: d.directResult, subtotal: true, result: true, pct: dre.directMargin },
+    { label: "(−) Rateio · custos fixos", value: pr.totals.fixed },
+    { label: "(−) Rateio · operacionais", value: pr.totals.operational },
+    { label: "(−) Rateio · administrativos", value: pr.totals.admin },
+    { label: "Resultado gerencial dos projetos", value: d.managerialResult, subtotal: true, result: true, pct: dre.managerialMargin },
+  ];
+  const chart = summary.monthly.map((m) => ({ month: ml(m.competence), Receita: m.gross, "Custos + impostos": m.cost, Resultado: m.result }));
+  return <div className="space-y-4">
+    <section className="rounded-xl bg-ops-ink text-ops-ink-foreground shadow-xl overflow-hidden" aria-label="DRE consolidada">
+      <div className="grid lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
+        <div className="p-5 sm:p-6 lg:border-r border-ops-ink-foreground/10">
+          <h2 className="text-sm font-semibold">Resultado gerencial da operação</h2>
+          <p className={cn("mt-2 font-ops-display text-3xl font-semibold tabular-nums break-words", resultTone(operation.result))}>{formatBRL(operation.result)}</p>
+          <p className="mt-2 text-sm text-ops-ink-foreground/80">Margem gerencial <strong className="font-ops-display">{margin(operation.margin)}</strong></p>
+          <p className="mt-1 text-xs text-ops-ink-foreground/60">Sobre a receita líquida · {ml(from)}{from !== to && ` a ${ml(to)}`}</p>
+          <dl className="mt-6 space-y-3 text-sm">
+            <div className="flex flex-wrap justify-between gap-2"><dt>Resultado dos projetos</dt><dd className="tabular-nums font-semibold">{formatBRL(pr.result)}</dd></div>
+            {summary.hasOutside && <div className="flex flex-wrap justify-between gap-2"><dt>Fora dos projetos</dt><dd className="tabular-nums font-semibold">{formatBRL(operation.result - pr.result)}</dd></div>}
+          </dl>
+        </div>
+        <div className="p-4 sm:p-5 border-t lg:border-t-0 border-ops-ink-foreground/10">
+          <h3 className="mb-3 text-sm font-semibold">DRE dos projetos</h3>
+          <dl className="text-xs sm:text-sm">
+            {lines.map((line) => <div key={line.label} className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5", line.subtotal && "border-t border-ops-ink-foreground/20 mt-1 py-2 font-semibold")}>
+              <dt className="min-w-0 flex-1 text-ops-ink-foreground/80">{line.label}{"pct" in line && <span className="block text-xs font-normal text-ops-ink-foreground/60">Margem {margin(line.pct ?? null)}</span>}</dt>
+              <dd className={cn("tabular-nums shrink-0", line.result && resultTone(line.value))}>{formatBRL(line.value)}</dd>
+            </div>)}
+          </dl>
+        </div>
+      </div>
+    </section>
+    {summary.incompleteMonths.length > 0 && <FinanceNotice tone="warn">Fechamentos antigos sem registro dos valores fora dos projetos: {summary.incompleteMonths.map(ml).join(", ")}. O total exibido inclui apenas os valores preservados; esses meses não foram recalculados.</FinanceNotice>}
+    {!summary.check.ok && <FinanceNotice tone="error">A soma das performances diverge dos projetos: receita bruta {formatBRL(summary.check.diff.gross)}, receita líquida {formatBRL(summary.check.diff.netRevenue)}, resultado {formatBRL(summary.check.diff.result)}.</FinanceNotice>}
+    <p className="text-xs text-muted-foreground">Projetos {formatBRL(pr.result)} · Performances {formatBRL(summary.check.total.result)} · Resultado gerencial</p>
+    {(summary.hasOutside || summary.adjustments.length > 0) && <section className="border-y py-4 space-y-3" aria-label="Fora dos projetos">
+      <h3 className="text-sm font-semibold">Fora dos projetos e ajustes</h3>
+      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+        <div><dt className="text-xs text-muted-foreground">Faturamento sem projeto</dt><dd className="font-semibold tabular-nums">{formatBRL(outside.gross)}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Impostos sem projeto</dt><dd className="font-semibold tabular-nums">{formatBRL(outside.tax)}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Custos diretos sem projeto</dt><dd className="font-semibold tabular-nums">{formatBRL(outside.direct_expenses + outside.team_cost)}</dd></div>
+        <div><dt className="text-xs text-muted-foreground">Custos gerais não atribuídos / resíduos</dt><dd className="font-semibold tabular-nums">{formatBRL(outside.allocated_expenses)}</dd></div>
+      </dl>
+      {summary.sources.length > 0 && <details className="text-xs"><summary className="cursor-pointer font-medium">Lançamentos de origem ({summary.sources.length})</summary><ul className="mt-2 divide-y">{summary.sources.map((s) => <li key={`${s.competence}-${s.kind}-${s.id}`} className="flex justify-between gap-3 py-2"><span>{s.description} · {ml(s.competence)}</span><span className="tabular-nums whitespace-nowrap">{formatBRL(s.amount)}</span></li>)}</ul></details>}
+      {summary.adjustments.length > 0 && <div><h4 className="text-xs font-semibold">Ajustes pós-fechamento</h4><ul className="mt-2 divide-y text-xs">{summary.adjustments.map((a) => <li key={a.id} className="flex flex-wrap justify-between gap-2 py-2"><span>{a.reason} · {ml(a.competence)}<span className="block text-muted-foreground">{a.attributed ? "Já incorporado ao projeto · não somado novamente" : "Sem projeto · incluído no total da operação"}</span></span><span className="tabular-nums">{formatBRL(a.amount)}</span></li>)}</ul></div>}
+      <div className="flex flex-wrap justify-between gap-2 border-t pt-3 text-sm font-semibold"><span>Total geral da operação · resultado</span><span className={cn("tabular-nums", resultTone(operation.result))}>{formatBRL(operation.result)}</span></div>
+    </section>}
+    <section className="rounded-xl border bg-card p-4" aria-label="Evolução mensal da operação">
+      <h3 className="text-sm font-semibold">Evolução mensal</h3>
+      <div className="h-64 mt-2"><ResponsiveContainer width="100%" height="100%"><BarChart data={chart}>
+        <CartesianGrid strokeDasharray="2 4" vertical={false} stroke="hsl(var(--border))" />
+        <XAxis dataKey="month" tick={{ fontSize: 11 }} /><YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `${Math.round(v / 1000)}k`} width={40} />
+        <Tooltip formatter={(v: number) => formatBRL(v)} contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+        <Legend content={<ul className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground pt-2">
+          <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "hsl(var(--chart-receita))" }} />Receita</li>
+          <li className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: "hsl(var(--chart-custo))" }} />Custos + impostos</li>
+          {resultLegendTones(chart.map((m) => m.Resultado)).map((t) => <li key={t.label} className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: t.color }} />{t.label}</li>)}
+        </ul>} />
+        <Bar dataKey="Receita" fill="hsl(var(--chart-receita))" radius={[2, 2, 0, 0]} />
+        <Bar dataKey="Custos + impostos" fill="hsl(var(--chart-custo))" radius={[2, 2, 0, 0]} />
+        <Bar dataKey="Resultado" radius={[2, 2, 0, 0]}>{chart.map((m) => <Cell key={m.month} fill={m.Resultado < 0 ? "hsl(var(--destructive))" : "hsl(var(--success))"} />)}</Bar>
+      </BarChart></ResponsiveContainer></div>
+    </section>
+  </div>;
+}

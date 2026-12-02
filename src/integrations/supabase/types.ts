@@ -2749,6 +2749,7 @@ export type Database = {
           closed_by: string
           competence: string
           id: string
+          operation_data: Json | null
           rules_version: number
           settings: NonNullable<Json>
           status: string
@@ -2762,6 +2763,7 @@ export type Database = {
           closed_by: string
           competence: string
           id?: string
+          operation_data?: Json | null
           rules_version?: number
           settings?: NonNullable<Json>
           status?: string
@@ -2774,6 +2776,7 @@ export type Database = {
           closed_by?: string
           competence?: string
           id?: string
+          operation_data?: Json | null
           rules_version?: number
           settings?: NonNullable<Json>
           status?: string
@@ -5820,12 +5823,20 @@ export type Database = {
         Args: { _month: string; _team_id: string }
         Returns: Json
       }
+      _finance_legacy_project: {
+        Args: { _board: string; _comp: string }
+        Returns: string
+      }
       _finance_member_cost: {
         Args: { _month: string; _team_id: string; _user_id: string }
         Returns: {
           monthly_cost: number
           productive_hours: number
         }[]
+      }
+      _finance_operation_outside_live: {
+        Args: { _comp: string; _team: string }
+        Returns: Json
       }
       _finance_overview_all: {
         Args: { _from: string; _team_id: string; _to: string }
@@ -6488,6 +6499,10 @@ export type Database = {
         Returns: Json
       }
       get_team_revenue_summary_range: {
+        Args: { _from: string; _team_id: string; _to: string }
+        Returns: Json
+      }
+      get_team_unattributed_summary: {
         Args: { _from: string; _team_id: string; _to: string }
         Returns: Json
       }

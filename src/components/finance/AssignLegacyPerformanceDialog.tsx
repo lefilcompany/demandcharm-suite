@@ -32,6 +32,7 @@ export function AssignLegacyPerformanceDialog({ project, perfs, onOpenChange }: 
     }
     toast({ title: "Performance definida", description: `${project.name} agora conta em ${perfs.find((p) => p.id === perf)?.name}.` });
     qc.invalidateQueries({ queryKey: ["performance-finance"] });
+    qc.invalidateQueries({ queryKey: ["executive-summary"] });
     qc.invalidateQueries({ queryKey: ["demand-folders"] });
     setPerf("");
     onOpenChange(false);
