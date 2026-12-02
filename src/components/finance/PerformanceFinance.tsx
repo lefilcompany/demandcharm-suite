@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, ChevronDown, RotateCw } from "lucide-react";
+import { AlertTriangle, ChevronDown, RotateCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
@@ -94,9 +94,7 @@ export function PerformanceFinance({ teamId, from, to }: { teamId: string | null
             <h3 className="text-sm font-semibold">Placar por performance</h3>
             <p className="text-xs text-muted-foreground">Margem sobre a receita líquida. Clique numa linha para ver os projetos.</p>
           </div>
-          {rec.ok
-            ? <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success"><CheckCircle2 className="h-3.5 w-3.5" />Confere com o Sumário</span>
-            : <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive"><AlertTriangle className="h-3.5 w-3.5" />Diferença de {formatBRL(rec.diff.result)} no resultado</span>}
+          {!rec.ok && <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive"><AlertTriangle className="h-3.5 w-3.5" />Diferença de {formatBRL(rec.diff.result)} no resultado</span>}
         </header>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
