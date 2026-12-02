@@ -314,7 +314,7 @@ export default function FolderDetail() {
                   className="flex items-center gap-1.5 p-2 md:px-3 md:py-1.5 rounded-lg border border-border/60 hover:bg-muted/60 transition-colors"
                 >
                   <Users className="h-4 w-4 text-muted-foreground" />
-                  <span className="hidden md:inline text-xs font-medium text-muted-foreground">Compartilhar projeto</span>
+                  <span className="hidden md:inline text-xs font-medium text-muted-foreground">Adicionar Participantes</span>
                 </button>
               </TooltipTrigger>
               <TooltipContent className="md:hidden">Compartilhar projeto</TooltipContent>
