@@ -43,11 +43,11 @@ export function sumMonths(months: ProjectMonth[]) {
 }
 
 /** Variable costs (% of revenue) are treated as direct expenses in the shared engine. */
-export function projectResult(months: ProjectMonth[]): FinanceResult & { totals: ReturnType<typeof sumMonths> } {
+export function projectResult(months: ProjectMonth[], opts?: { proBono?: boolean }): FinanceResult & { totals: ReturnType<typeof sumMonths> } {
   const t = sumMonths(months);
   const r = computeFinance({
     gross: t.gross, tax: t.tax, teamCost: t.teamCost, directExpenses: cents(t.direct + t.variable),
-    fixedAlloc: t.fixed, operationalAlloc: t.operational, adminAlloc: t.admin, marginTarget: t.marginTarget,
+    fixedAlloc: t.fixed, operationalAlloc: t.operational, adminAlloc: t.admin, marginTarget: t.marginTarget, proBono: opts?.proBono,
   });
   return { ...r, totals: t };
 }

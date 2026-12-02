@@ -1,7 +1,7 @@
 // Single source of the financial formulas used on every finance screen.
 // R gross, T taxes, E team cost, D direct expenses, F/O/A shared-cost allocations.
 
-export type FinanceStatus = "rentavel" | "atencao" | "prejuizo" | "sem_dados";
+export type FinanceStatus = "rentavel" | "atencao" | "prejuizo" | "sem_dados" | "investimento";
 
 export interface FinanceInputs {
   gross: number;
@@ -12,6 +12,8 @@ export interface FinanceInputs {
   operationalAlloc?: number;
   adminAlloc?: number;
   marginTarget: number; // 0..1
+  /** pró-bono: sem receita comercial; status "investimento" em vez de prejuízo */
+  proBono?: boolean;
 }
 
 /** Single margin rule (1.0-09): base = receita líquida; base ≤ 0 → null (indisponível). */
@@ -56,7 +58,8 @@ export function computeFinance(i: FinanceInputs): FinanceResult {
   const { directMargin, managerialMargin: margin } = computeMargins(netRevenue, contributionMargin, result);
   const deviationPp = margin === null ? null : (margin - i.marginTarget) * 100;
   let status: FinanceStatus;
-  if (i.gross <= 0 && totalCost <= 0) status = "sem_dados";
+  if (i.proBono) status = totalCost > 0 || i.gross > 0 ? "investimento" : "sem_dados";
+  else if (i.gross <= 0 && totalCost <= 0) status = "sem_dados";
   else if (result < 0) status = "prejuizo";
   else if (margin === null) status = "sem_dados";
   else status = margin >= i.marginTarget ? "rentavel" : "atencao";
@@ -78,6 +81,7 @@ export const STATUS_LABEL: Record<FinanceStatus, string> = {
   rentavel: "Rentável",
   atencao: "Atenção",
   prejuizo: "Prejuízo",
+  investimento: "Investimento (pró-bono)",
   sem_dados: "Sem dados suficientes",
 };
 

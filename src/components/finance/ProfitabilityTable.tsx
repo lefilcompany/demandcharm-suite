@@ -3,6 +3,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { formatBRL, formatPct, resultTone } from "@/lib/finance/engine";
 import { profitability, type ProfitInput } from "@/lib/finance/profitability";
+import { revenueAlert } from "@/lib/finance/proBono";
 
 const hrs = (h: number) => `${h.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`;
 const pct = (v: number | null) => (v == null ? "—" : formatPct(v));
@@ -50,8 +51,8 @@ export function ProfitabilityTable({ items }: { items: ProfitInput[] }) {
             {sorted.map((r) => (
               <tr key={r.id}>
                 <td className="px-3 py-2 min-w-[180px]">
-                  <div className="font-medium">{r.name}</div>
-                  {!r.complete && <div className="text-[11px] text-muted-foreground">{r.gross <= 0 ? "Sem faturamento no período" : r.hours <= 0 ? "Sem integrantes com horas contratadas" : r.hoursWithoutCost > 0 ? "Há horas sem custo cadastrado" : "Sem custos no período"}</div>}
+                  <div className="font-medium flex items-center gap-1.5">{r.name}{r.proBono && <span className="rounded bg-muted px-1.5 text-[10px] font-normal text-muted-foreground">Pró-bono</span>}</div>
+                  {!r.complete && <div className="text-[11px] text-muted-foreground">{revenueAlert(r) ? `${revenueAlert(r)} no período` : r.proBono && r.gross <= 0 ? "Projeto pró-bono · margem não se aplica" : r.hours <= 0 ? "Sem integrantes com horas contratadas" : r.hoursWithoutCost > 0 ? "Há horas sem custo cadastrado" : "Sem custos no período"}</div>}
                 </td>
                 <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{formatBRL(r.netRevenue)}</td>
                 <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{formatBRL(r.totalCost)}</td>

@@ -50,6 +50,7 @@ const STATUS_TONE: Record<string, string> = {
   atencao: "text-primary border-primary/50",
   prejuizo: "text-destructive border-destructive/50",
   sem_dados: "text-muted-foreground border-border",
+  investimento: "text-muted-foreground border-border",
 };
 
 const hint = (t: string) => (

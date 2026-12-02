@@ -6,6 +6,12 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { CurrencyInput } from "@/components/ui/currency-input";
+import { useProjectProBono } from "@/hooks/useProBonoProjects";
 
 /** Estado do projeto como uma lâmpada de painel: aro cheio e halo quando os quadros estão rodando, aro oco quando estão parados. */
 export function ProjectStatusBadge({ status, className }: { status?: string | null; className?: string }) {
@@ -105,48 +111,77 @@ export function ProBonoBadge({ proBono, className }: { proBono?: boolean | null;
   );
 }
 
-/** Liga/desliga pró-bono (servidor confere dono / gestor de projetos e registra a mudança). */
+/** Pró-bono: marca, justificativa e verba de marketing (servidor confere dono / gestor de projetos e registra a mudança). */
 export function ProjectProBonoButton({ project }: { project: { id: string; name: string; is_pro_bono?: boolean | null } }) {
   const { toast } = useToast();
   const qc = useQueryClient();
+  const info = useProjectProBono(project.id);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const on = !!project.is_pro_bono;
-  const run = async () => {
+  const [reason, setReason] = useState("");
+  const [budget, setBudget] = useState("");
+  const [source, setSource] = useState("");
+  const on = info.data ? !!info.data.is_pro_bono : !!project.is_pro_bono;
+  const openDialog = () => {
+    setReason(info.data?.pro_bono_reason ?? "");
+    setBudget(info.data?.marketing_budget != null ? String(info.data.marketing_budget) : "");
+    setSource(info.data?.marketing_budget_source ?? "");
+    setOpen(true);
+  };
+  const run = async (proBono: boolean) => {
+    const amount = Number(budget || 0);
     setBusy(true);
-    const { error } = await supabase.rpc("set_project_pro_bono" as any, { _project_id: project.id, _pro_bono: !on });
+    const { error } = await supabase.rpc("set_project_pro_bono_details" as any, {
+      _project_id: project.id, _pro_bono: proBono, _reason: reason || null,
+      _budget: proBono && amount > 0 ? amount : null, _budget_source: source || null,
+    });
     setBusy(false);
     if (error) {
       toast({ title: String(error.message).includes("FORBIDDEN") ? "Só o dono da equipe ou o gestor de projetos pode fazer isso." : "Não foi possível alterar o projeto.", variant: "destructive" });
       return;
     }
-    toast({ title: on ? "Projeto deixou de ser pró-bono" : "Projeto marcado como pró-bono" });
+    toast({ title: !proBono ? "Projeto deixou de ser pró-bono" : on ? "Dados do pró-bono salvos" : "Projeto marcado como pró-bono" });
     setOpen(false);
-    for (const k of ["demand-folders", "finance-table", "project-finance", "project-finance-config"]) qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ["demand-folders", "finance-table", "project-finance", "project-finance-config", "project-pro-bono", "pro-bono-projects"]) qc.invalidateQueries({ queryKey: [k] });
   };
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)}
+      <button type="button" onClick={openDialog}
         className="flex items-center gap-1.5 p-2 md:px-3 md:py-1.5 rounded-lg border border-border/60 hover:bg-muted/60 transition-colors">
         <HeartHandshake className="h-4 w-4 text-muted-foreground" />
-        <span className="hidden md:inline text-xs font-medium text-muted-foreground">{on ? "Tirar pró-bono" : "Marcar pró-bono"}</span>
+        <span className="hidden md:inline text-xs font-medium text-muted-foreground">{on ? "Pró-bono" : "Marcar pró-bono"}</span>
       </button>
-      <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{on ? `"${project.name}" deixa de ser pró-bono?` : `Marcar "${project.name}" como pró-bono?`}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {on
-                ? "O projeto volta a receber parte dos custos fixos, operacionais e administrativos nos meses em aberto."
-                : "O projeto deixa de receber parte dos custos fixos, operacionais e administrativos; os demais projetos ativos dividem tudo. Meses já fechados não mudam."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={(e) => { e.preventDefault(); run(); }} disabled={busy}>{on ? "Tirar pró-bono" : "Marcar pró-bono"}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{on ? `Pró-bono · ${project.name}` : `Marcar "${project.name}" como pró-bono?`}</DialogTitle>
+            <DialogDescription>
+              Projeto sem receita comercial: horas e custos continuam contando, a margem não se aplica e ele fica fora da divisão dos custos gerais. Meses já fechados não mudam.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="pb-reason">Justificativa (investimento estratégico)</Label>
+              <Textarea id="pb-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: parceria institucional, portfólio" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="pb-budget">Verba de marketing</Label>
+                <CurrencyInput id="pb-budget" value={budget} onValueChange={setBudget} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="pb-source">Origem da verba</Label>
+                <Input id="pb-source" value={source} onChange={(e) => setSource(e.target.value)} placeholder="Ex.: Marketing 2026" />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">A verba serve só para comparar com o custo do projeto; ela não entra como receita.</p>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-2">
+            {on && <Button variant="outline" disabled={busy} onClick={() => run(false)}>Tirar pró-bono</Button>}
+            <Button disabled={busy} onClick={() => run(true)}>{on ? "Salvar" : "Marcar pró-bono"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

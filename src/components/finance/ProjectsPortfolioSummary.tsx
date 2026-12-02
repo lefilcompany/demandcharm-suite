@@ -4,6 +4,8 @@ import { useAuth } from "@/lib/auth";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { ProjectMonth } from "@/lib/finance/projectRollup";
+import { useProBonoProjects } from "@/hooks/useProBonoProjects";
+import { revenueAlert } from "@/lib/finance/proBono";
 
 const hrs = (h: number) => `${h.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`;
 const pct = (v: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
@@ -29,6 +31,7 @@ export function ProjectsPortfolioSummary({ teamId, from, to }: { teamId: string 
     },
   });
 
+  const proBonoQ = useProBonoProjects(teamId);
   if (hoursQ.isLoading || finQ.isLoading) return <Skeleton className="h-48 rounded-xl" />;
   if (hoursQ.isError || finQ.isError) return null;
 
@@ -36,7 +39,7 @@ export function ProjectsPortfolioSummary({ teamId, from, to }: { teamId: string 
   const projects = (hoursQ.data ?? []).map((p) => {
     const months = fin.get(p.project_id) ?? [];
     return {
-      id: p.project_id, name: p.name, active: p.status !== "inactive",
+      id: p.project_id, name: p.name, active: p.status !== "inactive", proBono: !!proBonoQ.data?.has(p.project_id),
       gross: months.reduce((a, m) => a + Number(m.gross || 0), 0),
       planned: months.reduce((a, m) => a + Number(m.hours || 0), 0),
       registered: Number(p.hours_registered || 0),
@@ -44,9 +47,10 @@ export function ProjectsPortfolioSummary({ teamId, from, to }: { teamId: string 
   });
   const total = projects.length;
   const active = projects.filter((p) => p.active);
-  const withRevenue = active.filter((p) => p.gross > 0);
+  const commercial = active.filter((p) => !p.proBono);
+  const withRevenue = commercial.filter((p) => p.gross > 0);
   const activePct = total ? active.length / total : null;
-  const revenuePct = active.length ? withRevenue.length / active.length : null;
+  const revenuePct = commercial.length ? withRevenue.length / commercial.length : null;
   const sumReg = active.reduce((a, p) => a + p.registered, 0);
   const sumPlan = active.reduce((a, p) => a + p.planned, 0);
   const hoursPct = sumPlan > 0 ? sumReg / sumPlan : null;
@@ -73,7 +77,7 @@ export function ProjectsPortfolioSummary({ teamId, from, to }: { teamId: string 
     <section className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-3">
         <Ring v={activePct} label="Projetos ativos" sub={`${active.length} de ${total} projetos`} />
-        <Ring v={revenuePct} label="Ativos com faturamento" sub={`${withRevenue.length} de ${active.length} ativos faturam no período`} />
+        <Ring v={revenuePct} label="Ativos com faturamento" sub={`${withRevenue.length} de ${commercial.length} ativos comerciais faturam no período${active.length > commercial.length ? " (pró-bono fora da conta)" : ""}`} />
         <Ring v={hoursPct} label="Horas registradas × previstas" sub={`${hrs(sumReg)} de ${hrs(sumPlan)} nos ativos`} />
       </div>
       <div className="rounded-xl border bg-card p-4">
@@ -99,7 +103,8 @@ export function ProjectsPortfolioSummary({ teamId, from, to }: { teamId: string 
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate font-medium">{p.name}</span>
                       {!p.active && <span className="rounded bg-muted px-1.5 text-[10px] text-muted-foreground">Inativo</span>}
-                      {p.active && p.gross <= 0 && <span className="rounded bg-muted px-1.5 text-[10px] text-muted-foreground">Sem faturamento</span>}
+                      {p.proBono && <span className="rounded bg-muted px-1.5 text-[10px] text-muted-foreground">Pró-bono</span>}
+                      {p.active && revenueAlert(p) && <span className="rounded bg-muted px-1.5 text-[10px] text-muted-foreground">{revenueAlert(p)}</span>}
                     </span>
                     <span className={cn("shrink-0 tabular-nums text-xs text-muted-foreground", over && "text-destructive font-semibold")}>
                       {hrs(p.registered)} / {p.planned > 0 ? hrs(p.planned) : "sem previsão"} {ratio != null && `· ${pct(ratio)}`}

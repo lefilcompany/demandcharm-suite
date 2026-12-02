@@ -15,6 +15,8 @@ import { formatBRL, formatPct, resultTone } from "@/lib/finance/engine";
 import { projectResult, type ProjectMonth } from "@/lib/finance/projectRollup";
 import { fmtHours } from "@/lib/finance/timeSlices";
 import type { DirectCategory } from "@/lib/finance/directCosts";
+import { ProBonoBudgetCard } from "./ProBonoBudgetCard";
+import { useProjectProBono } from "@/hooks/useProBonoProjects";
 import { computeDre, resolveRateSource, revenueDeductions, type Dre, type DreMonth, type Deductions, type RateRow } from "@/lib/finance/dre";
 
 type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean; cat?: DirectCategory };
@@ -64,6 +66,8 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
   const single = from === to;
   const closedCount = (q.data ?? []).filter((m) => m.period_status !== "open").length;
   const rh = useRateHistory(projectId);
+  const pb = useProjectProBono(projectId);
+  const proBono = !!pb.data?.is_pro_bono;
   const ded = revenueDeductions(((q.data ?? []) as DreMonth[]).map((m) => ({
     ...m, source: rh.data ? resolveRateSource(m.competence, m.period_status !== "open", rh.data.preset, rh.data.team) : undefined,
   })));
@@ -77,6 +81,7 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
         {closedCount > 0 && <span className="flex items-center gap-1 text-xs text-muted-foreground"><Lock className="h-3 w-3" />{single ? (m0?.has_adjustments ? "Fechado + ajustes" : "Mês fechado") : `${closedCount} ${closedCount === 1 ? "mês fechado" : "meses fechados"}`}</span>}
         <MonthRangeField from={from} to={to} onChange={onRange} />
       </div>
+      {r && pb.data?.is_pro_bono && <ProBonoBudgetCard info={pb.data} cost={r.totalCost} />}
       {q.isError ? (
         <div className="flex items-center gap-2 rounded-lg border border-destructive/40 p-3 text-sm text-destructive">
           <AlertTriangle className="h-4 w-4" />Não foi possível carregar o resultado.
@@ -94,8 +99,8 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-base text-ops-ink-foreground/80">
                   <span>Margem gerencial</span>
-                  <span className={cn("font-ops-display text-xl font-semibold tabular-nums", resultTone(dre!.values.managerialResult))}>{dre!.managerialMargin == null ? "Indisponível" : formatPct(dre!.managerialMargin)}</span>
-                  {hint("Resultado gerencial ÷ receita bruta. Indisponível quando não há receita.")}
+                  <span className={cn("font-ops-display text-xl font-semibold tabular-nums", resultTone(dre!.values.managerialResult))}>{dre!.managerialMargin == null ? (proBono ? "Não se aplica · pró-bono" : "Indisponível") : formatPct(dre!.managerialMargin)}</span>
+                  {hint(proBono ? "Projeto pró-bono: sem receita comercial, então não há margem. Custos e horas continuam contando." : "Resultado gerencial ÷ receita líquida. Indisponível quando não há receita líquida.")}
                 </div>
                 <div className="mt-1 text-xs text-ops-ink-foreground/60">meta da equipe {formatPct(r.totals.marginTarget)}</div>
               </div>
@@ -103,7 +108,7 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
                 <OpsLabel>Resultado direto</OpsLabel>
                 <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3">
                   <span className={cn("font-ops-display text-lg font-semibold tabular-nums", resultTone(dre!.values.directResult))}>{formatBRL(dre!.values.directResult)}</span>
-                  <span className="text-sm text-ops-ink-foreground/70">margem direta {dre!.directMargin == null ? "indisponível" : formatPct(dre!.directMargin)}</span>
+                  <span className="text-sm text-ops-ink-foreground/70">margem direta {dre!.directMargin == null ? (proBono ? "não se aplica" : "indisponível") : formatPct(dre!.directMargin)}</span>
                 </div>
               </div>
             </div>

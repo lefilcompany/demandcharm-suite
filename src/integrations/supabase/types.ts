@@ -4263,8 +4263,11 @@ export type Database = {
           id: string
           integration_key: string
           is_pro_bono: boolean
+          marketing_budget: number | null
+          marketing_budget_source: string | null
           name: string
           performance_id: string | null
+          pro_bono_reason: string | null
           source_scenario_id: string | null
           status: string
           team_id: string
@@ -4282,8 +4285,11 @@ export type Database = {
           id?: string
           integration_key?: string
           is_pro_bono?: boolean
+          marketing_budget?: number | null
+          marketing_budget_source?: string | null
           name: string
           performance_id?: string | null
+          pro_bono_reason?: string | null
           source_scenario_id?: string | null
           status?: string
           team_id: string
@@ -4300,8 +4306,11 @@ export type Database = {
           id?: string
           integration_key?: string
           is_pro_bono?: boolean
+          marketing_budget?: number | null
+          marketing_budget_source?: string | null
           name?: string
           performance_id?: string | null
+          pro_bono_reason?: string | null
           source_scenario_id?: string | null
           status?: string
           team_id?: string
@@ -5803,6 +5812,10 @@ export type Database = {
           share: number
         }[]
       }
+      _finance_board_pro_bono_only: {
+        Args: { _board_id: string }
+        Returns: boolean
+      }
       _finance_close_checklist: {
         Args: { _month: string; _team_id: string }
         Returns: Json
@@ -6725,6 +6738,16 @@ export type Database = {
       }
       set_project_pro_bono: {
         Args: { _pro_bono: boolean; _project_id: string }
+        Returns: undefined
+      }
+      set_project_pro_bono_details: {
+        Args: {
+          _budget?: number
+          _budget_source?: string
+          _pro_bono: boolean
+          _project_id: string
+          _reason?: string
+        }
         Returns: undefined
       }
       set_project_staff: {

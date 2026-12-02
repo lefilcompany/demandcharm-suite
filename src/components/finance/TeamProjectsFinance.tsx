@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { formatBRL, formatPct, resultLegendTones, resultTone, STATUS_LABEL } from "@/lib/finance/engine";
 import { projectResult, type ProjectMonth } from "@/lib/finance/projectRollup";
 import { ProfitabilityTable } from "./ProfitabilityTable";
+import { useProBonoProjects } from "@/hooks/useProBonoProjects";
 import { DeviationTag, MarginRuler } from "./MarginRuler";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ReferenceLine, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 
@@ -29,6 +30,9 @@ export function TeamProjectsFinance({ teamId, from, to, limit }: { teamId: strin
     },
   });
 
+  const proBonoQ = useProBonoProjects(teamId);
+  const proBonoIds = proBonoQ.data;
+
   if (q.isError && String((q.error as any)?.message).includes("FORBIDDEN"))
     return <p className="text-sm text-muted-foreground p-4">Você ainda não tem acesso aos números por projeto.</p>;
   if (q.isError)
@@ -40,10 +44,11 @@ export function TeamProjectsFinance({ teamId, from, to, limit }: { teamId: strin
     );
 
   const rows = (q.data ?? []).map((p) => {
-    const r = projectResult(p.months);
+    const proBono = !!proBonoIds?.has(p.project_id);
+    const r = projectResult(p.months, { proBono });
     const closed = p.months.length > 0 && p.months.every((m) => m.period_status !== "open");
     const incomplete = r.totals.hoursWithoutCost > 0;
-    return { ...p, r, closed, incomplete };
+    return { ...p, r, closed, incomplete, proBono };
   });
 
   if (q.isLoading) return <div className="grid gap-4 lg:grid-cols-2"><Skeleton className="h-64" /><Skeleton className="h-64" /></div>;
@@ -55,7 +60,7 @@ export function TeamProjectsFinance({ teamId, from, to, limit }: { teamId: strin
 
   return (
     <div className="space-y-5">
-      <ProfitabilityTable items={rows.map((p) => ({ id: p.project_id, name: p.name, gross: p.r.gross, netRevenue: p.r.netRevenue, totalCost: p.r.totalCost, hours: p.r.totals.hours, result: p.r.result, hoursWithoutCost: p.r.totals.hoursWithoutCost }))} />
+      <ProfitabilityTable items={rows.map((p) => ({ id: p.project_id, name: p.name, gross: p.r.gross, netRevenue: p.r.netRevenue, totalCost: p.r.totalCost, hours: p.r.totals.hours, result: p.r.result, hoursWithoutCost: p.r.totals.hoursWithoutCost, proBono: p.proBono }))} />
       {rows.length > 1 && (
         <section className="rounded-xl border bg-card p-4">
           <h3 className="text-sm font-semibold">Receita líquida × custo por projeto</h3>
@@ -108,7 +113,7 @@ function SeriesLegend({ payload }: { payload?: { value?: string; color?: string 
   );
 }
 
-function ProjectCard({ name, months, r, closed, incomplete }: TeamProject & { r: ReturnType<typeof projectResult>; closed: boolean; incomplete: boolean }) {
+function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProject & { r: ReturnType<typeof projectResult>; closed: boolean; incomplete: boolean; proBono?: boolean }) {
   const t = r.totals;
   const taxes = Math.max(0, t.gross - r.netRevenue);
   const parts = [
@@ -130,7 +135,7 @@ function ProjectCard({ name, months, r, closed, incomplete }: TeamProject & { r:
       <header className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
           <h3 className="font-semibold truncate flex items-center gap-1.5">{name}{closed && <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Período fechado" />}</h3>
-          <p className="text-xs text-muted-foreground">{STATUS_LABEL[r.status]}</p>
+          <p className="text-xs text-muted-foreground">{STATUS_LABEL[r.status]}{proBono && r.margin === null ? " · margem não se aplica" : ""}</p>
         </div>
         <div className="text-right">
           <p className={cn("text-2xl font-semibold tabular-nums leading-none", resultTone(r.result))}>{formatBRL(r.result)}</p>
