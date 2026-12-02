@@ -16,7 +16,7 @@ describe("project rollup", () => {
   it("computes result and margin with variable costs as expense", () => {
     const r = projectResult([m({ gross: 10000, tax: 2100, variable_costs: 500, direct_expenses: 400, team_cost: 3000, alloc_fixed: 1000 })]);
     expect(r.result).toBe(3000);
-    expect(r.margin).toBe(0.3);
+    expect(r.margin).toBeCloseTo(3000 / 7900);
     expect(r.status).toBe("atencao");
   });
 

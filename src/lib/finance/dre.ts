@@ -1,5 +1,6 @@
 // DRE gerencial por projeto: linhas, subtotais e margens a partir dos meses de get_project_finance_overview.
 // O resultado gerencial é o mesmo de projectResult/computeFinance — a DRE só detalha.
+import { computeMargins } from "./engine";
 import type { ProjectMonth } from "./projectRollup";
 
 export type DreMonth = ProjectMonth & Partial<{
@@ -13,7 +14,7 @@ export type DreLineKey =
 
 export interface Dre {
   values: Record<DreLineKey, number>;
-  /** base das margens: receita bruta (decisão pendente da gestão; trocar aqui) */
+  /** base das margens: receita líquida (1.0-09, via computeMargins) */
   directMargin: number | null;
   managerialMargin: number | null;
   peopleDedicated: number;
@@ -47,15 +48,15 @@ export function computeDre(months: DreMonth[]): Dre {
   const directResult = net - t.ded - t.shr - t.variable - t.tech - t.third - t.travel - t.events - t.materials - t.other;
   const managerial = directResult - t.indirect;
   const v = (x: number) => x / 100;
-  const base = t.gross;
+  const m = computeMargins(net, directResult, managerial);
   return {
     values: {
       gross: v(t.gross), tax: v(t.tax), net: v(net), staffDedicated: v(t.ded), staffShared: v(t.shr),
       variable: v(t.variable), tech: v(t.tech), third: v(t.third), travel: v(t.travel), events: v(t.events), materials: v(t.materials), otherDirect: v(t.other),
       directResult: v(directResult), indirect: v(t.indirect), managerialResult: v(managerial),
     },
-    directMargin: base > 0 ? directResult / base : null,
-    managerialMargin: base > 0 ? managerial / base : null,
+    directMargin: m.directMargin,
+    managerialMargin: m.managerialMargin,
     peopleDedicated: pd, peopleShared: ps, undetailedMonths: undetailed,
   };
 }

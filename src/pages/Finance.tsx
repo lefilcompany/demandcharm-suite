@@ -238,7 +238,7 @@ export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: 
                   <div className="mt-2 flex items-center gap-2 text-base text-ops-ink-foreground/80">
                     <span>Margem</span>
                     <span className={cn("font-ops-display text-xl font-semibold tabular-nums", resultTone(total.result))}>{formatPct(total.margin)}</span>
-                    {hint("Resultado ÷ faturamento bruto. Indisponível quando não há faturamento.")}
+                    {hint("Resultado ÷ receita líquida (faturamento − impostos). Indisponível sem receita líquida.")}
                   </div>
                 </div>
                 {/* Composição: entradas e saídas */}

@@ -25,7 +25,7 @@ export function ProfitabilityTable({ items }: { items: ProfitInput[] }) {
       <header className="flex flex-wrap items-start justify-between gap-3 p-4 pb-3">
         <div>
           <h3 className="text-sm font-semibold">Rentabilidade por projeto</h3>
-          <p className="text-xs text-muted-foreground">Margem = resultado ÷ faturamento. Rentabilidade = resultado ÷ custo (quanto cada R$ 1 investido retornou).</p>
+          <p className="text-xs text-muted-foreground">Margem = resultado ÷ receita líquida. Rentabilidade = resultado ÷ custo (quanto cada R$ 1 investido retornou).</p>
         </div>
         <div className="rounded-lg bg-muted px-3 py-2 text-right">
           <div className="text-[11px] text-muted-foreground">Projetos com números completos</div>
@@ -41,7 +41,7 @@ export function ProfitabilityTable({ items }: { items: ProfitInput[] }) {
               <Head hint="Horas × custo/hora + despesas + parte dos custos da equipe.">Custo total</Head>
               <Head hint="Horas contratadas dos integrantes do projeto.">Horas</Head>
               <Head>Resultado</Head>
-              <Head hint="Resultado ÷ faturamento bruto.">Margem</Head>
+              <Head hint="Resultado ÷ receita líquida.">Margem</Head>
               <Head hint="Resultado ÷ custo total.">Rentabilidade</Head>
               <Head hint="Resultado ÷ horas contratadas.">Resultado/hora</Head>
             </tr>

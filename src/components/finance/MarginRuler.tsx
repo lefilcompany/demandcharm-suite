@@ -68,7 +68,7 @@ export function MarginGoalBar({ margin, target, variant = "card" }: { margin: nu
       </div>
       <p className={cn("text-xs", GOAL_TEXT[s.tone][variant])}>{s.text}</p>
       <p className={cn("text-[11px]", ink ? "text-ops-ink-foreground/55" : "text-muted-foreground")}>
-        Margem de lucro = resultado ÷ faturamento. A barra cresce até a meta; cheia significa meta alcançada.
+        Margem de lucro = resultado ÷ receita líquida (faturamento − impostos). A barra cresce até a meta; cheia significa meta alcançada.
       </p>
     </div>
   );

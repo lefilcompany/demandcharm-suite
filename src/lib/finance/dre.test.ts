@@ -17,7 +17,7 @@ describe("computeDre", () => {
     expect(d.values.directResult).toBe(9000 - 3000 - 1000 - 500 - 400 - 300 - 200);
     expect(d.values.managerialResult).toBe(3600 - 600);
     expect(d.values.managerialResult).toBe(projectResult([base]).result);
-    expect(d.managerialMargin).toBeCloseTo(0.3);
+    expect(d.managerialMargin).toBeCloseTo(3000 / 9000);
   });
   it("prejuízo mantém sinal e margem negativa", () => {
     const d = computeDre([{ ...base, gross: 1000, tax: 100, variable_costs: 50 }]);

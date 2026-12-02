@@ -14,6 +14,16 @@ export interface FinanceInputs {
   marginTarget: number; // 0..1
 }
 
+/** Single margin rule (1.0-09): base = receita líquida; base ≤ 0 → null (indisponível). */
+export function computeMargins(netRevenue: number, directResult: number, managerialResult: number) {
+  const ok = Number.isFinite(netRevenue) && netRevenue > 0;
+  return {
+    base: netRevenue,
+    directMargin: ok ? directResult / netRevenue : null,
+    managerialMargin: ok ? managerialResult / netRevenue : null,
+  };
+}
+
 export interface FinanceResult {
   gross: number;
   tax: number;
@@ -21,7 +31,11 @@ export interface FinanceResult {
   contributionMargin: number;
   totalCost: number;
   result: number;
-  /** null when gross is zero (margin unavailable) */
+  /** receita líquida − custos diretos (pessoal + despesas diretas) */
+  directResult: number;
+  /** resultado direto ÷ receita líquida; null when net revenue ≤ 0 */
+  directMargin: number | null;
+  /** managerial margin: result ÷ receita líquida; null when net revenue ≤ 0 */
   margin: number | null;
   /** margin - target, in percentage points; null when margin unavailable */
   deviationPp: number | null;
@@ -39,14 +53,14 @@ export function computeFinance(i: FinanceInputs): FinanceResult {
   const contributionMargin = netRevenue - i.teamCost - i.directExpenses;
   const totalCost = i.teamCost + i.directExpenses + F + O + A;
   const result = i.gross - i.tax - totalCost;
-  const margin = i.gross > 0 ? result / i.gross : null;
+  const { directMargin, managerialMargin: margin } = computeMargins(netRevenue, contributionMargin, result);
   const deviationPp = margin === null ? null : (margin - i.marginTarget) * 100;
   let status: FinanceStatus;
   if (i.gross <= 0 && totalCost <= 0) status = "sem_dados";
   else if (result < 0) status = "prejuizo";
   else if (margin === null) status = "sem_dados";
   else status = margin >= i.marginTarget ? "rentavel" : "atencao";
-  return { gross: i.gross, tax: i.tax, netRevenue, contributionMargin, totalCost, result, margin, deviationPp, status };
+  return { gross: i.gross, tax: i.tax, netRevenue, contributionMargin, totalCost, result, directResult: contributionMargin, directMargin, margin, deviationPp, status };
 }
 
 /** cost per hour of a collaborator for one month */
@@ -54,9 +68,9 @@ export function costPerHour(monthlyCost: number, productiveHours: number): numbe
   return productiveHours > 0 ? monthlyCost / productiveHours : null;
 }
 
-/** P = C / (1 - t - r - m); null when the denominator is not positive */
+/** Margin on net revenue: P = C / ((1 - t)(1 - m) - r); null when the denominator is not positive */
 export function minimumPrice(fixedCosts: number, taxRate: number, variableRate: number, margin: number): number | null {
-  const d = 1 - taxRate - variableRate - margin;
+  const d = (1 - taxRate) * (1 - margin) - variableRate;
   return d > 0 ? fixedCosts / d : null;
 }
 
@@ -87,7 +101,7 @@ export type MarginGoalTone = "muted" | "destructive" | "primary" | "success";
 /** Margem de lucro frente à meta da equipe: preenchimento da barra, cor e frase em português. */
 export function marginGoalState(margin: number | null, target: number): { tone: MarginGoalTone; progress: number; text: string } {
   if (margin === null)
-    return { tone: "muted", progress: 0, text: "Sem faturamento no período, então a margem de lucro não pode ser calculada." };
+    return { tone: "muted", progress: 0, text: "Margem indisponível — sem receita líquida no período." };
   const pp = Math.round((margin - target) * 100);
   const progress = target > 0 ? Math.max(0, Math.min(1, margin / target)) : 1;
   if (margin < 0)

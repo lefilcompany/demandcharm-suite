@@ -12,14 +12,14 @@ describe("finance engine", () => {
     expect(r.contributionMargin).toBe(4400);
     expect(r.totalCost).toBe(3900);
     expect(r.result).toBe(4000);
-    expect(r.margin).toBeCloseTo(0.4);
+    expect(r.margin).toBeCloseTo(4000 / 7900);
     expect(r.status).toBe("rentavel");
   });
 
   it("flags margin below the 40% target as atenção with deviation in p.p.", () => {
     const r = computeFinance({ gross: 10000, tax: 2100, teamCost: 5000, directExpenses: 0, marginTarget: 0.4 });
-    expect(r.margin).toBeCloseTo(0.29);
-    expect(r.deviationPp).toBeCloseTo(-11);
+    expect(r.margin).toBeCloseTo(2900 / 7900);
+    expect(r.deviationPp).toBeCloseTo((2900 / 7900 - 0.4) * 100);
     expect(r.status).toBe("atencao");
   });
 
@@ -41,8 +41,8 @@ describe("finance engine", () => {
   it("cost per hour and minimum price", () => {
     expect(costPerHour(7000, 140)).toBe(50);
     expect(costPerHour(7000, 0)).toBeNull();
-    expect(minimumPrice(3900, 0.21, 0, 0.4)).toBeCloseTo(10000);
-    expect(minimumPrice(1000, 0.5, 0.2, 0.4)).toBeNull();
+    expect(minimumPrice(3900, 0.21, 0, 0.4)).toBeCloseTo(3900 / (0.79 * 0.6));
+    expect(minimumPrice(1000, 0.5, 0.3, 0.4)).toBeNull();
   });
 
   it("result colour: red when negative, green when positive, neutral at zero", () => {
@@ -83,6 +83,6 @@ describe("finance engine", () => {
     const s = marginGoalState(null, 0.4);
     expect(s.tone).toBe("muted");
     expect(s.progress).toBe(0);
-    expect(s.text).toContain("Sem faturamento");
+    expect(s.text).toContain("Margem indisponível");
   });
 });
