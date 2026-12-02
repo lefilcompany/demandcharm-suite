@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { simulatePricing, validScenario, toggleComparison, scenarioCsv, type Scenario } from "./simulator";
+import { simulatePricing, suggestIndirectShare, validScenario, toggleComparison, scenarioCsv, type Scenario } from "./simulator";
 
-const input = { gross: 10000, tax_rate: 0.21, variable_rate: 0, margin_target: 0.4, team_cost: 3000, planned_hours: 60, direct_expenses: 500, shared_costs: 400 };
+const input = { gross: 10000, tax_rate: 0.21, variable_rate: 0, margin_target: 0.4, team_cost: 3000, planned_hours: 60, direct_expenses: 500, direct_tech: 0, direct_third: 0, direct_other: 500, discount_pct: 0, shared_costs: 400 };
 
 describe("pricing simulator", () => {
   it("uses the initial demonstrative 21% tax", () => { expect(simulatePricing(input).tax).toBe(2100); });
@@ -47,5 +47,51 @@ describe("pricing simulator", () => {
     const csv = scenarioCsv([{ ...s, board_name: "Projeto" }]);
     expect(csv).toContain('"\'=1+1"');
     expect(csv).toContain("10000,00");
+  });
+
+  it("charging exactly the minimum price lands on the margin target", () => {
+    const min = simulatePricing(input).minimum!;
+    expect(simulatePricing({ ...input, gross: min }).margin).toBeCloseTo(0.4);
+  });
+  it("a zero discount changes nothing", () => {
+    const a = simulatePricing(input), b = simulatePricing({ ...input, discount_pct: 0 });
+    expect(b.price).toBe(10000); expect(b.result).toBe(a.result);
+  });
+  it("applies the discount to the price and recomputes taxes and variables, never the R$ costs", () => {
+    const r = simulatePricing({ ...input, variable_rate: 0.1, discount_pct: 0.2 });
+    expect(r.price).toBe(8000); expect(r.discount).toBe(2000);
+    expect(r.tax).toBe(1680); expect(r.variableCost).toBe(800);
+    expect(r.fixedCost).toBe(3900);
+    expect(r.result).toBeCloseTo(8000 - 1680 - 800 - 3900);
+  });
+  it("discount room reaches exactly the minimum price", () => {
+    const r = simulatePricing(input);
+    const atRoom = simulatePricing({ ...input, discount_pct: r.discountRoom! });
+    expect(atRoom.price).toBeCloseTo(r.minimum!);
+    expect(atRoom.margin).toBeCloseTo(0.4);
+    expect(simulatePricing({ ...input, discount_pct: r.discountRoom! + 0.01 }).belowMinimum).toBe(true);
+  });
+  it("flags discounts above the team maximum and gives the list price for it", () => {
+    const r = simulatePricing({ ...input, discount_pct: 0.15 }, 0.1);
+    expect(r.overMaxDiscount).toBe(true);
+    expect(r.listForMaxDiscount).toBeCloseTo(r.minimum! / 0.9);
+  });
+  it("each cost enters once: DRE lines add up to the managerial result", () => {
+    const i = { ...input, variable_rate: 0.05, direct_tech: 200, direct_third: 300, direct_other: 100, discount_pct: 0.1 };
+    const r = simulatePricing(i);
+    expect(r.otherDirect).toBe(600);
+    expect(r.directResult).toBeCloseTo(r.netRevenue - 3000 - 600 - r.variableCost);
+    expect(r.result).toBeCloseTo(r.directResult - 400);
+    expect(r.totalCost).toBeCloseTo(3000 + 600 + r.variableCost + 400);
+  });
+  it("legacy scenarios without categories keep their direct expenses", () => {
+    expect(simulatePricing({ ...input, direct_other: 0 }).otherDirect).toBe(500);
+  });
+  it("suggests the indirect share from team costs in force ÷ (active projects + 1)", () => {
+    const rows = [{ cost_type: "fixed", monthly_amount: 20000, valid_from: "2026-01-01" }, { cost_type: "fixed", monthly_amount: 30000, valid_from: "2026-06-01" },
+      { cost_type: "admin", monthly_amount: 10000, valid_from: "2026-01-01" }, { cost_type: "operational", monthly_amount: 99999, valid_from: "2026-12-01" }];
+    expect(suggestIndirectShare(rows, "2026-07-01", 3)).toBe(10000);
+    expect(suggestIndirectShare(rows, "2026-03-01", 0)).toBe(30000);
+    expect(suggestIndirectShare([], "2026-03-01", 2)).toBe(0);
   });
 });

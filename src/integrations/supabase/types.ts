@@ -3036,6 +3036,10 @@ export type Database = {
           created_at: string
           created_by: string
           direct_expenses: number
+          direct_other: number
+          direct_tech: number
+          direct_third: number
+          discount_pct: number
           gross: number
           id: string
           margin_target: number
@@ -3056,6 +3060,10 @@ export type Database = {
           created_at?: string
           created_by?: string
           direct_expenses?: number
+          direct_other?: number
+          direct_tech?: number
+          direct_third?: number
+          discount_pct?: number
           gross?: number
           id?: string
           margin_target?: number
@@ -3075,6 +3083,10 @@ export type Database = {
           created_at?: string
           created_by?: string
           direct_expenses?: number
+          direct_other?: number
+          direct_tech?: number
+          direct_third?: number
+          discount_pct?: number
           gross?: number
           id?: string
           margin_target?: number

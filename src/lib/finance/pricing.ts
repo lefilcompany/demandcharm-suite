@@ -17,15 +17,17 @@ export interface MinimumPriceResult {
   /** list price so that the max discount still lands on the minimum price */
   listPrice: number;
 }
+import { minimumPrice as corePrice } from "./engine";
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
 export function minimumPrice(hours: number, d: PricingDefaults): MinimumPriceResult {
   const laborCost = r2(Math.max(0, hours) * Math.max(0, d.hourlyCost));
   const takeRate = d.taxRate + d.variableRate + d.allocationPct + d.marginTarget;
   // margin measured on net revenue (1.0-09): P·((1−t)(1−m) − v − a) = labor
-  const denom = (1 - d.taxRate) * (1 - d.marginTarget) - d.variableRate - d.allocationPct;
-  if (takeRate >= 1 || denom <= 0) return { ok: false, takeRate, laborCost, minimumPrice: 0, listPrice: 0 };
-  const min = r2(laborCost / denom);
+  // same formula as the simulator: a %-of-revenue allocation behaves like a variable cost
+  const p = corePrice(laborCost, d.taxRate, d.variableRate + d.allocationPct, d.marginTarget);
+  if (takeRate >= 1 || p === null) return { ok: false, takeRate, laborCost, minimumPrice: 0, listPrice: 0 };
+  const min = r2(p);
   const list = d.maxDiscount > 0 && d.maxDiscount < 1 ? r2(min / (1 - d.maxDiscount)) : min;
   return { ok: true, takeRate, laborCost, minimumPrice: min, listPrice: list };
 }
