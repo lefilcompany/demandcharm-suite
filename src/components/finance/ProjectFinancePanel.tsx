@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LineChart, Receipt, Clock, Tag, Wallet } from "lucide-react";
+import { LineChart, Receipt, Clock, Tag, Wallet, GitCompareArrows } from "lucide-react";
+import { PlanVsActual } from "./PlanVsActual";
 import { cn } from "@/lib/utils";
 import { useCanManageFinance, useProjectBoards } from "@/hooks/useProjectFinance";
 import { ProjectHoursCosts } from "./ProjectHoursCosts";
@@ -15,6 +16,7 @@ import type { DirectCategory } from "@/lib/finance/directCosts";
 
 const SECTIONS = [
   { v: "result", label: "Resultado", hint: "Lucro e margem do período", icon: LineChart },
+  { v: "planVsActual", label: "Previsto × Realizado", hint: "Comparação por competência", icon: GitCompareArrows },
   { v: "revenue", label: "Faturamento", hint: "Contratos do projeto", icon: Receipt },
   { v: "direct", label: "Custos diretos", hint: "Tecnologia, terceiros, viagens e outros", icon: Wallet },
   { v: "hours", label: "Horas e custos", hint: "Horas contratadas × custo", icon: Clock },
@@ -134,6 +136,7 @@ export function ProjectFinancePanel({ projectId, teamId }: { projectId: string; 
             {v === "result" && <ProjectFinanceSummary projectId={projectId} from={from} to={to} onRange={(f, t) => { setFrom(f); setTo(t); }}
               onCategory={(c) => { setCostFilter(c); jumpTo("direct"); }} />}
             {v === "direct" && <ProjectDirectCosts projectId={projectId} teamId={teamId} canManage={!!canManage} from={from} to={to} filter={costFilter} onFilter={setCostFilter} />}
+            {v === "planVsActual" && <PlanVsActual teamId={teamId} projectId={projectId} from={from} to={to} />}
             {v === "revenue" && <ProjectRevenue projectId={projectId} teamId={teamId} canManage={!!canManage} />}
             {v === "hours" && <ProjectHoursCosts projectId={projectId} canExport={!!canManage} />}
             {v === "price" && proposal.data && <ProjectScenarioProposal scenario={proposal.data} />}

@@ -6561,6 +6561,15 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      get_team_plan_vs_actual: {
+        Args: {
+          _from: string
+          _project_id?: string
+          _team_id: string
+          _to: string
+        }
+        Returns: Json
+      }
       get_team_projects_finance: {
         Args: { _from: string; _team_id: string; _to: string }
         Returns: Json
