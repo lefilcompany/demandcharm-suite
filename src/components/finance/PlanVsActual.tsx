@@ -18,10 +18,10 @@ const monthLabel = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateStrin
 const hrs = (v: number) => `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(v)} h`;
 const num = "px-3 py-2 text-right tabular-nums whitespace-nowrap";
 
-type Metric = { key: keyof Side; label: string; fmt: (v: number) => string; hint: string; higherIsBetter: boolean };
+type Metric = { key: keyof Side; label: string; fmt: (v: number) => string; hint: string; higherIsBetter: boolean | null };
 const METRICS: Metric[] = [
   { key: "gross", label: "Receita", fmt: formatBRL, higherIsBetter: true, hint: "Previsto: parcelas do contrato e aditivos. Realizado: só parcelas marcadas como realizadas em meses já iniciados." },
-  { key: "hours", label: "Horas", fmt: hrs, higherIsBetter: false, hint: "Previsto: carga contratada dos integrantes. Realizado: horas apontadas nas demandas." },
+  { key: "hours", label: "Horas", fmt: hrs, higherIsBetter: null, hint: "Previsto: carga contratada dos integrantes. Realizado: horas apontadas nas demandas." },
   { key: "costs", label: "Custos", fmt: formatBRL, higherIsBetter: false, hint: "Pessoal, custos diretos, rateio e custos variáveis. No realizado, os variáveis incidem sobre a receita realizada." },
   { key: "result", label: "Resultado", fmt: formatBRL, higherIsBetter: true, hint: "Receita líquida − custos, em cada lado." },
 ];
@@ -31,11 +31,14 @@ function Badge({ kind }: { kind: "prev" | "real" }) {
     kind === "prev" ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary")}>{kind === "prev" ? "Previsão" : "Realização"}</span>;
 }
 
-function Delta({ planned, realized, good }: { planned: number; realized: number | null; good: boolean }) {
+function Delta({ planned, realized, good }: { planned: number; realized: number | null; good: boolean | null }) {
   const v = variance(planned, realized);
   if (v.diff == null) return <span className="text-muted-foreground">—</span>;
-  const better = good ? v.diff >= 0 : v.diff <= 0;
-  return <span className={cn("tabular-nums", v.diff === 0 ? "text-muted-foreground" : better ? "text-success" : "text-destructive")}>
+  // Hours have no "better" side: far fewer or far more than planned are both deviations.
+  const tone = v.diff === 0 ? "text-muted-foreground"
+    : good == null ? (v.pct != null && Math.abs(v.pct) >= 0.1 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")
+    : (good ? v.diff >= 0 : v.diff <= 0) ? "text-success" : "text-destructive";
+  return <span className={cn("tabular-nums", tone)}>
     {v.pct == null ? (v.diff > 0 ? "+" : "") + compact(v.diff) : `${v.pct > 0 ? "+" : ""}${(v.pct * 100).toFixed(1)}%`}</span>;
 }
 
