@@ -2248,6 +2248,57 @@ export type Database = {
         }
         Relationships: []
       }
+      finance_converted_shared_expenses: {
+        Row: {
+          allocation_method: string | null
+          allocation_pct: number | null
+          amount: number
+          competence: string
+          converted_at: string
+          converted_by: string | null
+          description: string | null
+          expense_type: string
+          id: string
+          original: NonNullable<Json>
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          allocation_method?: string | null
+          allocation_pct?: number | null
+          amount: number
+          competence: string
+          converted_at?: string
+          converted_by?: string | null
+          description?: string | null
+          expense_type: string
+          id: string
+          original: NonNullable<Json>
+          team_id: string
+        }
+        Update: {
+          allocation_method?: string | null
+          allocation_pct?: number | null
+          amount?: number
+          competence?: string
+          converted_at?: string
+          converted_by?: string | null
+          description?: string | null
+          expense_type?: string
+          id?: string
+          original?: NonNullable<Json>
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_converted_shared_expenses_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_demand_attributions: {
         Row: {
           competence: string
@@ -6218,6 +6269,10 @@ export type Database = {
       }
       finance_close_preview: {
         Args: { _month: string; _team_id: string }
+        Returns: Json
+      }
+      finance_convert_shared_expense: {
+        Args: { _expense_id: string }
         Returns: Json
       }
       finance_delete_contract: {

@@ -37,3 +37,19 @@ export function shareAll(costs: Record<TeamCostType, number>, activeProjects: nu
   const parts = TEAM_COST_TYPES.map((t) => ({ type: t, total: costs[t] ?? 0, perProject: shareAmount(costs[t] ?? 0, activeProjects) }));
   return { parts, totalPerProject: cents(parts.reduce((s, p) => s + p.perProject, 0)) };
 }
+
+export type CostVersion = { validFrom: string; amount: number };
+/** Mirror of RPC `finance_convert_shared_expense` (1.0-17): a one-month legacy shared
+ * expense becomes a team cost only in its month — a version at the month (in force + amount)
+ * and, unless one exists, a version next month restoring the previous value. */
+export function convertSharedExpense(versions: CostVersion[], month: string, amount: number): CostVersion[] {
+  const m = `${month.substring(0, 7)}-01`;
+  const d = new Date(`${m}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1);
+  const next = d.toISOString().substring(0, 10);
+  const inForce = (at: string) => [...versions].filter((v) => v.validFrom <= at).sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0]?.amount ?? 0;
+  const cur = inForce(m); const after = inForce(next);
+  const out = versions.filter((v) => v.validFrom !== m);
+  out.push({ validFrom: m, amount: Math.round((cur + amount) * 100) / 100 });
+  if (!versions.some((v) => v.validFrom === next)) out.push({ validFrom: next, amount: after });
+  return out.sort((a, b) => a.validFrom.localeCompare(b.validFrom));
+}

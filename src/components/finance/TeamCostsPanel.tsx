@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { OpsLabel } from "@/components/ops/OpsParts";
 import { formatBRL } from "@/lib/finance/engine";
 import { TeamCostsHistory } from "./TeamCostsHistory";
+import { ConvertedSharedExpenses } from "./ConvertedSharedExpenses";
 import { useFinanceMutation } from "@/hooks/useFinance";
 import { TEAM_COST_HINT, TEAM_COST_LABEL, TEAM_COST_TYPES, TeamCostType } from "@/lib/finance/projectShare";
 
@@ -116,6 +117,7 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
       </section>
 
       <TeamCostsHistory teamId={teamId} />
+      <ConvertedSharedExpenses teamId={teamId} />
 
       <p className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         O custo das pessoas (RH) entra pelas horas gastas em cada projeto, usando a hora/homem. Marketing e comercial não entram nos custos dos projetos. Cada projeto recebe pelos dias em que esteve ativo no mês; projetos pró-bono ficam fora. Meses fechados não mudam.</p>

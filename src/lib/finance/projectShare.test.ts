@@ -30,3 +30,15 @@ describe("rateio homologado (1.0-08)", () => {
     expect(splitByDays(8800, [p("pb", 30, true), p("x", 0)])).toEqual({ parts: [], distributed: 0, unallocated: 8800 });
   });
 });
+
+import { convertSharedExpense } from "./projectShare";
+describe("despesa compartilhada antiga vira custo geral (1.0-17)", () => {
+  it("equipe sem custo: R$ 90 mil só em out/2026 e zero a partir de nov", () =>
+    expect(convertSharedExpense([], "2026-10-01", 90000)).toEqual([{ validFrom: "2026-10-01", amount: 90000 }, { validFrom: "2026-11-01", amount: 0 }]));
+  it("soma ao custo em vigor no mês e devolve o valor anterior no mês seguinte", () =>
+    expect(convertSharedExpense([{ validFrom: "2026-08-01", amount: 15000 }], "2026-11-01", 2000))
+      .toEqual([{ validFrom: "2026-08-01", amount: 15000 }, { validFrom: "2026-11-01", amount: 17000 }, { validFrom: "2026-12-01", amount: 15000 }]));
+  it("não mexe numa vigência que já começa no mês seguinte", () =>
+    expect(convertSharedExpense([{ validFrom: "2026-01-01", amount: 100 }, { validFrom: "2026-12-01", amount: 300 }], "2026-11-01", 50))
+      .toEqual([{ validFrom: "2026-01-01", amount: 100 }, { validFrom: "2026-11-01", amount: 150 }, { validFrom: "2026-12-01", amount: 300 }]));
+});

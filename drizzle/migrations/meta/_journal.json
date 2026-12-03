@@ -638,6 +638,13 @@
       "when": 1796222283122,
       "tag": "0090_guard_closed_team_costs",
       "breakpoints": true
+    },
+    {
+      "idx": 91,
+      "version": "7",
+      "when": 1796293588452,
+      "tag": "0091_convert_shared_expenses_to_team_costs",
+      "breakpoints": true
     }
   ]
 }
