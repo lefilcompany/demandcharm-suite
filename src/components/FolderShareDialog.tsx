@@ -65,7 +65,11 @@ export function FolderShareDialog({ open, onOpenChange, folderId, folderName, te
 
   const toggle = (set: Set<string>, setter: (s: Set<string>) => void, id: string) => {
     const n = new Set(set);
-    n.has(id) ? n.delete(id) : n.add(id);
+    if (n.has(id)) {
+      n.delete(id);
+    } else {
+      n.add(id);
+    }
     setter(n);
   };
 
@@ -139,7 +143,15 @@ export function FolderShareDialog({ open, onOpenChange, folderId, folderName, te
               {staffLoading && <li className="p-3 text-sm text-muted-foreground">Carregando...</li>}
               {!staffLoading && staff.length === 0 && <li className="p-3 text-sm text-muted-foreground">Essa performance não tem membros.</li>}
               {staff.map((m) => { const e = excl.get(m.userId); const on = staffSel.has(m.userId);
-                const setE = (v: Excl | null) => { const n = new Map(excl); v ? n.set(m.userId, v) : n.delete(m.userId); setExcl(n); };
+                const setE = (v: Excl | null) => {
+                  const n = new Map(excl);
+                  if (v) {
+                    n.set(m.userId, v);
+                  } else {
+                    n.delete(m.userId);
+                  }
+                  setExcl(n);
+                };
                 return (
                 <li key={m.userId}>
                   <div className="flex items-center gap-3 px-3 py-2 hover:bg-muted/50">
