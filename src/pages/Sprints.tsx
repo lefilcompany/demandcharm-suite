@@ -402,7 +402,15 @@ function AddDemandsDialog({ sprint, demands, memberships, onClose }: {
     const q = search.trim().toLowerCase();
     return !q || d.title?.toLowerCase().includes(q) || String(d.board_sequence_number ?? "").includes(q.replace("#", ""));
   });
-  const toggle = (id: string) => setPicked((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const toggle = (id: string) => setPicked((p) => {
+    const n = new Set(p);
+    if (n.has(id)) {
+      n.delete(id);
+    } else {
+      n.add(id);
+    }
+    return n;
+  });
   const submit = () => add.mutate({ sprintId: sprint.id, demandIds: [...picked] }, {
     onSuccess: (res) => {
       if (res?.failures.length) {
