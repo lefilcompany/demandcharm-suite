@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Briefcase, Plus, Search, Users, Pencil, Trash2, MoreVertical, Share2, AlertTriangle, RefreshCw, LayoutGrid, Landmark } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { CreateFolderDialog, type ProjectStaff } from "@/components/CreateFolderDialog";
 import { FolderShareDialog } from "@/components/FolderShareDialog";
 import { useTeamPerformances } from "@/hooks/useTeamPositions";
+import { useModuleAccess } from "@/hooks/useModuleAccess";
+import { canUseModule } from "@/lib/access/profiles";
+import { AssignLegacyPerformanceDialog } from "@/components/finance/AssignLegacyPerformanceDialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -49,7 +52,10 @@ export default function Projects() {
   // "Gestão financeira" no menu do projeto: só com permissão no perfil de acesso ou sendo dono da equipe.
   const financeAccess = useFinanceAccess(selectedTeamId);
   const { data: projectBoards = [] } = useBoards(selectedTeamId);
-  const { data: performances = [] } = useTeamPerformances(selectedTeamId);
+  const performanceQuery = useTeamPerformances(selectedTeamId);
+  const performances = performanceQuery.data ?? [];
+  const moduleAccess = useModuleAccess();
+  const canAssignPerformance = !moduleAccess.isError && canUseModule(moduleAccess.data, "projects.edit");
   const perfById = new Map(performances.map((p) => [p.id, p]));
   const boardNameById = new Map(projectBoards.map((b) => [b.id, b.name]));
   const { data: staffRows = [] } = useQuery({
@@ -111,6 +117,11 @@ export default function Projects() {
   const [editing, setEditing] = useState<DemandFolder | null>(null);
   const [sharing, setSharing] = useState<DemandFolder | null>(null);
   const [deleting, setDeleting] = useState<DemandFolder | null>(null);
+  const [assigning, setAssigning] = useState<{ project_id: string; name: string; team_id: string } | null>(null);
+
+  useEffect(() => {
+    setAssigning(null);
+  }, [selectedTeamId, user?.id]);
 
   const memberMap = useMemo(() => {
     const m = new Map<string, any>();
@@ -239,7 +250,10 @@ export default function Projects() {
                 ownerProfile={memberMap.get(project.created_by)}
                 onOpen={() => navigate(`/app/projects/${project.id}`)}
                 onEdit={() => setEditing(project)}
-                performance={perfById.get((project as any).performance_id ?? "")}
+                performance={perfById.get(project.performance_id ?? "")}
+                onAssignPerformance={canAssignPerformance && !project.performance_id
+                  ? () => setAssigning({ project_id: project.id, name: project.name, team_id: project.team_id })
+                  : undefined}
                 staffIds={staffByProject.get(project.id) ?? []}
                 onShare={() => setSharing(project)}
                 onDelete={() => setDeleting(project)}
@@ -254,6 +268,16 @@ export default function Projects() {
           })}
         </div>
       )}
+
+      <AssignLegacyPerformanceDialog
+        key={`${selectedTeamId}:${user?.id}`}
+        project={canAssignPerformance && assigning?.team_id === selectedTeamId ? assigning : null}
+        perfs={performances}
+        isLoading={performanceQuery.isLoading}
+        isError={performanceQuery.isError}
+        onRetry={() => { void performanceQuery.refetch(); }}
+        onOpenChange={(open) => { if (!open) setAssigning(null); }}
+      />
 
       <CreateFolderDialog
         open={createOpen}
@@ -322,6 +346,7 @@ interface ProjectCardProps {
   onEdit: () => void;
   onShare: () => void;
   performance?: { name: string; color: string };
+  onAssignPerformance?: () => void;
   staffIds: string[];
   onDelete: () => void;
   canManage: boolean;
@@ -331,7 +356,7 @@ interface ProjectCardProps {
   onOpenFinance: () => void;
 }
 
-function ProjectCard({ project, performance, staffIds, boardNames, memberMap, ownerProfile, onOpen, onEdit, onShare, onDelete, canManage, canDelete, myAccess, canSeeFinance, onOpenFinance }: ProjectCardProps) {
+function ProjectCard({ project, performance, onAssignPerformance, staffIds, boardNames, memberMap, ownerProfile, onOpen, onEdit, onShare, onDelete, canManage, canDelete, myAccess, canSeeFinance, onOpenFinance }: ProjectCardProps) {
   const staffUsers = staffIds.map((id) => memberMap.get(id)).filter(Boolean);
   const sharedUsers = (project.shared_with || []).filter((s) => !staffIds.includes(s.user_id)).map((s) => memberMap.get(s.user_id)).filter(Boolean);
   const accessUsers = staffUsers;
@@ -432,6 +457,16 @@ function ProjectCard({ project, performance, staffIds, boardNames, memberMap, ow
               <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: performance.color }} />
               <span className="truncate">{performance.name}</span>
             </span>
+          ) : onAssignPerformance ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 text-xs"
+              onClick={(e) => { e.stopPropagation(); onAssignPerformance(); }}
+            >
+              Definir performance
+            </Button>
           ) : (
             <span className="text-xs italic text-muted-foreground">Não definida</span>
           )}

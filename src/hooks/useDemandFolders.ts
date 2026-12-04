@@ -14,6 +14,7 @@ export interface DemandFolder {
   created_at: string;
   updated_at: string;
   board_id?: string | null;
+  performance_id?: string | null;
   status?: "active" | "inactive" | string;
   is_pro_bono?: boolean;
   item_count?: number;
