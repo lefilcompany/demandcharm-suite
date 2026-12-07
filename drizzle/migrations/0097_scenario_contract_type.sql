@@ -1,0 +1,1 @@
+ALTER TABLE public.finance_scenarios ADD COLUMN IF NOT EXISTS contract_type_id uuid REFERENCES public.finance_contract_types(id) ON DELETE SET NULL;

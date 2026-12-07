@@ -16,3 +16,11 @@ describe("margin target precedence (1.1-06)", () => {
     expect(deviationPp(null, 0.4)).toBeNull();
   });
 });
+
+import { suggestScenarioTarget } from "./marginTarget";
+describe("simulator contract-type suggestion", () => {
+  const t = [{ margin_target: 0.35, valid_from: "2026-01-01" }, { margin_target: 0.5, valid_from: "2027-01-01" }];
+  it("uses the version in force in the scenario month", () => expect(suggestScenarioTarget(t, "2026-11-01", 0.4)).toEqual({ target: 0.35, suggested: true }));
+  it("ignores future versions until their month", () => expect(suggestScenarioTarget(t, "2027-02-01", 0.4).target).toBe(0.5));
+  it("keeps the current target when the type has no version in force", () => expect(suggestScenarioTarget(t, "2025-12-01", 0.4)).toEqual({ target: 0.4, suggested: false }));
+});

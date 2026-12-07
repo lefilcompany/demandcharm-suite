@@ -3215,6 +3215,7 @@ export type Database = {
           board_id: string
           client_label: string
           competence: string
+          contract_type_id: string | null
           created_at: string
           created_by: string
           direct_expenses: number
@@ -3239,6 +3240,7 @@ export type Database = {
           board_id: string
           client_label?: string
           competence: string
+          contract_type_id?: string | null
           created_at?: string
           created_by?: string
           direct_expenses?: number
@@ -3262,6 +3264,7 @@ export type Database = {
           board_id?: string
           client_label?: string
           competence?: string
+          contract_type_id?: string | null
           created_at?: string
           created_by?: string
           direct_expenses?: number
@@ -3287,6 +3290,13 @@ export type Database = {
             columns: ["board_id"]
             isOneToOne: false
             referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_scenarios_contract_type_id_fkey"
+            columns: ["contract_type_id"]
+            isOneToOne: false
+            referencedRelation: "finance_contract_types"
             referencedColumns: ["id"]
           },
           {

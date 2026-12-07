@@ -14,6 +14,8 @@ import { useFinanceScenarios } from "@/hooks/useFinanceScenarios";
 import { useFinancePresets } from "@/hooks/useFinancePresets";
 import { useTeamDefaults } from "@/hooks/useTeamDefaults";
 import { DEFAULT_MARGIN_TARGET, DEFAULT_TAX_RATE, costPerHour, formatBRL, formatPct, resultTone } from "@/lib/finance/engine";
+import { useContractTypes } from "./ContractTypesPanel";
+import { suggestScenarioTarget } from "@/lib/finance/marginTarget";
 import { INFEASIBLE_LABEL, MAX_COMPARISON, discountEffect, infeasibleReason, scenarioCsv, simulatePricing, suggestIndirectShare, toggleComparison, type TeamCostRow, validScenario, type Scenario, type ScenarioInputs } from "@/lib/finance/simulator";
 import { MarginRuler } from "./MarginRuler";
 import { OpsLabel } from "@/components/ops/OpsParts";
@@ -27,7 +29,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
-type Draft = ScenarioInputs & { name: string; client_label: string; board_id: string; competence: string };
+type Draft = ScenarioInputs & { name: string; client_label: string; board_id: string; competence: string; contract_type_id?: string | null };
 type PersonPlan = { userId: string; hours: number; rate: number };
 type Props = { teamId: string; boards: { id: string; name: string }[]; can: (p: FinancePermission, boardId?: string) => boolean; isLoading: boolean };
 
@@ -63,6 +65,8 @@ export function PricingSimulator({ teamId, boards, can, isLoading }: Props) {
     try {
       const { data, error } = await supabase.from("projects").insert({ name: s.client_label?.trim() || s.name, team_id: teamId, created_by: user.id, source_scenario_id: s.id } as never).select("id").single();
       if (error) throw error;
+      const ct = (s as Scenario & { contract_type_id?: string | null }).contract_type_id;
+      if (ct) await supabase.rpc("set_project_contract_type", { _project_id: (data as { id: string }).id, _contract_type_id: ct }); // never blocks creation
       toast({ title: "Projeto criado a partir da simulação", description: "O projeto começa vazio; a proposta simulada fica no financeiro dele." });
       navigate(`/app/projects/${(data as { id: string }).id}/finance`);
     } catch { fail("Não foi possível criar o projeto"); }
@@ -91,8 +95,17 @@ export function PricingSimulator({ teamId, boards, can, isLoading }: Props) {
     ratesTouched.current = true;
     const pr = presets.data?.find((x) => x.id === id);
     setPresetId(id);
-    if (pr) setDraft((d) => ({ ...d, tax_rate: Number(pr.tax_rate), variable_rate: Number(pr.variable_rate), margin_target: Number(pr.margin_target) }));
+    // contract type beats copied preset (same precedence as projects)
+    if (pr) setDraft((d) => ({ ...d, tax_rate: Number(pr.tax_rate), variable_rate: Number(pr.variable_rate), margin_target: typeSuggestion?.suggested ? d.margin_target : Number(pr.margin_target) }));
   };
+  const contractTypes = useContractTypes(teamId);
+  const targetTouched = useRef(false);
+  const selectedType = contractTypes.data?.find((t) => t.id === draft.contract_type_id) ?? null;
+  const typeSuggestion = selectedType ? suggestScenarioTarget(selectedType.targets, draft.competence, draft.margin_target) : null;
+  useEffect(() => {
+    if (!typeSuggestion?.suggested || targetTouched.current) return;
+    setDraft((d) => (d.margin_target === typeSuggestion.target ? d : { ...d, margin_target: typeSuggestion.target }));
+  }, [typeSuggestion?.target, typeSuggestion?.suggested]);
   const boardId = draft.board_id || defaultBoardId;
   // Valores padrão da equipe em vigor na competência (mesma fonte de _finance_team_rates).
   const inForce = useMemo(() => (teamDefaults.data ?? []).find((r) => r.valid_from.substring(0, 10) <= draft.competence.substring(0, 10)) ?? null, [teamDefaults.data, draft.competence]);
@@ -197,12 +210,12 @@ export function PricingSimulator({ teamId, boards, can, isLoading }: Props) {
     setDraft({ name: s.name, client_label: s.client_label, board_id: s.board_id, competence: s.competence.substring(0, 10), gross: s.gross,
       tax_rate: s.tax_rate, variable_rate: s.variable_rate, margin_target: s.margin_target, team_cost: s.team_cost,
       planned_hours: s.planned_hours, direct_expenses: s.direct_expenses, shared_costs: s.shared_costs, discount_pct: Number(s.discount_pct ?? 0),
-      direct_tech: Number(s.direct_tech ?? 0), direct_third: Number(s.direct_third ?? 0),
+      direct_tech: Number(s.direct_tech ?? 0), direct_third: Number(s.direct_third ?? 0), contract_type_id: (s as Scenario & { contract_type_id?: string | null }).contract_type_id ?? null,
       direct_other: Number(s.direct_tech ?? 0) + Number(s.direct_third ?? 0) + Number(s.direct_other ?? 0) > 0 ? Number(s.direct_other ?? 0) : Number(s.direct_expenses ?? 0) });
     setSharedSuggested(false);
-    setEditing(s.id); setPersonPlans([]); setCostMode(false); setAutoFilled(false);
+    targetTouched.current = true; setEditing(s.id); setPersonPlans([]); setCostMode(false); setAutoFilled(false);
   };
-  const reset = () => { manualRef.current = false; ratesTouched.current = false; sharedTouched.current = false; setAutoFilled(false); setDraft(blank(defaultBoardId)); setPresetId(""); setEditing(null); setPersonPlans([]); setCostMode(false); };
+  const reset = () => { manualRef.current = false; ratesTouched.current = false; sharedTouched.current = false; setAutoFilled(false); setDraft(blank(defaultBoardId)); targetTouched.current = false; setPresetId(""); setEditing(null); setPersonPlans([]); setCostMode(false); };
   const remove = async () => {
     if (!deleting || busy) return;
     setBusy(true);
@@ -254,11 +267,19 @@ export function PricingSimulator({ teamId, boards, can, isLoading }: Props) {
                 <SelectContent>{presets.data!.map((pr) => <SelectItem key={pr.id} value={pr.id}>{pr.name}{pr.is_default ? " · padrão" : ""} — impostos {formatPct(Number(pr.tax_rate))}, meta {formatPct(Number(pr.margin_target))}</SelectItem>)}</SelectContent></Select>
             </div>
           )}
+          {(contractTypes.data?.filter((t) => t.active).length ?? 0) > 0 && (
+            <div className="space-y-1.5 sm:col-span-2"><span className="text-xs text-muted-foreground">Tipo de contrato</span>
+              <Select value={draft.contract_type_id ?? "none"} onValueChange={(v) => { targetTouched.current = false; ratesTouched.current = true; update("contract_type_id", v === "none" ? null : v); }}>
+                <SelectTrigger aria-label="Tipo de contrato" className="h-9"><SelectValue placeholder="Sem tipo" /></SelectTrigger>
+                <SelectContent><SelectItem value="none">Sem tipo</SelectItem>{contractTypes.data!.filter((t) => t.active).map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select>
+              {selectedType && <p className="text-xs text-muted-foreground">{typeSuggestion?.suggested ? <>Meta sugerida pelo tipo: {selectedType.name} ({formatPct(typeSuggestion.target)}). Você pode editar.</> : "Sem meta vigente para este tipo nesta competência."}</p>}
+            </div>
+          )}
           <Numeric label="Preço de tabela (R$)" value={draft.gross} onChange={(v) => update("gross", v)} />
           <Numeric label="Desconto (%)" percent max={99} value={draft.discount_pct} onChange={(v) => update("discount_pct", Math.min(Math.max(v, 0), 0.99))} />
           <Numeric label="Impostos estimados (%)" percent value={draft.tax_rate} onChange={(v) => { ratesTouched.current = true; update("tax_rate", v); }} />
           <Numeric label="Custos variáveis sobre receita (%)" percent value={draft.variable_rate} onChange={(v) => { ratesTouched.current = true; update("variable_rate", v); }} />
-          <Numeric label="Meta de margem (%)" percent value={draft.margin_target} onChange={(v) => { ratesTouched.current = true; update("margin_target", v); }} />
+          <Numeric label="Meta de margem (%)" percent value={draft.margin_target} onChange={(v) => { ratesTouched.current = true; targetTouched.current = true; update("margin_target", v); }} />
           <p className="self-end pb-2 text-xs text-muted-foreground">{inForce ? <>Padrões da equipe em vigor · desconto máximo {formatPct(maxDiscount)}</> : "Sem padrões da equipe cadastrados para este mês."}</p>
         </div></Step>
         <Step n={2} title="Equipe" hint="Horas e custo das pessoas que vão trabalhar no projeto." totalLabel="Custo da equipe" total={formatBRL(draft.team_cost)}

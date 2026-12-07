@@ -22,3 +22,9 @@ export function resolveMarginTarget(i: {
 
 /** Deviation from the project's own target, in percentage points; null when margin unavailable. */
 export const deviationPp = (margin: number | null, target: number) => (margin == null ? null : Math.round((margin - target) * 10000) / 100);
+
+/** Simulator suggestion: the contract type's target in force in the scenario month, else keep the current value. */
+export function suggestScenarioTarget(typeTargets: Version[], competence: string, current: number): { target: number; suggested: boolean } {
+  const v = inForce(typeTargets, competence);
+  return v ? { target: v.margin_target, suggested: true } : { target: current, suggested: false };
+}

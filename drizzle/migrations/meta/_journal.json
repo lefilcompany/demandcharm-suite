@@ -680,6 +680,13 @@
       "when": 1796643122872,
       "tag": "0096_fix_set_project_contract_type_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796643484093,
+      "tag": "0097_scenario_contract_type",
+      "breakpoints": true
     }
   ]
 }
