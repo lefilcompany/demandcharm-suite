@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { GitCompareArrows, Info, RotateCw } from "lucide-react";
+import { ChevronRight, GitCompareArrows, Info, RotateCw } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -10,7 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { formatBRL, formatPct, resultTone } from "@/lib/finance/engine";
 import type { ProjectMonth } from "@/lib/finance/projectRollup";
-import { compareMonth, sumByMonth, totals, variance, type ActualMonth, type PvaMonth, type Side } from "@/lib/finance/planVsActual";
+import { compareMonth, metricTotals, sumByMonth, totals, variance, type ActualMonth, type MetricKey, type PvaMonth } from "@/lib/finance/planVsActual";
 
 const tip = { background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 10, fontSize: 12, padding: "8px 10px" };
 const compact = (v: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v);
@@ -18,7 +18,7 @@ const monthLabel = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateStrin
 const hrs = (v: number) => `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(v)} h`;
 const num = "px-3 py-2 text-right tabular-nums whitespace-nowrap";
 
-type Metric = { key: keyof Side; label: string; fmt: (v: number) => string; hint: string; higherIsBetter: boolean | null };
+type Metric = { key: MetricKey; label: string; fmt: (v: number) => string; hint: string; higherIsBetter: boolean | null };
 const METRICS: Metric[] = [
   { key: "gross", label: "Receita", fmt: formatBRL, higherIsBetter: true, hint: "Previsto: parcelas do contrato e aditivos. Realizado: só parcelas marcadas como realizadas em meses já iniciados." },
   { key: "hours", label: "Horas", fmt: hrs, higherIsBetter: null, hint: "Previsto: carga contratada dos integrantes. Realizado: horas apontadas nas demandas." },
@@ -29,6 +29,10 @@ const METRICS: Metric[] = [
 function Badge({ kind }: { kind: "prev" | "real" }) {
   return <span className={cn("rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
     kind === "prev" ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary")}>{kind === "prev" ? "Previsão" : "Realização"}</span>;
+}
+
+function NotLaunched({ future }: { future?: boolean }) {
+  return <span className="text-muted-foreground italic" title={future ? "Mês futuro: só previsão" : "Nada lançado como realizado neste mês"}>{future ? "—" : "Não lançado"}</span>;
 }
 
 function Delta({ planned, realized, good }: { planned: number; realized: number | null; good: boolean | null }) {
@@ -64,6 +68,7 @@ export function PlanVsActual({ teamId, from, to, projectId }: { teamId: string |
     },
   });
   const t = useMemo(() => totals(q.data ?? []), [q.data]);
+  const [open, setOpen] = useState<string | null>(null);
 
   if (q.isError) return (
     <div className="rounded-xl border p-6 text-center space-y-2">
@@ -88,7 +93,7 @@ export function PlanVsActual({ teamId, from, to, projectId }: { teamId: string |
         Contrato futuro aparece só como previsão. O realizado considera meses já iniciados e compara com o previsto desses mesmos meses.</p>
       <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
         {METRICS.map((mt) => {
-          const p = t.plannedToDate[mt.key] as number; const r = t.realized ? (t.realized[mt.key] as number) : null;
+          const mtot = metricTotals(months, mt.key); const p = mtot.monthsLaunched ? mtot.planned : t.plannedToDate[mt.key]; const r = mtot.realized;
           return (
             <div key={mt.key} className="rounded-xl border bg-card p-3 shadow-sm">
               <Tooltip><TooltipTrigger asChild><p className="flex items-center gap-1 text-xs font-medium text-muted-foreground cursor-help">{mt.label}<Info className="h-3 w-3" /></p></TooltipTrigger>
@@ -96,8 +101,9 @@ export function PlanVsActual({ teamId, from, to, projectId }: { teamId: string |
               <div className="mt-2 space-y-1 text-sm">
                 <div className="flex items-center justify-between gap-2"><Badge kind="prev" /><span className="tabular-nums">{mt.fmt(p)}</span></div>
                 <div className="flex items-center justify-between gap-2"><Badge kind="real" />
-                  <span className={cn("tabular-nums font-semibold", mt.key === "result" && r != null && resultTone(r))}>{r == null ? "—" : mt.fmt(r)}</span></div>
+                  <span className={cn("tabular-nums font-semibold", mt.key === "result" && r != null && resultTone(r))}>{r == null ? <NotLaunched /> : mt.fmt(r)}</span></div>
               </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">Realizado em {mtot.monthsLaunched} de {mtot.monthsStarted} {mtot.monthsStarted === 1 ? "mês iniciado" : "meses iniciados"}</p>
               <p className="mt-1.5 text-right text-[11px]">Diferença <Delta planned={p} realized={r} good={mt.higherIsBetter} /></p>
             </div>
           );
@@ -134,21 +140,40 @@ export function PlanVsActual({ teamId, from, to, projectId }: { teamId: string |
           </thead>
           <tbody>
             {months.map((m) => (
-              <tr key={m.month} className="border-t">
-                <td className="px-3 py-2 whitespace-nowrap font-medium">{monthLabel(m.month)}{m.future && <span className="ml-1.5"><Badge kind="prev" /></span>}</td>
+              <Fragment key={m.month}>
+              <tr className="border-t cursor-pointer hover:bg-muted/30" onClick={() => setOpen(open === m.month ? null : m.month)} aria-expanded={open === m.month}>
+                <td className="px-3 py-2 whitespace-nowrap font-medium"><ChevronRight className={cn("mr-1 inline h-3 w-3 transition-transform", open === m.month && "rotate-90")} />{monthLabel(m.month)}{m.future && <span className="ml-1.5"><Badge kind="prev" /></span>}</td>
                 {METRICS.map((mt) => {
-                  const p = m.planned[mt.key] as number; const r = m.realized ? (m.realized[mt.key] as number) : null;
+                  const p = m.planned[mt.key]; const r = m.realized ? m.realized[mt.key] : null;
                   return [
                     <td key={mt.key + "p"} className={cn(num, "border-l text-muted-foreground")}>{mt.fmt(p)}</td>,
-                    <td key={mt.key + "r"} className={cn(num, "font-medium", mt.key === "result" && r != null && resultTone(r))}>{r == null ? "—" : mt.fmt(r)}</td>,
+                    <td key={mt.key + "r"} className={cn(num, "font-medium", mt.key === "result" && r != null && resultTone(r))}>{r == null ? <NotLaunched future={m.future} /> : mt.fmt(r)}</td>,
                     <td key={mt.key + "d"} className={num}><Delta planned={p} realized={r} good={mt.higherIsBetter} /></td>];
                 })}
               </tr>
+              {open === m.month && (
+                <tr className="bg-muted/20"><td colSpan={1 + METRICS.length * 3} className="px-4 py-3">
+                  <p className="mb-1.5 text-[11px] font-semibold">Origem do mês</p>
+                  <ul className="space-y-1">
+                    {m.sources.map((src, i) => (
+                      <li key={src.project_id + i} className="text-[11px]">
+                        <span className="text-muted-foreground">Horas apontadas: </span>{src.hours == null ? <NotLaunched future={m.future} /> : hrs(src.hours)}
+                        {src.installments.length === 0 ? <span className="ml-3 text-muted-foreground">Sem parcelas no mês</span> : (
+                          <span className="ml-3 inline-flex flex-wrap gap-1.5">{src.installments.map((it) => (
+                            <span key={it.id} className="inline-flex items-center gap-1 rounded border bg-card px-1.5 py-0.5">
+                              <span className="tabular-nums">{formatBRL(Number(it.gross))}</span><Badge kind={it.status === "realized" ? "real" : "prev"} />
+                              {it.description && <span className="text-muted-foreground max-w-[160px] truncate">{it.description}</span>}
+                            </span>))}</span>)}
+                      </li>))}
+                  </ul>
+                </td></tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-muted-foreground">Margem realizada no período: {formatPct(t.realized?.margin ?? null)} · prevista para os mesmos meses: {formatPct(t.plannedToDate.margin)}</p>
+      <p className="text-[11px] text-muted-foreground">Margem realizada no período: {t.realized?.margin == null ? "indisponível" : formatPct(t.realized.margin)} · prevista para os mesmos meses: {formatPct(t.plannedLaunched.margin)}{t.realized?.margin != null && t.plannedLaunched.margin != null && ` · desvio ${((t.realized.margin - t.plannedLaunched.margin) * 100).toFixed(1).replace(".", ",")} p.p.`}</p>
     </div>
   );
 }

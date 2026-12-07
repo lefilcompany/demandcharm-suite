@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareMonth, sumByMonth, totals, variance, type ActualMonth } from "./planVsActual";
+import { compareMonth, metricTotals, sumByMonth, totals, variance, type ActualMonth } from "./planVsActual";
 import type { ProjectMonth } from "./projectRollup";
 
 const pm = (over: Partial<ProjectMonth> = {}): ProjectMonth => ({
@@ -10,12 +10,31 @@ const pm = (over: Partial<ProjectMonth> = {}): ProjectMonth => ({
 const am = (over: Partial<ActualMonth> = {}): ActualMonth => ({ project_id: "p", competence: "2026-11-01", is_future: false, gross_realized: 0, hours_realized: 0, ...over });
 
 describe("planned × realized", () => {
-  it("contract installment not marked realized is never realized revenue", () => {
-    const r = compareMonth(pm(), am({ gross_realized: 0, hours_realized: 80 }));
+  it("started month without realized installment is not launched, never zero", () => {
+    const r = compareMonth(pm(), am({ gross_realized: null, hours_realized: 80 }));
     expect(r.planned.gross).toBe(10000);
+    expect(r.realized!.gross).toBeNull();
+    expect(r.realized!.result).toBeNull();
+    expect(r.realized!.margin).toBeNull();
+    expect(r.realized!.hours).toBe(80);
+  });
+  it("missing actual row is not launched, not zero", () => {
+    const r = compareMonth(pm(), undefined);
+    expect(r.realized!.gross).toBeNull();
+    expect(r.realized!.hours).toBeNull();
+  });
+  it("a launched zero stays zero", () => {
+    const r = compareMonth(pm(), am({ gross_realized: 0, hours_realized: 0 }));
     expect(r.realized!.gross).toBe(0);
     expect(r.realized!.result).toBe(-4500);
-    expect(r.realized!.hours).toBe(80);
+    expect(r.realized!.hours).toBe(0);
+  });
+  it("metric totals use only launched months on both sides", () => {
+    const a = compareMonth(pm(), am({ gross_realized: 8000 }));
+    const b = compareMonth(pm({ competence: "2026-12-01" }), am({ competence: "2026-12-01", gross_realized: null }));
+    const t = metricTotals(sumByMonth([a, b]), "gross");
+    expect(t).toEqual({ planned: 10000, realized: 8000, monthsLaunched: 1, monthsStarted: 2 });
+    expect(metricTotals([b], "gross").realized).toBeNull();
   });
   it("future month has no realized side even with forecast contract", () => {
     const r = compareMonth(pm({ competence: "2027-03-01" }), am({ competence: "2027-03-01", is_future: true, gross_realized: 0 }));
