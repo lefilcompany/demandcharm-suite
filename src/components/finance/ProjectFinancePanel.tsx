@@ -1,3 +1,4 @@
+import { useFinanceAccess } from "@/hooks/useFinance";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LineChart, Receipt, Clock, Tag, Wallet, GitCompareArrows, Target } from "lucide-react";
 import { ProjectMarginTarget } from "./ProjectMarginTarget";
@@ -29,6 +30,7 @@ type SectionId = (typeof SECTIONS)[number]["v"];
 export function ProjectFinancePanel({ projectId, teamId }: { projectId: string; teamId: string | null }) {
   const competence = `${new Date().toISOString().substring(0, 7)}-01`;
   const { data: canManage } = useCanManageFinance(teamId);
+  const fin = useFinanceAccess(teamId);
   const { isError } = useProjectBoards(teamId);
   const { user } = useAuth();
   const proposal = useQuery({
@@ -135,7 +137,7 @@ export function ProjectFinancePanel({ projectId, teamId }: { projectId: string; 
               </h2>
               <p className="mt-1 pl-8 text-[11px] leading-tight text-muted-foreground">{hint}</p>
             </header>
-            {v === "result" && <ProjectFinanceSummary projectId={projectId} from={from} to={to} onRange={(f, t) => { setFrom(f); setTo(t); }}
+            {v === "result" && <ProjectFinanceSummary canExport={fin.canAny("finance.export")} projectId={projectId} from={from} to={to} onRange={(f, t) => { setFrom(f); setTo(t); }}
               onCategory={(c) => { setCostFilter(c); jumpTo("direct"); }} />}
             {v === "direct" && <ProjectDirectCosts projectId={projectId} teamId={teamId} canManage={!!canManage} from={from} to={to} filter={costFilter} onFilter={setCostFilter} />}
             {v === "planVsActual" && <PlanVsActual teamId={teamId} projectId={projectId} from={from} to={to} />}

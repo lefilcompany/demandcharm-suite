@@ -21,6 +21,10 @@ export interface Dre {
   peopleShared: number;
   /** meses cujo detalhamento não veio (ex.: fechados antes da DRE): pessoal e diretos ficam em uma linha só */
   undetailedMonths: number;
+  /** detalhe de pessoal ocultado pelo backend (sem finance.view_employee_costs) */
+  staffMasked: boolean;
+  /** base de uma pessoa só: o valor de pessoal não pode ser exibido */
+  staffRestricted: boolean;
 }
 
 /** Presentation-only grouping: keep every direct cost while the executive model has three expense categories. */
@@ -33,10 +37,21 @@ const c = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 
 export function computeDre(months: DreMonth[]): Dre {
   const t = { gross: 0, tax: 0, ded: 0, shr: 0, variable: 0, tech: 0, third: 0, travel: 0, events: 0, materials: 0, other: 0, indirect: 0 };
-  let pd = 0, ps = 0, undetailed = 0;
+  let pd = 0, ps = 0, undetailed = 0, masked = false, restricted = false;
   for (const m of months) {
     t.gross += c(m.gross); t.tax += c(m.tax); t.variable += c(m.variable_costs);
     t.indirect += c(m.alloc_fixed) + c(m.alloc_operational) + c(m.alloc_admin);
+    const mm = m as DreMonth & { staff_masked?: boolean; staff_restricted?: boolean };
+    if (mm.staff_masked && m.direct_other != null) {
+      masked = true; if (mm.staff_restricted) restricted = true;
+      t.ded += c(m.team_cost);
+      const named = c(m.direct_tech) + c(m.direct_third) + c(m.direct_travel) + c(m.direct_events) + c(m.direct_materials);
+      t.tech += c(m.direct_tech); t.third += c(m.direct_third);
+      t.travel += c(m.direct_travel); t.events += c(m.direct_events); t.materials += c(m.direct_materials);
+      t.other += c(m.direct_expenses) - named;
+      continue;
+    }
+    if (mm.staff_masked) { masked = true; if (mm.staff_restricted) restricted = true; }
     const detailed = m.team_cost_dedicated != null && m.direct_other != null;
     if (!detailed) undetailed++;
     if (detailed) {
@@ -63,7 +78,7 @@ export function computeDre(months: DreMonth[]): Dre {
     },
     directMargin: m.directMargin,
     managerialMargin: m.managerialMargin,
-    peopleDedicated: pd, peopleShared: ps, undetailedMonths: undetailed,
+    peopleDedicated: pd, peopleShared: ps, undetailedMonths: undetailed, staffMasked: masked, staffRestricted: restricted,
   };
 }
 

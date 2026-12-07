@@ -694,6 +694,13 @@
       "when": 1796644034570,
       "tag": "0098_finance_clients",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796645462825,
+      "tag": "0099_mask_project_staff_detail",
+      "breakpoints": true
     }
   ]
 }

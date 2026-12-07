@@ -18,29 +18,10 @@ import { fmtHours } from "@/lib/finance/timeSlices";
 import type { DirectCategory } from "@/lib/finance/directCosts";
 import { ProBonoBudgetCard } from "./ProBonoBudgetCard";
 import { useProjectProBono } from "@/hooks/useProBonoProjects";
-import { computeDre, otherDirectCosts, resolveRateSource, revenueDeductions, type Dre, type DreMonth, type Deductions, type RateRow } from "@/lib/finance/dre";
-
-type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean; cat?: DirectCategory; margin?: number | null; detail?: boolean };
-function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth[]): DreRow[] {
-  const x = d.values;
-  const contracts = months.reduce((a, m) => a + (Number(m.gross) > 0 ? 1 : 0), 0);
-  const active = months.length ? Number(months[months.length - 1].active_projects ?? 0) : 0;
-  return [
-    { l: "Receita bruta", v: x.gross, sign: "+", h: `Contratos do projeto distribuídos por mês (${contracts} ${contracts === 1 ? "mês com receita" : "meses com receita"}).` },
-    { l: `Deduções sobre a receita · ${ded.weightedRate == null ? "—" : formatPct(ded.weightedRate)}${ded.distinctRates > 1 ? " (média)" : ""}`, v: x.tax, sign: "−", h: deductionHint(ded) },
-    { l: "Receita líquida", v: x.net, sign: "=", total: true, h: "Receita bruta menos deduções." },
-    { l: `Pessoal dedicado · ${d.peopleDedicated} ${d.peopleDedicated === 1 ? "pessoa" : "pessoas"}`, v: x.staffDedicated, sign: "−", h: "Custo mensal de quem está alocado só neste projeto." },
-    { l: `Pessoal compartilhado · ${d.peopleShared} ${d.peopleShared === 1 ? "pessoa" : "pessoas"}`, v: x.staffShared, sign: "−", h: `Parcela de quem atua em vários projetos (custo dividido igualmente entre eles). Total de ${fmtHours(hours)} contratadas.` },
-    { l: "Tecnologia", v: x.tech, sign: "−", cat: "tecnologia", h: "APIs, infraestrutura e licenças. Desenvolvimento da equipe já está no pessoal." },
-    { l: "Terceiros", v: x.third, sign: "−", cat: "terceiros", h: "Fornecedores externos contratados para o projeto." },
-    { l: "Outros custos diretos", v: otherDirectCosts(d), sign: "−", detail: true, h: "Custos variáveis, viagens, eventos, materiais e demais despesas diretas. Pessoal, tecnologia e terceiros não entram novamente." },
-    { l: "Resultado direto", v: x.directResult, sign: "=", total: true, h: "Receita líquida menos os custos diretos." },
-    { l: "Margem direta", v: 0, sign: "=", margin: d.directMargin, h: "Resultado direto dividido pela receita líquida. Indisponível quando a receita líquida é zero ou negativa." },
-    { l: "Rateio indireto", v: x.indirect, sign: "−", h: `Custos fixos, operacionais e administrativos da equipe divididos entre ${active || "os"} projetos ativos.` },
-    { l: "Resultado gerencial", v: x.managerialResult, sign: "=", total: true, h: "Resultado direto menos o rateio indireto." },
-    { l: "Margem gerencial", v: 0, sign: "=", margin: d.managerialMargin, h: "Resultado gerencial dividido pela receita líquida. Indisponível quando a receita líquida é zero ou negativa." },
-  ];
-}
+import { computeDre, resolveRateSource, revenueDeductions, type DreMonth, type RateRow } from "@/lib/finance/dre";
+import { ADJ_LABEL, dreRows, dreCsv } from "@/lib/finance/dreExport";
+import { ExportReportButton } from "@/components/finance/ExportReportButton";
+import { downloadFinancePdf } from "@/lib/finance/pdfExport";
 
 export function useProjectFinanceOverview(projectId: string, month: string, toMonth: string = month) {
   const { user } = useAuth();
@@ -56,8 +37,17 @@ export function useProjectFinanceOverview(projectId: string, month: string, toMo
   });
 }
 
-export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory }: { projectId: string; from: string; to: string; onRange: (from: string, to: string) => void; onCategory?: (c: DirectCategory) => void }) {
+export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory, canExport }: { projectId: string; from: string; to: string; onRange: (from: string, to: string) => void; onCategory?: (c: DirectCategory) => void; canExport?: boolean }) {
   const q = useProjectFinanceOverview(projectId, from, to);
+  const { user } = useAuth();
+  const info = useQuery({
+    queryKey: ["project-export-info", projectId, user?.id],
+    enabled: !!user && !!canExport,
+    queryFn: async () => {
+      const { data } = await supabase.from("projects").select("name, client:finance_clients(name), performance:team_performances(name)").eq("id", projectId).maybeSingle();
+      return data as unknown as { name: string; client: { name: string } | null; performance: { name: string } | null } | null;
+    },
+  });
   if (q.isError && String((q.error as any)?.message).includes("FORBIDDEN"))
     return <p className="text-sm text-muted-foreground">Você ainda não tem acesso aos números deste projeto. O dono da equipe pode liberar em Configurações da equipe.</p>;
   const r = q.data && q.data.length ? projectResult(q.data) : null;
@@ -79,6 +69,14 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
         <h3 className="text-sm font-medium flex-1">Resultado do projeto</h3>
         {closedCount > 0 && <span className="flex items-center gap-1 text-xs text-muted-foreground"><Lock className="h-3 w-3" />{single ? (m0?.has_adjustments ? "Fechado + ajustes" : "Mês fechado") : `${closedCount} ${closedCount === 1 ? "mês fechado" : "meses fechados"}`}</span>}
         <MonthRangeField from={from} to={to} onChange={onRange} />
+        {canExport && <ExportReportButton className="h-9" disabled={!q.data?.length || !r} onExport={(f) => {
+          const months = (q.data ?? []) as DreMonth[];
+          const csv = dreCsv(months, ded, r?.totals.hours ?? 0, { project: info.data?.name ?? "Projeto", client: info.data?.client?.name, performance: info.data?.performance?.name,
+            from, to, generatedBy: (user?.user_metadata as any)?.full_name ?? user?.email, marginTarget: r?.totals.marginTarget ?? null, proBono });
+          const base = `dre-${(info.data?.name ?? "projeto").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${from}-a-${to}`;
+          if (f === "pdf") downloadFinancePdf(csv, `DRE · ${info.data?.name ?? "Projeto"} · ${from.substring(5)}/${from.substring(0, 4)} a ${to.substring(5)}/${to.substring(0, 4)}`, `${base}.pdf`);
+          else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = `${base}.csv`; a.click(); URL.revokeObjectURL(a.href); }
+        }} />}
       </div>
       {r && pb.data?.is_pro_bono && <ProBonoBudgetCard info={pb.data} cost={r.totalCost} />}
       {q.isError ? (
@@ -127,7 +125,7 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
                             {([{ label: "Viagens", category: "viagens", value: dre.values.travel }, { label: "Eventos", category: "eventos", value: dre.values.events }, { label: "Materiais", category: "materiais", value: dre.values.materials }, { label: "Demais despesas", category: "outros", value: dre.values.otherDirect }] as const).map((item) => <li key={item.category}>{onCategory ? <Button variant="link" className="h-auto p-0 text-xs text-inherit" onClick={() => onCategory(item.category)}>{item.label}</Button> : item.label}: {formatBRL(item.value)}</li>)}
                           </ul></details> : <span className="break-words">{row.l}</span>}{hint(row.h)}
                     </dt>
-                    <dd className={cn("tabular-nums whitespace-nowrap text-right", "margin" in row && "max-w-[45%] whitespace-normal", row.total && resultTone(row.v))}>{"margin" in row ? (proBono ? "Não se aplica · pró-bono" : row.margin == null ? "Indisponível" : formatPct(row.margin)) : formatBRL(row.sign === "−" ? -row.v : row.v)}</dd>
+                    <dd className={cn("tabular-nums whitespace-nowrap text-right", "margin" in row && "max-w-[45%] whitespace-normal", row.total && resultTone(row.v))}>{"margin" in row ? (proBono ? "Não se aplica · pró-bono" : row.margin == null ? "Indisponível" : formatPct(row.margin)) : (row.restricted ? "Restrito" : formatBRL(row.sign === "−" ? -row.v : row.v))}</dd>
                   </div>
                 ))}
               </dl>
@@ -167,14 +165,6 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
   );
 }
 
-const SRC_LABEL = (k: string, since: string | null) =>
-  k === "closed" ? "alíquota do fechamento" : k === "missing" ? "sem alíquota definida"
-  : `${k === "preset" ? "perfil do projeto" : "valores da equipe"}${since ? ` desde ${since.split("-").reverse().join("/")}` : ""}`;
-function deductionHint(d: Deductions): string {
-  const lines = d.months.filter((m) => m.gross > 0).map((m) =>
-    `${m.competence.split("-").reverse().join("/")}: ${m.rate == null ? "—" : formatPct(m.rate)} (${SRC_LABEL(m.source.kind, m.source.since)}) → ${formatBRL(m.tax)}`);
-  return `Receita bruta × alíquota gerencial vigente em cada mês. Tributos sobre o lucro não entram aqui.${d.distinctRates > 1 ? " Alíquotas diferentes no período: a % mostrada é a média ponderada." : ""}\n${lines.join("\n")}`;
-}
 
 function useRateHistory(projectId: string) {
   const { user } = useAuth();
@@ -199,9 +189,6 @@ const hint = (t: string) => (
     <TooltipContent className="max-w-[18rem] whitespace-pre-line text-xs leading-snug">{t}</TooltipContent></Tooltip>
 );
 
-const ADJ_LABEL: Record<string, string> = {
-  gross: "Faturamento", tax: "Impostos", direct_expenses: "Despesas diretas", allocated_expenses: "Rateios", team_cost: "Custo de pessoal",
-};
 
 /** Team-wide financial values. Every project uses them — the project tab is read-only. */
 export function ProjectFinanceSettings({ projectId }: { projectId: string; canManage?: boolean }) {
