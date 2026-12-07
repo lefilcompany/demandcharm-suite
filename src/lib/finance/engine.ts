@@ -78,11 +78,11 @@ export function minimumPrice(fixedCosts: number, taxRate: number, variableRate: 
 }
 
 export const STATUS_LABEL: Record<FinanceStatus, string> = {
-  rentavel: "Rentável",
-  atencao: "Atenção",
+  rentavel: "Meta atingida",
+  atencao: "Abaixo da meta",
   prejuizo: "Prejuízo",
   investimento: "Investimento (pró-bono)",
-  sem_dados: "Sem dados suficientes",
+  sem_dados: "Sem dados",
 };
 
 /** Cor do resultado: vermelho no prejuízo, verde no lucro, neutro quando zero. */
@@ -121,3 +121,25 @@ export const formatPct = (v: number | null) =>
   v === null ? "—" : `${(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 export const formatPp = (v: number | null) =>
   v === null ? "—" : `${v > 0 ? "+" : ""}${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} p.p.`;
+
+export type MarginBand = "prejuizo" | "abaixo_meta" | "meta_atingida" | "sem_dados" | "pro_bono";
+export interface MarginBandInfo { band: MarginBand; label: string; tone: "destructive" | "primary" | "success" | "muted"; deviationPp: number | null; text: string; ariaLabel: string }
+
+const BAND_LABEL: Record<MarginBand, string> = { prejuizo: "Prejuízo", abaixo_meta: "Abaixo da meta", meta_atingida: "Meta atingida", sem_dados: "Sem dados", pro_bono: "Investimento (pró-bono)" };
+
+/** Faixa de margem (1.1-03): prejuízo (vermelho) · positivo abaixo da meta (laranja) · meta atingida (verde) · sem dados (cinza). */
+export function marginBand(result: number, margin: number | null, target: number, proBono = false): MarginBandInfo {
+  const pct = (v: number) => formatPct(v);
+  let band: MarginBand;
+  if (proBono) band = "pro_bono";
+  else if (margin === null || !Number.isFinite(margin)) band = result < 0 ? "prejuizo" : "sem_dados";
+  else if (result < 0 || margin < 0) band = "prejuizo";
+  else band = margin >= target - 1e-9 ? "meta_atingida" : "abaixo_meta";
+  const tone = band === "prejuizo" ? "destructive" : band === "abaixo_meta" ? "primary" : band === "meta_atingida" ? "success" : "muted";
+  const deviationPp = band === "pro_bono" || margin === null || !Number.isFinite(margin) ? null : Math.round((margin - target) * 1000) / 10;
+  const label = BAND_LABEL[band];
+  const text = band === "pro_bono" ? "Margem não se aplica" : deviationPp === null ? "Margem indisponível" : `${pct(margin as number)} · ${formatPp(deviationPp)} da meta de ${pct(target)}`;
+  const ariaLabel = band === "pro_bono" ? `${label}: margem não se aplica` : deviationPp === null ? `${label}: margem indisponível` :
+    `${label}: margem de ${pct(margin as number)}, ${Math.abs(deviationPp).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} pontos percentuais ${deviationPp >= 0 ? "acima" : "abaixo"} da meta de ${pct(target)}`;
+  return { band, label, tone, deviationPp, text, ariaLabel };
+}

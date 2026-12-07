@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { MarginIndicator } from "@/components/finance/MarginIndicator";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown, RotateCw } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -170,7 +171,7 @@ function PerfRow({ g, open, onToggle }: { g: PerfGroup; open: boolean; onToggle:
             <td className={num}>{formatBRL(g.r.gross)}</td>
             <td className={num}>{formatBRL(g.r.netRevenue)}</td>
             <td className={cn(num, "font-semibold", tone(g.r.result))}>{formatBRL(g.r.result)}</td>
-            <td className={num}>{marginText(g.r, allProBono)}</td>
+            <td className={num}><MarginIndicator result={g.r.result} margin={g.r.margin} target={g.r.totals.marginTarget} proBono={allProBono} /></td>
           </>
         )}
         <td className="px-4 py-2.5 text-right tabular-nums text-xs text-muted-foreground whitespace-nowrap">{g.activeCount}/{g.projectCount}</td>
@@ -181,7 +182,7 @@ function PerfRow({ g, open, onToggle }: { g: PerfGroup; open: boolean; onToggle:
           <td className={num}>{formatBRL(p.r.gross)}</td>
           <td className={num}>{formatBRL(p.r.netRevenue)}</td>
           <td className={cn(num, "font-medium", tone(p.r.result))}>{formatBRL(p.r.result)}</td>
-          <td className={num}>{marginText(p.r, p.proBono)}</td>
+          <td className={num}><MarginIndicator result={p.r.result} margin={p.r.margin} target={p.r.totals.marginTarget} proBono={p.proBono} /></td>
           <td className="px-4 py-2 text-right text-muted-foreground whitespace-nowrap">Custo {formatBRL(p.r.totalCost + p.r.tax)}</td>
         </tr>
       ))}

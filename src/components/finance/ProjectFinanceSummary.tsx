@@ -1,4 +1,5 @@
 import { MonthRangeField } from "@/components/ops/MonthRangeField";
+import { MarginIndicator } from "@/components/finance/MarginIndicator";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -100,7 +101,7 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
                   <span className={cn("font-ops-display text-xl font-semibold tabular-nums", resultTone(dre.values.managerialResult))}>{proBono ? "Não se aplica · pró-bono" : dre.managerialMargin == null ? "Indisponível" : formatPct(dre.managerialMargin)}</span>
                   {hint(proBono ? "Projeto pró-bono: sem receita comercial, então não há margem. Custos e horas continuam contando." : "Resultado gerencial ÷ receita líquida. Indisponível quando não há receita líquida.")}
                 </div>
-                <div className="mt-1 text-xs text-ops-ink-foreground/60">meta da equipe {formatPct(r.totals.marginTarget)}</div>
+                <MarginIndicator className="mt-2 bg-background" result={dre.values.managerialResult} margin={dre.managerialMargin ?? null} target={r.totals.marginTarget} proBono={proBono} />
               </div>
               <div className="border-t border-ops-ink-foreground/10 pt-3">
                 <OpsLabel>Resultado direto</OpsLabel>

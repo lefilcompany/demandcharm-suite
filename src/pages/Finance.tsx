@@ -29,6 +29,7 @@ import { computeFinance, FinanceResult, formatBRL, formatPct, resultLegendTones,
 import { OpsLabel } from "@/components/ops/OpsParts";
 import { MonthRangeField } from "@/components/ops/MonthRangeField";
 
+import { MarginIndicator } from "@/components/finance/MarginIndicator";
 import { MarginRuler, DeviationTag } from "@/components/finance/MarginRuler";
 import { FinanceManage } from "@/components/finance/FinanceManage";
 import { Button } from "@/components/ui/button";
@@ -48,14 +49,6 @@ function aggregate(rows: OverviewRow[]): Agg {
   const target = rows[0]?.margin_target ?? 0.4;
   return { ...computeFinance({ ...s, operationalAlloc: s.allocated, marginTarget: target }), ...s, boardId: rows[0]?.board_id ?? "", name: rows[0]?.board_name ?? "", target };
 }
-
-const STATUS_TONE: Record<string, string> = {
-  rentavel: "text-foreground border-foreground/30",
-  atencao: "text-primary border-primary/50",
-  prejuizo: "text-destructive border-destructive/50",
-  sem_dados: "text-muted-foreground border-border",
-  investimento: "text-muted-foreground border-border",
-};
 
 const hint = (t: string) => (
   <Tooltip><TooltipTrigger asChild><button type="button" className="text-muted-foreground hover:text-foreground" aria-label="Explicação"><Info className="h-3 w-3" /></button></TooltipTrigger>
@@ -400,8 +393,7 @@ export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: 
               <SheetHeader><SheetTitle>{detailRow.name}</SheetTitle></SheetHeader>
               <div className="mt-4 space-y-5">
                 <div className="flex items-center gap-2">
-                  <span className={cn("rounded-md border px-2 py-0.5 text-xs", STATUS_TONE[detailRow.status])}>{STATUS_LABEL[detailRow.status]}</span>
-                  <DeviationTag margin={detailRow.margin} target={detailRow.target} />
+                  <MarginIndicator result={detailRow.result} margin={detailRow.margin} target={detailRow.target} proBono={detailRow.status === "investimento"} />
                 </div>
                 <MarginRuler margin={detailRow.margin} target={detailRow.target} />
                 <dl className="divide-y text-sm">

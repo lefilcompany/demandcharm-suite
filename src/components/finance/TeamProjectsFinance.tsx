@@ -10,6 +10,7 @@ import { formatBRL, formatPct, resultLegendTones, resultTone, STATUS_LABEL } fro
 import { projectResult, type ProjectMonth } from "@/lib/finance/projectRollup";
 import { ProfitabilityTable } from "./ProfitabilityTable";
 import { useProBonoProjects } from "@/hooks/useProBonoProjects";
+import { MarginIndicator } from "@/components/finance/MarginIndicator";
 import { DeviationTag, MarginRuler } from "./MarginRuler";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ReferenceLine, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 
@@ -135,7 +136,7 @@ function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProje
       <header className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
           <h3 className="font-semibold truncate flex items-center gap-1.5">{name}{closed && <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Período fechado" />}</h3>
-          <p className="text-xs text-muted-foreground">{STATUS_LABEL[r.status]}{proBono && r.margin === null ? " · margem não se aplica" : ""}</p>
+          <MarginIndicator className="mt-1" result={r.result} margin={r.margin} target={t.marginTarget} proBono={proBono} />
         </div>
         <div className="text-right">
           <p className={cn("text-2xl font-semibold tabular-nums leading-none", resultTone(r.result))}>{formatBRL(r.result)}</p>

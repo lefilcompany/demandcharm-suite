@@ -14,6 +14,7 @@ import { FinanceNotice } from "@/components/ops/FinanceUI";
 import { cn } from "@/lib/utils";
 import { Info } from "lucide-react";
 import { Tooltip as UiTooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { MarginIndicator } from "@/components/finance/MarginIndicator";
 import { performanceBase, resultPerHead, revenuePerHead, teamBase, type AllocatedMonth } from "@/lib/finance/perHead";
 import { NO_PERFORMANCE } from "@/lib/finance/performanceRollup";
 
@@ -82,6 +83,7 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
           <h2 className="text-sm font-semibold">Resultado gerencial da operação</h2>
           <p className={cn("mt-2 font-ops-display text-3xl font-semibold tabular-nums break-words", resultTone(operation.result))}>{formatBRL(operation.result)}</p>
           <p className="mt-2 text-sm text-ops-ink-foreground/80">Margem gerencial <strong className="font-ops-display">{margin(operation.margin)}</strong></p>
+          <MarginIndicator className="mt-2 bg-background" result={operation.result} margin={operation.margin} target={summary.projectsResult.totals.marginTarget} />
           <p className="mt-1 text-xs text-ops-ink-foreground/60">Sobre a receita líquida · {ml(from)}{from !== to && ` a ${ml(to)}`}</p>
           <dl className="mt-6 space-y-3 text-sm">
             <div className="flex flex-wrap justify-between gap-2"><dt>Resultado dos projetos</dt><dd className="tabular-nums font-semibold">{formatBRL(pr.result)}</dd></div>

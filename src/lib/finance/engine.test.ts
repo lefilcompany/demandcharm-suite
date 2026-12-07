@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeFinance, costPerHour, marginGoalState, minimumPrice, resultLegendTones, resultTone, taxFor } from "./engine";
+import { computeFinance, marginBand, costPerHour, marginGoalState, minimumPrice, resultLegendTones, resultTone, taxFor } from "./engine";
 
 describe("finance engine", () => {
   it("applies 21% tax on gross", () => {
@@ -84,5 +84,35 @@ describe("finance engine", () => {
     expect(s.tone).toBe("muted");
     expect(s.progress).toBe(0);
     expect(s.text).toContain("Margem indisponível");
+  });
+});
+
+describe("faixas de margem (1.1-03)", () => {
+  it("prejuízo = vermelho com desvio negativo", () => {
+    const b = marginBand(-1000, -0.1, 0.4);
+    expect([b.band, b.label, b.tone, b.deviationPp]).toEqual(["prejuizo", "Prejuízo", "destructive", -50]);
+    expect(b.ariaLabel).toContain("50 pontos percentuais abaixo da meta");
+  });
+  it("positivo abaixo da meta = laranja", () => {
+    const b = marginBand(2840, 0.284, 0.4);
+    expect([b.band, b.label, b.tone, b.deviationPp]).toEqual(["abaixo_meta", "Abaixo da meta", "primary", -11.6]);
+  });
+  it("resultado zero fica abaixo da meta, não prejuízo", () => {
+    expect(marginBand(0, 0, 0.4).band).toBe("abaixo_meta");
+  });
+  it("exatamente na meta e acima = verde", () => {
+    expect(marginBand(4000, 0.4, 0.4)).toMatchObject({ band: "meta_atingida", tone: "success", deviationPp: 0 });
+    const b = marginBand(5000, 0.5, 0.4);
+    expect([b.label, b.deviationPp]).toEqual(["Meta atingida", 10]);
+    expect(b.ariaLabel).toContain("acima da meta");
+  });
+  it("sem receita = estado próprio, sem desvio", () => {
+    expect(marginBand(0, null, 0.4)).toMatchObject({ band: "sem_dados", label: "Sem dados", tone: "muted", deviationPp: null, text: "Margem indisponível" });
+  });
+  it("custo sem receita = prejuízo mesmo sem margem", () => {
+    expect(marginBand(-500, null, 0.4)).toMatchObject({ band: "prejuizo", deviationPp: null });
+  });
+  it("pró-bono fica fora das faixas", () => {
+    expect(marginBand(-500, null, 0.4, true)).toMatchObject({ band: "pro_bono", tone: "muted", deviationPp: null });
   });
 });
