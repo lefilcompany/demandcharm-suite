@@ -4,7 +4,7 @@
 Não existe cadastro de cliente. O único rastro é o texto livre "cliente" nos cenários do simulador. Projetos, contratos e faturamento não apontam para nenhum cliente.
 
 ## O que muda para quem usa
-- **Cadastro de clientes** em Configurações Gerais › Clientes: nome, documento (CNPJ/CPF, opcional e único por equipe), observação, ativo/inativo. Só quem gerencia configurações financeiras edita; os demais perfis financeiros só veem.
+- **Cadastro de clientes** em uma aba própria **Clientes** no Painel Financeiro, com gestão completa (listar, buscar, criar, editar, inativar e ver os projetos de cada cliente): nome, documento (CNPJ/CPF, opcional e único por equipe), observação, ativo/inativo. Só quem gerencia configurações financeiras edita; os demais perfis financeiros só veem.
 - **Cliente do projeto**: cada projeto tem no máximo um cliente. Ele é escolhido ao criar o projeto (opcional) ou depois, na seção Meta/Visão geral do financeiro do projeto. Os contratos do projeto passam a pertencer a esse cliente automaticamente. A performance do projeto não muda.
 - **Nova aba "Por cliente"** no Painel Financeiro, ao lado de Por performance: cartões (receita bruta, líquida, custos, resultado, margem com selo), gráfico comparativo e tabela expansível cliente › projetos › contratos, com o período do seletor. Projetos sem cliente aparecem em "Sem cliente", com atalho para definir.
 - **Simulador**: o campo cliente vira seletor do cadastro (mantém o texto antigo como referência); projeto criado a partir do cenário já nasce com o cliente.
