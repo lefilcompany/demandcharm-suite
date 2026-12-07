@@ -1,0 +1,19 @@
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
+
+export type FinanceClient = { id: string; team_id: string; name: string; document: string | null; note: string | null; is_active: boolean; created_at: string };
+
+/** Clientes da equipe (vazio para quem não tem acesso financeiro). */
+export function useFinanceClients(teamId: string | null | undefined) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["finance-clients", teamId, user?.id],
+    enabled: !!teamId && !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("finance_clients").select("id, team_id, name, document, note, is_active, created_at").eq("team_id", teamId!).order("name");
+      if (error) throw error;
+      return (data ?? []) as FinanceClient[];
+    },
+  });
+}

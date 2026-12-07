@@ -2139,6 +2139,51 @@ export type Database = {
         }
         Relationships: []
       }
+      finance_clients: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          document: string | null
+          id: string
+          is_active: boolean
+          name: string
+          note: string | null
+          team_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          document?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          note?: string | null
+          team_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          document?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          note?: string | null
+          team_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_clients_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_config_presets: {
         Row: {
           archived_at: string | null
@@ -3213,6 +3258,7 @@ export type Database = {
       finance_scenarios: {
         Row: {
           board_id: string
+          client_id: string | null
           client_label: string
           competence: string
           contract_type_id: string | null
@@ -3238,6 +3284,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           board_id: string
+          client_id?: string | null
           client_label?: string
           competence: string
           contract_type_id?: string | null
@@ -3262,6 +3309,7 @@ export type Database = {
         }
         Update: {
           board_id?: string
+          client_id?: string | null
           client_label?: string
           competence?: string
           contract_type_id?: string | null
@@ -3290,6 +3338,13 @@ export type Database = {
             columns: ["board_id"]
             isOneToOne: false
             referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_scenarios_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "finance_clients"
             referencedColumns: ["id"]
           },
           {
@@ -4468,6 +4523,7 @@ export type Database = {
       projects: {
         Row: {
           board_id: string | null
+          client_id: string | null
           color: string
           contract_type_id: string | null
           created_at: string
@@ -4491,6 +4547,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           board_id?: string | null
+          client_id?: string | null
           color?: string
           contract_type_id?: string | null
           created_at?: string
@@ -4513,6 +4570,7 @@ export type Database = {
         }
         Update: {
           board_id?: string | null
+          client_id?: string | null
           color?: string
           contract_type_id?: string | null
           created_at?: string
@@ -4539,6 +4597,13 @@ export type Database = {
             columns: ["board_id"]
             isOneToOne: false
             referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "finance_clients"
             referencedColumns: ["id"]
           },
           {
@@ -7000,6 +7065,10 @@ export type Database = {
       }
       set_member_kind: {
         Args: { _kind: string; _team_id: string; _user_id: string }
+        Returns: undefined
+      }
+      set_project_client: {
+        Args: { _client_id: string; _project_id: string }
         Returns: undefined
       }
       set_project_contract_type: {

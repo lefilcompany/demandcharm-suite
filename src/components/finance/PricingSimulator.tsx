@@ -15,6 +15,7 @@ import { useFinancePresets } from "@/hooks/useFinancePresets";
 import { useTeamDefaults } from "@/hooks/useTeamDefaults";
 import { DEFAULT_MARGIN_TARGET, DEFAULT_TAX_RATE, costPerHour, formatBRL, formatPct, resultTone } from "@/lib/finance/engine";
 import { useContractTypes } from "./ContractTypesPanel";
+import { useFinanceClients } from "@/hooks/useFinanceClients";
 import { suggestScenarioTarget } from "@/lib/finance/marginTarget";
 import { INFEASIBLE_LABEL, MAX_COMPARISON, discountEffect, infeasibleReason, scenarioCsv, simulatePricing, suggestIndirectShare, toggleComparison, type TeamCostRow, validScenario, type Scenario, type ScenarioInputs } from "@/lib/finance/simulator";
 import { MarginRuler } from "./MarginRuler";
@@ -29,7 +30,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
-type Draft = ScenarioInputs & { name: string; client_label: string; board_id: string; competence: string; contract_type_id?: string | null };
+type Draft = ScenarioInputs & { name: string; client_label: string; board_id: string; competence: string; contract_type_id?: string | null; client_id?: string | null };
 type PersonPlan = { userId: string; hours: number; rate: number };
 type Props = { teamId: string; boards: { id: string; name: string }[]; can: (p: FinancePermission, boardId?: string) => boolean; isLoading: boolean };
 
@@ -67,6 +68,8 @@ export function PricingSimulator({ teamId, boards, can, isLoading }: Props) {
       if (error) throw error;
       const ct = (s as Scenario & { contract_type_id?: string | null }).contract_type_id;
       if (ct) await supabase.rpc("set_project_contract_type", { _project_id: (data as { id: string }).id, _contract_type_id: ct }); // never blocks creation
+      const cl = (s as Scenario & { client_id?: string | null }).client_id;
+      if (cl) await supabase.rpc("set_project_client", { _project_id: (data as { id: string }).id, _client_id: cl }); // never blocks creation
       toast({ title: "Projeto criado a partir da simulação", description: "O projeto começa vazio; a proposta simulada fica no financeiro dele." });
       navigate(`/app/projects/${(data as { id: string }).id}/finance`);
     } catch { fail("Não foi possível criar o projeto"); }
@@ -99,6 +102,7 @@ export function PricingSimulator({ teamId, boards, can, isLoading }: Props) {
     if (pr) setDraft((d) => ({ ...d, tax_rate: Number(pr.tax_rate), variable_rate: Number(pr.variable_rate), margin_target: typeSuggestion?.suggested ? d.margin_target : Number(pr.margin_target) }));
   };
   const contractTypes = useContractTypes(teamId);
+  const clients = useFinanceClients(teamId);
   const targetTouched = useRef(false);
   const selectedType = contractTypes.data?.find((t) => t.id === draft.contract_type_id) ?? null;
   const typeSuggestion = selectedType ? suggestScenarioTarget(selectedType.targets, draft.competence, draft.margin_target) : null;
@@ -210,7 +214,7 @@ export function PricingSimulator({ teamId, boards, can, isLoading }: Props) {
     setDraft({ name: s.name, client_label: s.client_label, board_id: s.board_id, competence: s.competence.substring(0, 10), gross: s.gross,
       tax_rate: s.tax_rate, variable_rate: s.variable_rate, margin_target: s.margin_target, team_cost: s.team_cost,
       planned_hours: s.planned_hours, direct_expenses: s.direct_expenses, shared_costs: s.shared_costs, discount_pct: Number(s.discount_pct ?? 0),
-      direct_tech: Number(s.direct_tech ?? 0), direct_third: Number(s.direct_third ?? 0), contract_type_id: (s as Scenario & { contract_type_id?: string | null }).contract_type_id ?? null,
+      direct_tech: Number(s.direct_tech ?? 0), direct_third: Number(s.direct_third ?? 0), contract_type_id: (s as Scenario & { contract_type_id?: string | null }).contract_type_id ?? null, client_id: (s as Scenario & { client_id?: string | null }).client_id ?? null,
       direct_other: Number(s.direct_tech ?? 0) + Number(s.direct_third ?? 0) + Number(s.direct_other ?? 0) > 0 ? Number(s.direct_other ?? 0) : Number(s.direct_expenses ?? 0) });
     setSharedSuggested(false);
     targetTouched.current = true; setEditing(s.id); setPersonPlans([]); setCostMode(false); setAutoFilled(false);
@@ -258,6 +262,13 @@ export function PricingSimulator({ teamId, boards, can, isLoading }: Props) {
         <div className="grid gap-3 sm:grid-cols-3 rounded-xl border bg-muted/30 p-4">
           <label className="space-y-1.5 text-xs text-muted-foreground">Nome do cenário<Input aria-label="Nome do cenário" value={draft.name} maxLength={160} required onChange={(e) => update("name", e.target.value)} className="h-9" /></label>
           <label className="space-y-1.5 text-xs text-muted-foreground">Cliente / proposta<Input aria-label="Cliente / proposta" value={draft.client_label} maxLength={160} onChange={(e) => update("client_label", e.target.value)} className="h-9" /></label>
+          {(clients.data?.filter((c) => c.is_active || c.id === draft.client_id).length ?? 0) > 0 && (
+            <div className="space-y-1.5"><span className="text-xs text-muted-foreground">Cliente cadastrado</span>
+              <Select value={draft.client_id ?? "none"} onValueChange={(v) => update("client_id", v === "none" ? null : v)}>
+                <SelectTrigger aria-label="Cliente cadastrado" className="h-9"><SelectValue placeholder="Sem cliente" /></SelectTrigger>
+                <SelectContent><SelectItem value="none">Sem cliente</SelectItem>{clients.data!.filter((c) => c.is_active || c.id === draft.client_id).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>
+            </div>
+          )}
           <label className="space-y-1.5 text-xs text-muted-foreground">Competência<MonthField aria-label="Competência do cenário" value={draft.competence.substring(0, 7)} onChange={(v) => { update("competence", `${v}-01`); setPerson(""); }} /></label>
         </div>
         <Step n={1} title="Receita e meta" hint="Quanto você pretende cobrar e qual margem quer alcançar." totalLabel="Receita líquida" total={valid ? formatBRL(result.netRevenue) : "—"}><div className="grid gap-3 sm:grid-cols-2">

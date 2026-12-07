@@ -6,6 +6,9 @@ import { PerformanceFinance } from "@/components/finance/PerformanceFinance";
 import { ProBonoInvestment } from "@/components/finance/ProBonoInvestment";
 import { Gauge, HeartHandshake, SlidersHorizontal } from "lucide-react";
 import { GeneralSettings } from "@/components/finance/GeneralSettings";
+import { ClientFinance } from "@/components/finance/ClientFinance";
+import { ClientsManager } from "@/components/finance/ClientsManager";
+import { Building2, Contact } from "lucide-react";
 import { generateProfitabilityPdf } from "@/lib/finance/profitabilityPdf";
 import { useAuth } from "@/lib/auth";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -87,6 +90,8 @@ const SECTIONS = [
   { v: "overview", label: "Sumário", hint: "Visão consolidada da equipe", icon: LayoutDashboard },
   { v: "byProject", label: "Por projeto", hint: "Faturamento e resultado de cada projeto", icon: PieChart },
   { v: "byPerformance", label: "Por performance", hint: "Projetos, receita e custos por performance", icon: Gauge },
+  { v: "byClient", label: "Por cliente", hint: "Receita, custos e resultado por cliente", icon: Building2 },
+  { v: "clients", label: "Clientes", hint: "Cadastro de clientes e projetos de cada um", icon: Contact },
   { v: "planVsActual", label: "Previsto × Realizado", hint: "Receita, horas, custos e resultado por competência", icon: GitCompareArrows },
   { v: "proBono", label: "Pró-bono", hint: "Investimento em projetos pró-bono", icon: HeartHandshake },
   { v: "people", label: "Pessoas", hint: "Custos e produtividade por pessoa", icon: Users },
@@ -325,6 +330,10 @@ export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: 
         );
       case "byPerformance":
         return <PerformanceFinance teamId={selectedTeamId} from={from} to={to} />;
+      case "byClient":
+        return <ClientFinance teamId={selectedTeamId} from={from} to={to} onManage={() => jumpTo("clients")} />;
+      case "clients":
+        return <ClientsManager teamId={selectedTeamId!} canEdit={fin.can("finance.manage_settings")} />;
       case "planVsActual":
         return <PlanVsActual teamId={selectedTeamId} from={from} to={to} />;
       case "proBono":
