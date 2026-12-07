@@ -1,6 +1,6 @@
 import { formatBRL, formatPct, resultTone } from "@/lib/finance/engine";
 import { cn } from "@/lib/utils";
-import { simulatePricing, type Scenario } from "@/lib/finance/simulator";
+import { INFEASIBLE_LABEL, infeasibleReason, simulatePricing, type Scenario } from "@/lib/finance/simulator";
 
 /** Valores da simulação que deu origem ao projeto (só existe em projetos criados a partir de um cenário). */
 export function ProjectScenarioProposal({ scenario }: { scenario: Scenario }) {
@@ -21,7 +21,8 @@ export function ProjectScenarioProposal({ scenario }: { scenario: Scenario }) {
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">Valor mínimo a cobrar para bater a meta</p>
-          <p className="text-2xl font-bold tabular-nums text-primary">{r.minimum === null ? "Indisponível" : formatBRL(r.minimum)}</p>
+          <p className="text-2xl font-bold tabular-nums text-primary">{r.minimum === null || infeasibleReason(scenario) ? "Indisponível" : formatBRL(r.minimum)}</p>
+          {infeasibleReason(scenario) && <p role="alert" className="mt-1 text-xs text-destructive">{INFEASIBLE_LABEL[infeasibleReason(scenario)!]}</p>}
         </div>
         <p className="text-xs text-muted-foreground text-right">Simulação “{scenario.name}”{scenario.client_label ? ` · ${scenario.client_label}` : ""}<br />Competência {scenario.competence.substring(5, 7)}/{scenario.competence.substring(0, 4)}</p>
       </div>

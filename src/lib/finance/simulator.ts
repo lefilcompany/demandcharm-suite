@@ -123,3 +123,33 @@ export function scenarioCsv(scenarios: (Scenario & { board_name?: string })[]): 
       r.netRevenue, r.directResult, r.directMargin === null ? "" : r.directMargin * 100, r.result, r.margin === null ? "" : r.margin * 100, r.minimum ?? ""].map(cell).join(";");
   })].join("\n");
 }
+
+export type InfeasibleReason = "full_discount" | "margin_ge_100" | "rates_consume_revenue" | "no_costs";
+
+/** Why the scenario has no meaningful minimum price / proposal; null when fine. */
+export function infeasibleReason(i: ScenarioInputs): InfeasibleReason | null {
+  if (n(i.discount_pct) >= 1) return "full_discount";
+  if (n(i.margin_target) >= 1) return "margin_ge_100";
+  if ((1 - n(i.tax_rate)) * (1 - n(i.margin_target)) - n(i.variable_rate) <= 0) return "rates_consume_revenue";
+  if (n(i.team_cost) + otherDirectCosts(i) + n(i.shared_costs) <= 0) return "no_costs";
+  return null;
+}
+
+export const INFEASIBLE_LABEL: Record<InfeasibleReason, string> = {
+  full_discount: "Desconto de 100%: não sobra preço para cobrir custos.",
+  margin_ge_100: "Meta de margem de 100% ou mais é impossível: a margem é uma parte da receita líquida.",
+  rates_consume_revenue: "Impostos, custos variáveis e meta consomem toda a receita. Não há preço mínimo viável com essas premissas.",
+  no_costs: "Nenhum custo informado: o preço mínimo de R$ 0 não significa nada. Informe pessoal, custos diretos ou rateio.",
+};
+
+/** Effect of the discount vs. charging the list price: only taxes and variables move with the price. */
+export function discountEffect(i: ScenarioInputs) {
+  const a = simulatePricing({ ...i, discount_pct: 0 });
+  const b = simulatePricing(i);
+  const r = (v: number) => Math.round(v * 100) / 100;
+  return {
+    revenue: r(b.price - a.price), tax: r(b.tax - a.tax), variable: r(b.variableCost - a.variableCost),
+    result: r(b.result - a.result),
+    marginPp: a.margin != null && b.margin != null ? (b.margin - a.margin) * 100 : null,
+  };
+}

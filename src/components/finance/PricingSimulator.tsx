@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { downloadFinancePdf } from "@/lib/finance/pdfExport";
 import { MonthField } from "@/components/ops/MonthField";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
@@ -14,7 +14,7 @@ import { useFinanceScenarios } from "@/hooks/useFinanceScenarios";
 import { useFinancePresets } from "@/hooks/useFinancePresets";
 import { useTeamDefaults } from "@/hooks/useTeamDefaults";
 import { DEFAULT_MARGIN_TARGET, DEFAULT_TAX_RATE, costPerHour, formatBRL, formatPct, resultTone } from "@/lib/finance/engine";
-import { MAX_COMPARISON, scenarioCsv, simulatePricing, suggestIndirectShare, toggleComparison, type TeamCostRow, validScenario, type Scenario, type ScenarioInputs } from "@/lib/finance/simulator";
+import { INFEASIBLE_LABEL, MAX_COMPARISON, discountEffect, infeasibleReason, scenarioCsv, simulatePricing, suggestIndirectShare, toggleComparison, type TeamCostRow, validScenario, type Scenario, type ScenarioInputs } from "@/lib/finance/simulator";
 import { MarginRuler } from "./MarginRuler";
 import { OpsLabel } from "@/components/ops/OpsParts";
 import { Button } from "@/components/ui/button";
@@ -168,6 +168,8 @@ export function PricingSimulator({ teamId, boards, can, isLoading }: Props) {
   }, [autoKey, autoPlans, editing, boardMembers.isSuccess, people.isSuccess]);
   const markManual = () => { manualRef.current = true; setAutoFilled(false); };
   const result = simulatePricing(draft, maxDiscount);
+  const infeasible = infeasibleReason(draft);
+  const effect = discountEffect(draft);
   const valid = validScenario(draft);
   const canSave = !!boardId && boards.some((b) => b.id === boardId) && can("finance.manage_revenue", boardId);
   const compared = (scenarios.data ?? []).filter((s) => selected.includes(s.id));
@@ -291,13 +293,16 @@ export function PricingSimulator({ teamId, boards, can, isLoading }: Props) {
 
       <aside className="min-w-0 space-y-4 self-start xl:sticky xl:top-4">
         <section className="rounded-xl bg-ops-ink text-ops-ink-foreground shadow-xl overflow-hidden">
-          <div className="p-5 border-b border-ops-ink-foreground/15"><OpsLabel>Preço mínimo · meta de {formatPct(draft.margin_target)}</OpsLabel><p className="mt-2 font-ops-display text-4xl tabular-nums font-semibold break-words">{valid && result.minimum !== null ? formatBRL(result.minimum) : "Indisponível"}</p>
+          <div className="p-5 border-b border-ops-ink-foreground/15"><OpsLabel>Preço mínimo · meta de {formatPct(draft.margin_target)}</OpsLabel><p className="mt-2 font-ops-display text-4xl tabular-nums font-semibold break-words">{valid && !infeasible && result.minimum !== null ? formatBRL(result.minimum) : "Indisponível"}</p>
             {valid && result.listForMaxDiscount !== null && maxDiscount > 0 && <p className="mt-1 text-xs text-ops-ink-foreground/70 tabular-nums">Preço de tabela para dar até {formatPct(maxDiscount)} de desconto: {formatBRL(result.listForMaxDiscount)}</p>}</div>
           <div className="px-5 py-4 border-b border-ops-ink-foreground/15 grid grid-cols-2 gap-3 text-sm tabular-nums"><div><OpsLabel>Preço final</OpsLabel><p className="font-semibold">{valid ? formatBRL(result.price) : "—"}</p>{result.discount > 0 && <p className="text-xs text-ops-ink-foreground/70">− {formatBRL(result.discount)} de desconto</p>}</div>
             <div><OpsLabel>Desconto ainda possível</OpsLabel><p className="font-semibold">{valid && result.discountRoom !== null ? formatPct(Math.max(0, result.discountRoom - draft.discount_pct)) : "—"}</p><p className="text-xs text-ops-ink-foreground/70">até chegar ao preço mínimo</p></div></div>
           <div className="px-5 py-4"><OpsLabel>Margem gerencial estimada</OpsLabel><p className={cn("font-ops-display text-3xl font-semibold tabular-nums", result.result < 0 && "text-destructive")}>{valid ? formatPct(result.margin) : "—"}</p><div className="mt-2 [&_*]:!text-ops-ink-foreground/70"><MarginRuler margin={valid ? result.margin : null} target={draft.margin_target} /></div></div>
         </section>
-        {!valid ? <p role="alert" className="text-sm text-destructive">Confira os valores: use números positivos e percentuais entre 0 e 100.</p> : result.minimum === null && <p role="alert" className="text-sm text-destructive border-l-2 border-destructive pl-3">Impostos, custos variáveis e meta somam 100% ou mais. Não há preço mínimo viável com essas premissas.</p>}
+        {!valid ? <p role="alert" className="text-sm text-destructive">Confira os valores: use números positivos e percentuais entre 0 e 100.</p> : infeasible && <p role="alert" className="text-sm text-destructive border-l-2 border-destructive pl-3">{INFEASIBLE_LABEL[infeasible]}</p>}
+        {valid && !infeasible && result.discount > 0 && <section aria-label="Efeito do desconto" className="rounded-xl border bg-card p-4 text-sm"><h3 className="text-sm font-semibold mb-2">Efeito do desconto</h3>
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-1 tabular-nums text-xs">{([["Receita que deixa de entrar", effect.revenue], ["Impostos a menos", -effect.tax], ["Variáveis a menos", -effect.variable], ["Impacto no resultado", effect.result]] as [string, number][]).map(([l, v]) => <Fragment key={l}><dt className="text-muted-foreground">{l}</dt><dd className="text-right">{formatBRL(v)}</dd></Fragment>)}
+            <dt className="text-muted-foreground">Margem vs. preço de tabela</dt><dd className="text-right">{effect.marginPp == null ? "—" : `${effect.marginPp > 0 ? "+" : ""}${effect.marginPp.toFixed(1).replace(".", ",")} p.p.`}</dd></dl></section>}
         {valid && result.belowMinimum && <p role="alert" className="text-sm text-destructive border-l-2 border-destructive pl-3">Com esse desconto, o preço final fica abaixo do preço mínimo e a meta de margem não é atingida.</p>}
         {valid && result.overMaxDiscount && <p role="alert" className="text-sm text-warning border-l-2 border-warning pl-3">O desconto passa do máximo da equipe ({formatPct(maxDiscount)}).</p>}
         <section className="rounded-xl border bg-card p-4"><h3 className="text-sm font-semibold mb-1">Como chegamos ao resultado</h3><p className="text-xs text-muted-foreground mb-3">Do preço final, saem impostos e custos até sobrar o resultado. Cada custo entra uma vez só.</p>

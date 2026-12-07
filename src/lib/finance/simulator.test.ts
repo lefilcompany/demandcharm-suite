@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { simulatePricing, suggestIndirectShare, validScenario, toggleComparison, scenarioCsv, type Scenario } from "./simulator";
+import { simulatePricing, suggestIndirectShare, validScenario, toggleComparison, scenarioCsv, discountEffect, infeasibleReason, type Scenario } from "./simulator";
 
 const input = { gross: 10000, tax_rate: 0.21, variable_rate: 0, margin_target: 0.4, team_cost: 3000, planned_hours: 60, direct_expenses: 500, direct_tech: 0, direct_third: 0, direct_other: 500, discount_pct: 0, shared_costs: 400 };
 
@@ -93,5 +93,29 @@ describe("pricing simulator", () => {
     expect(suggestIndirectShare(rows, "2026-07-01", 3)).toBe(10000);
     expect(suggestIndirectShare(rows, "2026-03-01", 0)).toBe(30000);
     expect(suggestIndirectShare([], "2026-03-01", 2)).toBe(0);
+  });
+  it("1.1-05: proposal at the minimum hits the target and matches the project minimum-price formula", async () => {
+    const { minimumPrice: projectMin } = await import("./pricing");
+    const base = { ...input, discount_pct: 0, team_cost: 6000, direct_tech: 0, direct_third: 0, direct_other: 0, direct_expenses: 0, shared_costs: 0, tax_rate: 0.1, variable_rate: 0.05, margin_target: 0.3 };
+    const min = simulatePricing(base).minimum!;
+    const atMin = simulatePricing({ ...base, gross: min });
+    expect(atMin.margin!).toBeCloseTo(0.3, 6);
+    const p = projectMin(60, { hourlyCost: 100, taxRate: 0.1, variableRate: 0.05, allocationPct: 0, marginTarget: 0.3, maxDiscount: 0 });
+    expect(p.minimumPrice).toBeCloseTo(min, 2);
+  });
+  it("1.1-05: infeasible parameters are flagged with their reason", () => {
+    expect(infeasibleReason({ ...input, margin_target: 1 })).toBe("margin_ge_100");
+    expect(infeasibleReason({ ...input, tax_rate: 0.5, variable_rate: 0.3, margin_target: 0.5 })).toBe("rates_consume_revenue");
+    expect(infeasibleReason({ ...input, team_cost: 0, direct_tech: 0, direct_third: 0, direct_other: 0, direct_expenses: 0, shared_costs: 0 })).toBe("no_costs");
+    expect(infeasibleReason({ ...input, discount_pct: 1 })).toBe("full_discount");
+    expect(infeasibleReason(input)).toBeNull();
+  });
+  it("1.1-05: discount effect moves only revenue, taxes and variables", () => {
+    const i = { ...input, gross: 10000, discount_pct: 0.1, tax_rate: 0.1, variable_rate: 0.05 };
+    const e = discountEffect(i);
+    expect(e.revenue).toBe(-1000);
+    expect(e.tax).toBe(-100);
+    expect(e.variable).toBe(-50);
+    expect(e.result).toBe(-1000 + 100 + 50);
   });
 });
