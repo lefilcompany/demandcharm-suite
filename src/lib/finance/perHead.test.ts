@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { performanceBase, resultPerHead, teamBase } from "./perHead";
+import { performanceBase, resultPerHead, revenuePerHead, teamBase } from "./perHead";
 
 describe("resultado por cabeça", () => {
   it("base zero é indisponível, nunca divide por zero", () => {
@@ -17,5 +17,17 @@ describe("resultado por cabeça", () => {
     expect(performanceBase(months, "a")).toBe(2);
     expect(performanceBase(months, "b")).toBe(1);
     expect(performanceBase(months, "c")).toBe(0);
+  });
+});
+
+describe("receita por cabeça", () => {
+  it("base zero deixa bruta e líquida indisponíveis", () => {
+    expect(revenuePerHead(1000, 900, 0)).toEqual({ gross: null, net: null });
+  });
+  it("valor × base reconcilia com a receita", () => {
+    const r = revenuePerHead(100000, 85000, 4);
+    expect(r).toEqual({ gross: 25000, net: 21250 });
+    expect((r.gross ?? 0) * 4).toBe(100000);
+    expect((r.net ?? 0) * 4).toBe(85000);
   });
 });

@@ -14,7 +14,7 @@ import { FinanceNotice } from "@/components/ops/FinanceUI";
 import { cn } from "@/lib/utils";
 import { Info } from "lucide-react";
 import { Tooltip as UiTooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { performanceBase, resultPerHead, teamBase, type AllocatedMonth } from "@/lib/finance/perHead";
+import { performanceBase, resultPerHead, revenuePerHead, teamBase, type AllocatedMonth } from "@/lib/finance/perHead";
 import { NO_PERFORMANCE } from "@/lib/finance/performanceRollup";
 
 const margin = (v: number | null) => v === null ? "Indisponível" : formatPct(v);
@@ -102,6 +102,7 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
       </div>
     </section>
     <PerHeadCard months={heads.data} error={heads.isError} result={operation.result} groups={summary.groups} period={`${ml(from)}${from !== to ? ` a ${ml(to)}` : ""}`} />
+    <RevenuePerHeadCard months={heads.data} gross={operation.gross} net={operation.netRevenue} groups={summary.groups} period={`${ml(from)}${from !== to ? ` a ${ml(to)}` : ""}`} />
     {summary.incompleteMonths.length > 0 && <FinanceNotice tone="warn">Fechamentos antigos sem registro dos valores fora dos projetos: {summary.incompleteMonths.map(ml).join(", ")}. O total exibido inclui apenas os valores preservados; esses meses não foram recalculados.</FinanceNotice>}
     {!summary.check.ok && <FinanceNotice tone="error">A soma das performances diverge dos projetos: receita bruta {formatBRL(summary.check.diff.gross)}, receita líquida {formatBRL(summary.check.diff.netRevenue)}, resultado {formatBRL(summary.check.diff.result)}.</FinanceNotice>}
     <p className="text-xs text-muted-foreground">Projetos {formatBRL(pr.result)} · Performances {formatBRL(summary.check.total.result)} · Resultado gerencial</p>
@@ -157,5 +158,26 @@ function PerHeadCard({ months, error, result, groups, period }: { months?: Alloc
           return <li key={g.id} className="flex items-center justify-between gap-3"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: g.color }} />{g.name} · {b.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}</span><span className={cn("tabular-nums font-medium", v !== null && resultTone(v))}>{v === null ? "Indisponível" : formatBRL(v)}</span></li>; })}
       </ul>
     </div>
+  </section>;
+}
+
+function RevenuePerHeadCard({ months, gross, net, groups, period }: { months?: AllocatedMonth[]; gross: number; net: number; groups: { id: string; name: string; color: string; r: { gross: number; netRevenue: number } }[]; period: string }) {
+  if (!months) return null;
+  const base = teamBase(months);
+  const fb = (b: number) => b.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  const v = revenuePerHead(gross, net, base);
+  const val = (x: number | null) => x === null ? "Indisponível" : formatBRL(x);
+  const rows = [{ id: "op", name: "Operação total", color: "hsl(var(--foreground))", gross, net, base }, ...groups.map((g) => ({ id: g.id, name: g.name, color: g.color, gross: g.r.gross, net: g.r.netRevenue, base: performanceBase(months, g.id === NO_PERFORMANCE ? "none" : g.id) }))];
+  return <section className="rounded-xl border bg-card p-4" aria-label="Receita por cabeça">
+    <h3 className="flex items-center gap-1.5 text-sm font-semibold">Receita por cabeça
+      <UiTooltip><TooltipTrigger aria-label="Metodologia da receita por cabeça"><Info className="size-3.5 text-muted-foreground" /></TooltipTrigger>
+        <TooltipContent className="max-w-xs text-xs">Receita bruta e receita líquida (bruta − deduções) do período ÷ média mensal de pessoas alocadas — a mesma base do resultado por cabeça. Cada pessoa interna alocada em projeto ativo conta uma vez. Meses fechados usam a contagem do fechamento.</TooltipContent></UiTooltip>
+    </h3>
+    <div className="mt-2 grid gap-4 sm:grid-cols-2">
+      <div><p className="text-xs text-muted-foreground">Bruta por cabeça</p><p className="font-ops-display text-2xl font-semibold tabular-nums">{val(v.gross)}</p><p className="text-xs text-muted-foreground tabular-nums">{formatBRL(gross)} ÷ {fb(base)} pessoas (média) · {period}</p></div>
+      <div><p className="text-xs text-muted-foreground">Líquida por cabeça</p><p className="font-ops-display text-2xl font-semibold tabular-nums">{val(v.net)}</p><p className="text-xs text-muted-foreground tabular-nums">{formatBRL(net)} ÷ {fb(base)} pessoas (média) · {period}</p></div>
+    </div>
+    <table className="mt-3 w-full text-xs"><thead><tr className="text-muted-foreground text-left"><th className="font-medium py-1">Recorte</th><th className="font-medium text-right">Pessoas</th><th className="font-medium text-right">Bruta/cabeça</th><th className="font-medium text-right">Líquida/cabeça</th></tr></thead>
+      <tbody>{rows.map((r) => { const x = revenuePerHead(r.gross, r.net, r.base); return <tr key={r.id} className="border-t"><td className="py-1"><span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: r.color }} />{r.name}</span></td><td className="text-right tabular-nums">{fb(r.base)}</td><td className="text-right tabular-nums">{val(x.gross)}</td><td className="text-right tabular-nums">{val(x.net)}</td></tr>; })}</tbody></table>
   </section>;
 }

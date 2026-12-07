@@ -18,3 +18,8 @@ export function teamBase(months: AllocatedMonth[]) { return averageBase(months.m
 export function performanceBase(months: AllocatedMonth[], perfKey: string) {
   return averageBase(months.map((m) => Number(m.by_performance?.[perfKey]) || 0));
 }
+
+/** Receita por cabeça (1.1-02): bruta e líquida sobre a mesma base; null = indisponível. */
+export function revenuePerHead(gross: number, net: number, base: number) {
+  return { gross: resultPerHead(gross, base), net: resultPerHead(net, base) };
+}
