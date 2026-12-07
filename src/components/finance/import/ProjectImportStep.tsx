@@ -16,7 +16,7 @@ interface Contract { include: boolean; total: string; start: string; duration: s
 interface Cost { include: boolean; description: string; amount: string; competence: string; category: DirectCat; supplier: string }
 interface Person { include: boolean; name: string; userId: string; salary: string; charges: string; benefits: string; hours: string; validFrom: string }
 interface Params { include: boolean; tax: string; variable: string; margin: string }
-export interface ImportDraft { contract: Contract | null; costs: Cost[]; people: Person[]; params: Params | null; members: Member[]; fileName: string }
+export interface ImportDraft { /** Projeto sem quadro: custos diretos não podem ser gravados. */ costsBlocked?: boolean; contract: Contract | null; costs: Cost[]; people: Person[]; params: Params | null; members: Member[]; fileName: string }
 
 export interface ImportPayload {
   contract: { total: number; start: string; duration: number; unit: ContractUnit; description: string; installments: { competence: string; amount: number }[] } | null;
@@ -50,7 +50,7 @@ function toDraft(x: any, members: Member[], fileName: string): ImportDraft {
     ? { include: true, total: s(c.total), start: parseDate(c.start) ?? "", duration: s(c.duration), unit: (c.unit ?? "months") as ContractUnit, description: s(c.description),
         installments: (c.installments ?? []).map((i: any) => ({ competence: toMonth(i.competence) ?? "", amount: parseMoney(i.amount) ?? 0 })).filter((i: any) => i.competence && i.amount > 0) }
     : null;
-  const costs = (x?.costs ?? []).map((r: any) => ({ include: true, description: s(r.description), amount: s(parseMoney(r.amount) ?? ""), competence: (toMonth(r.competence) ?? "").substring(0, 7), category: asCategory(r.category), supplier: s(r.supplier) }));
+  const costs = (x?.costs ?? []).map((r: any) => ({ include: false, description: s(r.description), amount: s(parseMoney(r.amount) ?? ""), competence: (toMonth(r.competence) ?? "").substring(0, 7), category: asCategory(r.category), supplier: s(r.supplier) }));
   const people = (x?.people ?? []).map((r: any) => {
     const userId = matchPerson(r.name, members) ?? "";
     return { include: !!userId, name: s(r.name), userId, salary: s(parseMoney(r.salary) ?? ""), charges: s(parseMoney(r.charges) ?? 0), benefits: s(parseMoney(r.benefits) ?? 0), hours: s(r.productive_hours ?? 160), validFrom: (parseDate(r.valid_from) ?? new Date().toISOString().substring(0, 8) + "01").substring(0, 7) };
@@ -58,7 +58,7 @@ function toDraft(x: any, members: Member[], fileName: string): ImportDraft {
   const p = x?.params;
   const params = p && (p.tax_rate !== null || p.margin_target !== null)
     ? { include: true, tax: s(parsePct(p.tax_rate) ?? ""), variable: s(parsePct(p.variable_rate) ?? 0), margin: s(parsePct(p.margin_target) ?? "") } : null;
-  return { contract, costs, people, params, members, fileName };
+  return { costsBlocked: true, contract, costs, people, params, members, fileName };
 }
 
 /** Valida e monta o que será gravado. Linhas com problema ficam fora e são contadas em `errors`. */
@@ -72,9 +72,9 @@ export function buildPayload(d: ImportDraft, closed: string[], hasPreset: boolea
     if (!start || !(total > 0) || !inst.length || inst.some((i) => isClosedMonth(i.competence, closed))) errors++;
     else contract = { total: total || sum, start, duration: dur || inst.length, unit: d.contract.unit, description: d.contract.description, installments: inst };
   }
-  const costs = d.costs.filter((c) => c.include).flatMap((c) => {
+  const costs = d.costs.filter((c) => c.include && !d.costsBlocked).flatMap((c) => {
     const amount = parseMoney(c.amount), comp = toMonth(c.competence);
-    if (!c.description.trim() || !amount || amount <= 0 || !comp || isClosedMonth(comp, closed)) { errors++; return []; }
+    if (!c.description.trim() || !amount || amount <= 0 || !comp || isClosedMonth(comp, closed) || (c.category === "terceiros" && !c.supplier.trim())) { errors++; return []; }
     return [{ description: c.description.trim(), amount, competence: comp, category: c.category, supplier: c.supplier }];
   });
   const people = d.people.filter((p) => p.include).flatMap((p) => {
@@ -88,7 +88,8 @@ export function buildPayload(d: ImportDraft, closed: string[], hasPreset: boolea
     const tax = parsePct(d.params.tax), margin = parsePct(d.params.margin), variable = parsePct(d.params.variable) ?? 0;
     const vf = contract?.installments[0]?.competence ?? `${new Date().toISOString().substring(0, 7)}-01`;
     if (tax === null || margin === null) errors++;
-    else params = { valid_from: vf, tax_rate: tax, variable_rate: variable, margin_target: margin };
+    // A tela usa pontos percentuais (14 = 14%); o banco guarda frações (0,14).
+    else params = { valid_from: vf, tax_rate: tax / 100, variable_rate: variable / 100, margin_target: margin / 100 };
   }
   const payload = { contract, costs, people, params };
   return { payload, count: (contract ? 1 : 0) + costs.length + people.length + (params ? 1 : 0), errors };
@@ -163,11 +164,14 @@ export function ProjectImportStep({ teamId, hasPreset, draft, onDraft }: { teamI
       {draft.costs.length > 0 && (
         <section className="space-y-1.5">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Custos diretos</p>
+          <p className="flex items-start gap-1.5 rounded-md bg-amber-500/10 px-2 py-1.5 text-xs text-amber-800 dark:text-amber-300">
+            <AlertTriangle className="h-3.5 w-3.5 mt-0.5 shrink-0" />Custos diretos ficam ligados a um quadro do projeto. Como o projeto ainda não tem quadro, eles não são gravados agora: cadastre-os no financeiro do projeto depois de vincular um quadro.
+          </p>
           {draft.costs.map((c, i) => {
-            const invalid = c.include && (!c.description.trim() || !(parseMoney(c.amount)! > 0) || !toMonth(c.competence) || isClosedMonth(toMonth(c.competence), closed));
+            const invalid = c.include && (!c.description.trim() || !(parseMoney(c.amount)! > 0) || !toMonth(c.competence) || isClosedMonth(toMonth(c.competence), closed) || (c.category === "terceiros" && !c.supplier.trim()));
             return (
-              <div key={i} className="grid grid-cols-[auto_1fr_90px_110px_110px] items-center gap-1.5">
-                <Checkbox checked={c.include} onCheckedChange={(v) => set({ costs: upd(draft.costs, i, { include: v === true }) })} aria-label={`Incluir custo ${i + 1}`} />
+              <div key={i} className="grid grid-cols-[auto_1fr_90px_110px_110px_110px] items-center gap-1.5">
+                <Checkbox checked={false} disabled aria-label={`Incluir custo ${i + 1}`} />
                 <Input className={invalid ? bad : ""} aria-label="Descrição" value={c.description} onChange={(e) => set({ costs: upd(draft.costs, i, { description: e.target.value }) })} />
                 <Input className={invalid ? bad : ""} aria-label="Valor" value={c.amount} onChange={(e) => set({ costs: upd(draft.costs, i, { amount: e.target.value }) })} />
                 <Input className={invalid ? bad : ""} aria-label="Competência" type="month" value={c.competence} onChange={(e) => set({ costs: upd(draft.costs, i, { competence: e.target.value }) })} />
@@ -175,6 +179,7 @@ export function ProjectImportStep({ teamId, hasPreset, draft, onDraft }: { teamI
                   <SelectTrigger aria-label="Categoria"><SelectValue /></SelectTrigger>
                   <SelectContent>{Object.entries(CAT_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent>
                 </Select>
+                <Input className={c.include && c.category === "terceiros" && !c.supplier.trim() ? bad : ""} aria-label="Fornecedor" placeholder={c.category === "terceiros" ? "Fornecedor *" : "Fornecedor"} value={c.supplier} onChange={(e) => set({ costs: upd(draft.costs, i, { supplier: e.target.value }) })} />
               </div>
             );
           })}

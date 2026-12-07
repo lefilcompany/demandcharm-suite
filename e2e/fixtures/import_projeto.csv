@@ -1,0 +1,6 @@
+Seção;Descrição;Valor;Data/Competência;Categoria;Pessoa;Salário;Encargos;Benefícios;Horas
+Contrato;Contrato E2E Importação;R$ 120.000,00;01/03/2027 (12 meses);;;;;;
+Custo direto;Licença de software E2E;R$ 1.500,00;03/2027;Tecnologia;;;;;
+Custo direto;Freelancer de design E2E;R$ 3.200,00;04/2027;Terceiros;;;;;
+Hora/homem;;;a partir de 03/2027;;Ana Ribeiro;6500;2100;900;160
+Parâmetros;Alíquota de impostos 14%; margem alvo 35%; custo variável 2%;;;;;;

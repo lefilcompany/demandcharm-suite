@@ -23,4 +23,18 @@ describe("buildPayload", () => {
     const r = buildPayload({ ...base, people: [...base.people, { ...base.people[0], userId: "" }] }, ["2026-01-01"], false);
     expect(r.payload.people).toHaveLength(0);
   });
+  it("custo de terceiros sem fornecedor fica fora", () => {
+    const r = buildPayload({ ...base, costs: [{ ...base.costs[0], category: "terceiros", supplier: "" }, { ...base.costs[0], category: "terceiros", supplier: "Studio X" }] }, [], false);
+    expect(r.payload.costs).toHaveLength(1);
+    expect(r.payload.costs[0].supplier).toBe("Studio X");
+  });
+  it("projeto sem quadro não grava custos diretos", () => {
+    const r = buildPayload({ ...base, costsBlocked: true }, [], false);
+    expect(r.payload.costs).toHaveLength(0);
+    expect(r.payload.contract).not.toBeNull();
+  });
+  it("parâmetros em % viram frações para gravar", () => {
+    const r = buildPayload({ ...base, params: { include: true, tax: "14", variable: "2", margin: "35" } }, [], true);
+    expect(r.payload.params).toMatchObject({ tax_rate: 0.14, variable_rate: 0.02, margin_target: 0.35 });
+  });
 });
