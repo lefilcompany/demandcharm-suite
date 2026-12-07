@@ -12,6 +12,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FinanceNotice } from "@/components/ops/FinanceUI";
 import { cn } from "@/lib/utils";
+import { Info } from "lucide-react";
+import { Tooltip as UiTooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { performanceBase, resultPerHead, teamBase, type AllocatedMonth } from "@/lib/finance/perHead";
+import { NO_PERFORMANCE } from "@/lib/finance/performanceRollup";
 
 const margin = (v: number | null) => v === null ? "Indisponível" : formatPct(v);
 const ml = (v: string) => `${v.substring(5, 7)}/${v.substring(0, 4)}`;
@@ -39,6 +43,15 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
         projects: projects.map((p) => ({ ...p, performance_id: byId.get(p.project_id)?.performance_id ?? null, active: byId.get(p.project_id)?.status !== "inactive", proBono: !!byId.get(p.project_id)?.is_pro_bono })),
         outside: (outsideResponse.data ?? []) as unknown as OperationMonth[],
       };
+    },
+  });
+  const heads = useQuery({
+    queryKey: ["allocated-people", teamId, from, to, user?.id],
+    enabled: !!user && !!teamId && from <= to,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_team_allocated_people" as never, { _team_id: teamId, _from: `${from}-01`, _to: `${to}-01` } as never);
+      if (error) throw error;
+      return (data ?? []) as unknown as AllocatedMonth[];
     },
   });
   if (q.isError || perfs.isError) return <FinanceNotice tone="error" action={<Button size="sm" variant="outline" onClick={() => { q.refetch(); perfs.refetch(); }}><RefreshCw />Tentar de novo</Button>}>Não foi possível carregar a DRE consolidada. Os valores não estão disponíveis.</FinanceNotice>;
@@ -88,6 +101,7 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
         </div>
       </div>
     </section>
+    <PerHeadCard months={heads.data} error={heads.isError} result={operation.result} groups={summary.groups} period={`${ml(from)}${from !== to ? ` a ${ml(to)}` : ""}`} />
     {summary.incompleteMonths.length > 0 && <FinanceNotice tone="warn">Fechamentos antigos sem registro dos valores fora dos projetos: {summary.incompleteMonths.map(ml).join(", ")}. O total exibido inclui apenas os valores preservados; esses meses não foram recalculados.</FinanceNotice>}
     {!summary.check.ok && <FinanceNotice tone="error">A soma das performances diverge dos projetos: receita bruta {formatBRL(summary.check.diff.gross)}, receita líquida {formatBRL(summary.check.diff.netRevenue)}, resultado {formatBRL(summary.check.diff.result)}.</FinanceNotice>}
     <p className="text-xs text-muted-foreground">Projetos {formatBRL(pr.result)} · Performances {formatBRL(summary.check.total.result)} · Resultado gerencial</p>
@@ -120,4 +134,28 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
       </BarChart></ResponsiveContainer></div>
     </section>
   </div>;
+}
+
+function PerHeadCard({ months, error, result, groups, period }: { months?: AllocatedMonth[]; error: boolean; result: number; groups: { id: string; name: string; color: string; r: { result: number } }[]; period: string }) {
+  if (error) return <FinanceNotice tone="error">Não foi possível carregar o resultado por cabeça.</FinanceNotice>;
+  if (!months) return <Skeleton className="h-28 w-full" />;
+  const base = teamBase(months);
+  const value = resultPerHead(result, base);
+  const fmtBase = base.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+  return <section className="rounded-xl border bg-card p-4" aria-label="Resultado por cabeça">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold">Resultado por cabeça
+          <UiTooltip><TooltipTrigger aria-label="Metodologia"><Info className="size-3.5 text-muted-foreground" /></TooltipTrigger>
+            <TooltipContent className="max-w-xs text-xs">Resultado gerencial da operação ÷ média mensal de pessoas alocadas. Conta cada pessoa interna alocada em ao menos um projeto ativo no mês, uma única vez, mesmo se compartilhada. Solicitantes e externos ficam de fora. Meses fechados usam a contagem do fechamento.</TooltipContent></UiTooltip>
+        </h3>
+        <p className={cn("mt-1 font-ops-display text-2xl font-semibold tabular-nums", value !== null && resultTone(value))}>{value === null ? "Indisponível" : formatBRL(value)}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{value === null ? "Sem pessoas alocadas no período" : `${fmtBase} ${base === 1 ? "pessoa alocada" : "pessoas alocadas"} (média) · ${period}`}</p>
+      </div>
+      <ul className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2">
+        {groups.map((g) => { const b = performanceBase(months, g.id === NO_PERFORMANCE ? "none" : g.id); const v = resultPerHead(g.r.result, b);
+          return <li key={g.id} className="flex items-center justify-between gap-3"><span className="flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ background: g.color }} />{g.name} · {b.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}</span><span className={cn("tabular-nums font-medium", v !== null && resultTone(v))}>{v === null ? "Indisponível" : formatBRL(v)}</span></li>; })}
+      </ul>
+    </div>
+  </section>;
 }

@@ -5874,6 +5874,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      _finance_allocated_people: {
+        Args: { _comp: string; _team_id: string }
+        Returns: Json
+      }
       _finance_allocations: {
         Args: { _from: string; _team_id: string; _to: string }
         Returns: {
@@ -6491,6 +6495,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      get_team_allocated_people: {
+        Args: { _from: string; _team_id: string; _to: string }
+        Returns: Json
       }
       get_team_availability: {
         Args: { p_at?: string; p_team_id: string }
