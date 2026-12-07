@@ -205,7 +205,7 @@ export function useCreateFolder() {
   return useMutation({
     mutationFn: async (params: {
       name: string; color: string; team_id: string; created_by: string; board_id?: string | null;
-      staff?: { performanceId: string; userIds: string[]; presetId?: string | null; proBono?: boolean };
+      staff?: { performanceId: string; userIds: string[]; presetId?: string | null; proBono?: boolean; importPayload?: unknown };
     }) => {
       const { board_id, staff, ...base } = params;
       const { data, error } = await supabase
@@ -235,6 +235,15 @@ export function useCreateFolder() {
         }
       }
 
+      // Importação de arquivo: grava tudo numa operação só; se falhar, o projeto fica e o usuário é avisado.
+      let imported: any = null;
+      let importFailed: string | null = null;
+      if (data?.id && staff?.importPayload) {
+        const { data: r, error: ie } = await (supabase as any).rpc("finance_import_project_data", { _project_id: data.id, _payload: staff.importPayload });
+        if (ie) importFailed = String(ie.message ?? "erro");
+        else imported = r;
+      }
+
       let linked = 0;
       let linkFailed = false;
       if (data?.id && board_id) {
@@ -244,7 +253,7 @@ export function useCreateFolder() {
           linkFailed = true;
         }
       }
-      return { ...(data as any), __linked: linked, __linkFailed: linkFailed };
+      return { ...(data as any), __linked: linked, __linkFailed: linkFailed, __imported: imported, __importFailed: importFailed };
     },
     onSuccess: (data: any) => {
       qc.invalidateQueries({ queryKey: ["demand-folders"] });
@@ -252,6 +261,15 @@ export function useCreateFolder() {
         qc.invalidateQueries({ queryKey: ["folder-demand-ids", data.id] });
         // E-mail para o dono e os gestores financeiros: o faturamento do projeto precisa ser configurado.
         void notifyProjectCreatedEmail({ projectId: data.id, projectName: String(data.name ?? "") });
+      }
+      if (data?.__importFailed) {
+        toast.warning(data.__importFailed.includes("PERIOD_CLOSED")
+          ? "Projeto criado, mas a importação tinha mês fechado e nada foi gravado. Cadastre os dados no financeiro do projeto."
+          : "Projeto criado, mas a importação não foi gravada. Tente cadastrar os dados no financeiro do projeto.");
+      } else if (data?.__imported) {
+        const i = data.__imported;
+        qc.invalidateQueries({ queryKey: ["finance-table"] });
+        toast.success(`Importados: ${i.revenues ? "contrato, " : ""}${i.costs} custo(s), ${i.people} pessoa(s)${i.params ? ", parâmetros" : ""}`);
       }
       if (data?.__linkFailed) {
         toast.warning("Projeto criado, mas não foi possível incluir as demandas do quadro");

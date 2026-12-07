@@ -6503,6 +6503,10 @@ export type Database = {
         Args: { _month: string; _team_id: string }
         Returns: undefined
       }
+      finance_import_project_data: {
+        Args: { _payload: Json; _project_id: string }
+        Returns: Json
+      }
       finance_pending_demands: {
         Args: { _competence: string; _team_id: string }
         Returns: {

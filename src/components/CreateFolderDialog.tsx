@@ -9,12 +9,17 @@ import { ColorPicker } from "@/components/ColorPicker";
 import { supabase } from "@/integrations/supabase/client";
 import { useFinancePresets } from "@/hooks/useFinancePresets";
 import { useTeamPerformances, useTeamPerformanceStaff } from "@/hooks/useTeamPositions";
+import { useCanManageFinance } from "@/hooks/useProjectFinance";
+import { useClosingHistory } from "@/hooks/useFinance";
+import { ProjectImportStep, buildPayload, type ImportDraft, type ImportPayload } from "@/components/finance/import/ProjectImportStep";
 
 export interface ProjectStaff {
   performanceId: string;
   userIds: string[];
   presetId?: string | null;
   proBono?: boolean;
+  /** Dados revisados do arquivo importado; gravados logo após criar o projeto. */
+  importPayload?: ImportPayload | null;
 }
 
 interface CreateFolderDialogProps {
@@ -72,14 +77,18 @@ export function CreateFolderDialog({
   const { data: presets = [] } = useFinancePresets(needsStaff ? teamId : null);
   const [presetId, setPresetId] = useState("");
   const [proBono, setProBono] = useState(false);
-  useEffect(() => { if (open) { setPresetId(""); setProBono(false); } }, [open]);
+  const [draft, setDraft] = useState<ImportDraft | null>(null);
+  useEffect(() => { if (open) { setPresetId(""); setProBono(false); setDraft(null); } }, [open]);
+  const { data: canImport } = useCanManageFinance(needsStaff ? teamId! : null);
+  const closingQ = useClosingHistory(needsStaff ? teamId! : null, !!draft);
   const effectivePreset = presetId || presets.find((p) => p.is_default)?.id || "";
   const canSubmit = !!name.trim() && (!needsStaff || (!!performanceId && selected.size > 0));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    onConfirm(name.trim(), color, needsStaff ? { performanceId, userIds: [...selected], presetId: effectivePreset || null, proBono } : undefined);
+    onConfirm(name.trim(), color, needsStaff ? { performanceId, userIds: [...selected], presetId: effectivePreset || null, proBono,
+      importPayload: draft ? buildPayload(draft, (closingQ.data?.periods ?? []).map((p: any) => String(p.competence)), !!effectivePreset).payload : null } : undefined);
     onOpenChange(false);
   };
 
@@ -96,7 +105,7 @@ export function CreateFolderDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[440px] max-h-[90dvh] overflow-y-auto">
+      <DialogContent className={`${draft ? "sm:max-w-3xl" : "sm:max-w-[440px]"} max-h-[90dvh] overflow-y-auto`}>
         <DialogHeader>
           <DialogTitle>{isEditing ? "Editar projeto" : "Novo projeto"}</DialogTitle>
         </DialogHeader>
@@ -124,6 +133,10 @@ export function CreateFolderDialog({
                 </SelectContent>
               </Select>
             </div>
+          )}
+
+          {needsStaff && canImport && (
+            <ProjectImportStep teamId={teamId!} hasPreset={!!effectivePreset} draft={draft} onDraft={setDraft} />
           )}
 
           {needsStaff && (
@@ -197,7 +210,7 @@ export function CreateFolderDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={!canSubmit}>
-              {isEditing ? "Salvar" : "Criar"}
+              {isEditing ? "Salvar" : draft ? "Criar e confirmar importação" : "Criar"}
             </Button>
           </DialogFooter>
         </form>
