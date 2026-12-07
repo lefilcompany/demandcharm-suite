@@ -666,6 +666,20 @@
       "when": 1796642020921,
       "tag": "0094_plan_vs_actual_null_realized",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796643101193,
+      "tag": "0095_finance_individual_margin_targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796643122872,
+      "tag": "0096_fix_set_project_contract_type_audit",
+      "breakpoints": true
     }
   ]
 }

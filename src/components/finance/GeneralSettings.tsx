@@ -13,6 +13,7 @@ import { TeamDefaultsPanel, type SavedDefaults } from "@/components/finance/Team
 import { formatPct } from "@/lib/finance/engine";
 import { useFinancePresets, type FinancePreset } from "@/hooks/useFinancePresets";
 import { OpsLabel } from "@/components/ops/OpsParts";
+import { ContractTypesPanel } from "@/components/finance/ContractTypesPanel";
 
 const TEAM_PRESET = "Padrão da equipe";
 
@@ -121,6 +122,8 @@ export function GeneralSettings({ teamId, canEdit }: { teamId: string; canEdit: 
           ))}
         </div>
       </section>
+
+      <ContractTypesPanel teamId={teamId} canEdit={canEdit} />
 
       <fieldset disabled={!canEdit} className="min-w-0">
         <TeamDefaultsPanel teamId={teamId} onSaved={syncTeamPreset} />

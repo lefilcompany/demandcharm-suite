@@ -2248,6 +2248,88 @@ export type Database = {
         }
         Relationships: []
       }
+      finance_contract_type_targets: {
+        Row: {
+          contract_type_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          margin_target: number
+          team_id: string
+          valid_from: string
+        }
+        ComputedFields: never
+        Insert: {
+          contract_type_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          margin_target: number
+          team_id: string
+          valid_from: string
+        }
+        Update: {
+          contract_type_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          margin_target?: number
+          team_id?: string
+          valid_from?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_contract_type_targets_contract_type_id_fkey"
+            columns: ["contract_type_id"]
+            isOneToOne: false
+            referencedRelation: "finance_contract_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_contract_type_targets_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_contract_types: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          team_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_contract_types_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_converted_shared_expenses: {
         Row: {
           allocation_method: string | null
@@ -2986,6 +3068,55 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_project_targets: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          margin_target: number
+          project_id: string
+          reason: string | null
+          team_id: string
+          valid_from: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          margin_target: number
+          project_id: string
+          reason?: string | null
+          team_id: string
+          valid_from: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          margin_target?: number
+          project_id?: string
+          reason?: string | null
+          team_id?: string
+          valid_from?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_project_targets_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_project_targets_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
             referencedColumns: ["id"]
           },
         ]
@@ -4328,6 +4459,7 @@ export type Database = {
         Row: {
           board_id: string | null
           color: string
+          contract_type_id: string | null
           created_at: string
           created_by: string
           finance_enabled: boolean
@@ -4350,6 +4482,7 @@ export type Database = {
         Insert: {
           board_id?: string | null
           color?: string
+          contract_type_id?: string | null
           created_at?: string
           created_by: string
           finance_enabled?: boolean
@@ -4371,6 +4504,7 @@ export type Database = {
         Update: {
           board_id?: string | null
           color?: string
+          contract_type_id?: string | null
           created_at?: string
           created_by?: string
           finance_enabled?: boolean
@@ -4395,6 +4529,13 @@ export type Database = {
             columns: ["board_id"]
             isOneToOne: false
             referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "projects_contract_type_id_fkey"
+            columns: ["contract_type_id"]
+            isOneToOne: false
+            referencedRelation: "finance_contract_types"
             referencedColumns: ["id"]
           },
           {
@@ -6447,6 +6588,10 @@ export type Database = {
         Args: { _competence: string; _project_id: string }
         Returns: Json
       }
+      get_project_margin_target: {
+        Args: { _comp: string; _project_id: string }
+        Returns: Json
+      }
       get_recurring_demands_cron_token: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -6845,6 +6990,10 @@ export type Database = {
       }
       set_member_kind: {
         Args: { _kind: string; _team_id: string; _user_id: string }
+        Returns: undefined
+      }
+      set_project_contract_type: {
+        Args: { _contract_type_id: string; _project_id: string }
         Returns: undefined
       }
       set_project_member_exclusive: {
