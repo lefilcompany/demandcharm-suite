@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Ajustes da reunião de 15/12/2026 (entrega 17/12)
-- [ ] Etapa 1 — Projetos no Painel Financeiro (prioridade de hoje): todos os projetos da equipe aparecem para o gestor financeiro, com filtro e destaque para "contrato a vencer" e "sem configuração financeira". Ver/modificar projetos já liberado.
+- [x] Etapa 1 — Projetos no Painel Financeiro: lista "Projetos da equipe" na aba Por projeto com todos os projetos, filtros e destaques (contrato a vencer/vencido, sem configuração financeira) e botão para ligar o financeiro. Conferido na LIMA TESTES. Decidido: "a vencer" = 60 dias; projetos da LeFil ligados um a um pelo botão.
 - [ ] Etapa 2 — Configurações Gerais e simulador: ocultar o simulador; deixar só o imposto nas Configurações Gerais; mover custos variáveis para a aba Custos.
 - [ ] Etapa 3 — Pessoas e encargos: escolha CLT ou PJ; encargos automáticos só para CLT (FGTS 8%, INSS, 13º, férias), editáveis; editar/apagar histórico de vigências. Aguarda percentuais de 13º/férias e o print do WhatsApp.
 - [ ] Etapa 4 — Clientes e contratos: vários produtos/faturamentos por CNPJ; vigência com desativação automática sem prorrogação; seletor sazonal ou fim mensal.

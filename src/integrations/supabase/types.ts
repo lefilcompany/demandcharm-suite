@@ -6824,6 +6824,7 @@ export type Database = {
           status: string
         }[]
       }
+      get_team_projects_setup: { Args: { _team_id: string }; Returns: Json }
       get_team_revenue_summary: {
         Args: { _month: string; _team_id: string }
         Returns: Json
@@ -7089,6 +7090,10 @@ export type Database = {
       }
       set_project_contract_type: {
         Args: { _contract_type_id: string; _project_id: string }
+        Returns: undefined
+      }
+      set_project_finance_enabled: {
+        Args: { _enabled: boolean; _project_id: string }
         Returns: undefined
       }
       set_project_member_exclusive: {
