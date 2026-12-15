@@ -1,5 +1,13 @@
 # Roadmap
 
+## Ajustes da reunião de 15/12/2026 (entrega 17/12)
+- [ ] Etapa 1 — Projetos no Painel Financeiro (prioridade de hoje): todos os projetos da equipe aparecem para o gestor financeiro, com filtro e destaque para "contrato a vencer" e "sem configuração financeira". Ver/modificar projetos já liberado.
+- [ ] Etapa 2 — Configurações Gerais e simulador: ocultar o simulador; deixar só o imposto nas Configurações Gerais; mover custos variáveis para a aba Custos.
+- [ ] Etapa 3 — Pessoas e encargos: escolha CLT ou PJ; encargos automáticos só para CLT (FGTS 8%, INSS, 13º, férias), editáveis; editar/apagar histórico de vigências. Aguarda percentuais de 13º/férias e o print do WhatsApp.
+- [ ] Etapa 4 — Clientes e contratos: vários produtos/faturamentos por CNPJ; vigência com desativação automática sem prorrogação; seletor sazonal ou fim mensal.
+- [ ] Etapa 5 — Pessoas no centro de custo: gestor financeiro remove pessoas de projetos encerrados; retirar as solicitantes Denise e Lucelene. Aguarda confirmar de onde elas saem.
+- [ ] Etapa 6 — Publicar o hub para revisão da Ana. Aguarda confirmar qual projeto é o hub.
+
 ## Reorganização da tela de resultado
 - [x] Reordenar DRE do projeto e Sumário, com margens em linhas próprias e custos diretos agrupados sem perda de detalhamento.
 - [x] Verificar cálculos existentes: 23 testes passaram, incluindo reconciliação em centavos e custos legados.
