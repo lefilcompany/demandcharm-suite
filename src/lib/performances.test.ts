@@ -27,3 +27,14 @@ describe("performances", () => {
     expect(userIdsInPerformances(links, ["a"])).toEqual(["u1"]);
   });
 });
+
+import { keepStaffInPerformance } from "./performances";
+
+describe("troca de performance do projeto", () => {
+  it("mantém só quem faz parte da nova performance", () => {
+    expect(keepStaffInPerformance(["ana", "bia", "caio"], ["bia", "caio", "duda"])).toEqual(["bia", "caio"]);
+  });
+  it("fica sem ninguém quando nenhum integrante pertence à nova performance", () => {
+    expect(keepStaffInPerformance(["ana"], ["bia"])).toEqual([]);
+  });
+});

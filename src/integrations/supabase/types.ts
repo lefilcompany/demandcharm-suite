@@ -6366,6 +6366,10 @@ export type Database = {
         Args: { _demand_id: string; _user_id: string }
         Returns: boolean
       }
+      can_change_project_performance: {
+        Args: { _project_id: string; _user_id: string }
+        Returns: boolean
+      }
       can_create_demand: { Args: { _team_id: string }; Returns: boolean }
       can_create_demand_with_service: {
         Args: { _board_id: string; _service_id: string }
@@ -6760,6 +6764,10 @@ export type Database = {
       }
       get_project_margin_target: {
         Args: { _comp: string; _project_id: string }
+        Returns: Json
+      }
+      get_project_performance_info: {
+        Args: { _project_id: string }
         Returns: Json
       }
       get_recurring_demands_cron_token: {

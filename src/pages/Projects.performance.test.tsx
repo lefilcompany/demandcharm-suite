@@ -108,7 +108,7 @@ describe("definir performance no card de Projetos", () => {
     setup();
     const dialog = await openAssignment();
     expect(state.navigate).not.toHaveBeenCalled();
-    expect(within(dialog).getByText(/a performance fica fixa/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/podem trocar a performance depois/)).toBeInTheDocument();
     state.rpc.mockImplementationOnce(async () => {
       state.loadProjects.mockResolvedValue([{ ...project, performance_id: performance.id }]);
       return { error: null };

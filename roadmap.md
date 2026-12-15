@@ -7,6 +7,7 @@
 - [x] Etapa 4 — Clientes e contratos: tipo de contrato (Sazonal / Fee mensal) no cadastro do cliente; cliente lista cada projeto (produto) com atalho para o faturamento e aceita projetos com financeiro desligado; vigência do projeto com inativação automática diária e aviso no sino. Testado na tela e no banco na LIMA TESTES (dados de teste apagados).
 - [x] Etapa 5 — Pessoas no centro de custo: gestor financeiro (ou quem criou o projeto) remove pessoas de projeto inativo com data de saída; custo conta até o mês da saída. Externos do cliente (Denise, Lucilene) saem só das listas do financeiro. Remoção testada na tela na LIMA TESTES com projeto de teste (apagado); a lista sem externos não foi conferida na LeFil.
 - [ ] Etapa 6 — Publicar o hub para revisão da Ana. Aguarda confirmar qual projeto é o hub.
+- [x] Extra: performance do projeto editável por dono e gestor financeiro, em Adicionar Participantes, com histórico da troca
 
 ## Reorganização da tela de resultado
 - [x] Reordenar DRE do projeto e Sumário, com margens em linhas próprias e custos diretos agrupados sem perda de detalhamento.

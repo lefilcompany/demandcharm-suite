@@ -23,7 +23,7 @@ interface AssignLegacyPerformanceDialogProps {
   onRetry?: () => void;
 }
 
-/** Regulariza um projeto antigo sem performance. A escolha é feita uma única vez e fica fixa. */
+/** Regulariza um projeto antigo sem performance. Trocas posteriores são feitas em Adicionar Participantes. */
 export function AssignLegacyPerformanceDialog(props: AssignLegacyPerformanceDialogProps) {
   // A new project (or a closed dialog) starts with a fresh selection and request state.
   return <PerformanceAssignment key={props.project?.project_id ?? "closed"} {...props} />;
@@ -85,7 +85,7 @@ function PerformanceAssignment({ project, perfs, onOpenChange, isLoading = false
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Definir performance</DialogTitle>
-          <DialogDescription>{project?.name} foi criado antes da escolha obrigatória. Depois de definida, a performance fica fixa no projeto.</DialogDescription>
+          <DialogDescription>{project?.name} foi criado antes da escolha obrigatória. O dono da equipe e o gestor financeiro podem trocar a performance depois, em Adicionar Participantes.</DialogDescription>
         </DialogHeader>
         <Select value={perf} onValueChange={setPerf} disabled={saving || isLoading || isError || !perfs.length}>
           <SelectTrigger aria-label="Performance"><SelectValue placeholder="Escolha a performance" /></SelectTrigger>

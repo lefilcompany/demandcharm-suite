@@ -12,3 +12,9 @@ export function userIdsInPerformances(links: PerformanceLink[], selected: string
 export function canJoinPerformance(memberKind: string | null | undefined, role?: string | null): boolean {
   return (memberKind ?? "internal") === "internal" && role !== "owner" && role !== "admin";
 }
+
+/** Ao trocar a performance do projeto, só continua nele quem faz parte da nova performance. */
+export function keepStaffInPerformance(selected: string[], performanceUserIds: string[]): string[] {
+  const allowed = new Set(performanceUserIds);
+  return selected.filter((id) => allowed.has(id));
+}
