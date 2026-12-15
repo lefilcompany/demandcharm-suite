@@ -743,6 +743,13 @@
       "when": 1797348884220,
       "tag": "0105_member_rate_employment_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1797349315869,
+      "tag": "0106_project_validity_and_client_contract_kind",
+      "breakpoints": true
     }
   ]
 }

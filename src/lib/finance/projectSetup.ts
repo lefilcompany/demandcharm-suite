@@ -5,6 +5,8 @@ export interface ProjectSetupRow {
   project_id: string; name: string; color: string | null; status: string; finance_enabled: boolean; is_pro_bono: boolean;
   performance_name: string | null; client_name: string | null; boards: number; staff: number;
   has_revenue: boolean; contract_end: string | null; can_open: boolean;
+  /** Vigência do projeto (opcional). Ao passar do fim, o projeto é inativado sozinho (`expire_projects_by_validity`). */
+  validity_start: string | null; validity_end: string | null; can_manage: boolean;
 }
 
 export type ContractState = "none" | "ok" | "expiring" | "expired";
@@ -22,11 +24,15 @@ const utc = (iso: string) => { const [y, m, d] = iso.substring(0, 10).split("-")
 /** Dias corridos de hoje até o fim do contrato (0 = termina hoje, negativo = já terminou). */
 export const daysUntil = (endISO: string, todayISO: string) => Math.round((utc(endISO) - utc(todayISO)) / 86400000);
 
-/** Situação do último contrato. Projeto inativo nunca é destacado: o contrato dele já foi tratado ao inativar. */
-export function contractState(row: Pick<ProjectSetupRow, "contract_end" | "status">, todayISO: string, windowDays = EXPIRING_DAYS): ContractState {
-  if (!row.contract_end) return "none";
+/** Data que encerra o projeto: a vigência definida ou, sem ela, o último dia do contrato lançado. */
+export const projectEnd = (row: Pick<ProjectSetupRow, "contract_end" | "validity_end">) => row.validity_end ?? row.contract_end;
+
+/** Situação da vigência/contrato. Projeto inativo nunca é destacado: o fim dele já foi tratado ao inativar. */
+export function contractState(row: Pick<ProjectSetupRow, "contract_end" | "validity_end" | "status">, todayISO: string, windowDays = EXPIRING_DAYS): ContractState {
+  const end = projectEnd(row);
+  if (!end) return "none";
   if (row.status === "inactive") return "ok";
-  const d = daysUntil(row.contract_end, todayISO);
+  const d = daysUntil(end, todayISO);
   return d < 0 ? "expired" : d <= windowDays ? "expiring" : "ok";
 }
 
@@ -57,6 +63,17 @@ export function sortDirectory(rows: ProjectSetupRow[], todayISO: string, windowD
     return s === "expired" ? 0 : s === "expiring" ? 1 : setupIssues(r).length ? 2 : 3;
   };
   return [...rows].sort((a, b) => rank(a) - rank(b)
-    || (rank(a) <= 1 ? (a.contract_end ?? "").localeCompare(b.contract_end ?? "") : 0)
+    || (rank(a) <= 1 ? (projectEnd(a) ?? "").localeCompare(projectEnd(b) ?? "") : 0)
     || a.name.localeCompare(b.name, "pt-BR"));
+}
+
+export type ValidityError = "INVALID_RANGE" | null;
+/** Mesma regra do servidor (`set_project_validity`): o fim não pode vir antes do início; os dois são opcionais. */
+export function validateValidity(start: string | null, end: string | null): ValidityError {
+  return start && end && end.substring(0, 10) < start.substring(0, 10) ? "INVALID_RANGE" : null;
+}
+
+/** Espelho de `expire_projects_by_validity`: inativa sozinho só o projeto ativo cuja vigência terminou antes de hoje. */
+export function expiresAutomatically(row: Pick<ProjectSetupRow, "status" | "validity_end">, todayISO: string): boolean {
+  return row.status !== "inactive" && !!row.validity_end && row.validity_end.substring(0, 10) < todayISO.substring(0, 10);
 }

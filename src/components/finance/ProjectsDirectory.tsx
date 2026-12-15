@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowUpRight, CalendarClock, CalendarX, HeartHandshake, RotateCw, Search } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CalendarClock, CalendarRange, CalendarX, HeartHandshake, RotateCw, Search } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -12,14 +14,14 @@ import { useToast } from "@/hooks/use-toast";
 import { ProjectStatusBadge } from "@/components/projects/ProjectStatusControl";
 import { cn } from "@/lib/utils";
 import {
-  contractState, daysUntil, directoryCounts, EXPIRING_DAYS, ISSUE_LABEL, matchesFilter, setupIssues, sortDirectory,
+  contractState, daysUntil, directoryCounts, EXPIRING_DAYS, ISSUE_LABEL, matchesFilter, projectEnd, setupIssues, sortDirectory, validateValidity,
   type DirectoryFilter, type ProjectSetupRow,
 } from "@/lib/finance/projectSetup";
 
 const FILTERS: { v: DirectoryFilter; label: string }[] = [
   { v: "all", label: "Todos" },
-  { v: "expiring", label: "Contrato a vencer" },
-  { v: "expired", label: "Contrato vencido" },
+  { v: "expiring", label: "A vencer" },
+  { v: "expired", label: "Vencido" },
   { v: "unconfigured", label: "Sem configuração financeira" },
 ];
 const brDate = (iso: string) => `${iso.substring(8, 10)}/${iso.substring(5, 7)}/${iso.substring(0, 4)}`;
@@ -36,6 +38,19 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
   const setParam = (k: string, v: string) => setParams((prev) => { const n = new URLSearchParams(prev); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
   const [toggle, setToggle] = useState<ProjectSetupRow | null>(null);
   const [busy, setBusy] = useState(false);
+  const [validity, setValidity] = useState<{ row: ProjectSetupRow; start: string; end: string } | null>(null);
+  const invalidate = () => ["team-projects-setup", "team-projects-finance", "team-projects-hours", "finance-client-projects", "client-finance"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  const validityError = validity ? validateValidity(validity.start || null, validity.end || null) : null;
+  const saveValidity = async () => {
+    if (!validity || validityError) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("set_project_validity", { _project_id: validity.row.project_id, _start: validity.start || null, _end: validity.end || null } as any);
+    setBusy(false);
+    if (error) { toast({ variant: "destructive", title: "Não foi possível salvar a vigência", description: /FORBIDDEN/.test(error.message) ? "Você não pode modificar este projeto." : "Tente de novo." }); return; }
+    toast({ title: validity.end ? "Vigência salva" : "Vigência removida", description: validity.row.name });
+    setValidity(null);
+    invalidate();
+  };
 
   const q = useQuery({
     queryKey: ["team-projects-setup", teamId, user?.id],
@@ -65,7 +80,7 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
     if (error) { toast({ variant: "destructive", title: "Não foi possível alterar o controle financeiro", description: "Tente de novo." }); return; }
     toast({ title: toggle.finance_enabled ? "Controle financeiro desligado" : "Controle financeiro ligado", description: toggle.name });
     setToggle(null);
-    ["team-projects-setup", "team-projects-finance", "team-projects-hours", "finance-client-projects", "client-finance"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+    invalidate();
   };
 
   if (q.isError && String((q.error as any)?.message).includes("FORBIDDEN")) return null;
@@ -75,7 +90,7 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3">
         <div className="min-w-0 flex-1">
           <h2 id="projects-directory-title" className="text-sm font-semibold">Projetos da equipe</h2>
-          <p className="text-xs text-muted-foreground">Todos os projetos, com ou sem controle financeiro. "A vencer" = contrato termina em até {EXPIRING_DAYS} dias.</p>
+          <p className="text-xs text-muted-foreground">Todos os projetos, com ou sem controle financeiro. "A vencer" = vigência ou contrato termina em até {EXPIRING_DAYS} dias. Projeto com vigência é inativado sozinho no dia seguinte ao fim.</p>
         </div>
         <div className="relative w-full sm:w-56">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -111,14 +126,14 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1040px] text-sm">
+          <table className="w-full min-w-[1180px] text-sm">
             <thead>
               <tr className="border-b text-left whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 <th className="px-4 py-2 font-semibold">Projeto</th>
                 <th className="px-3 py-2 font-semibold">Cliente</th>
                 <th className="px-3 py-2 font-semibold">Performance</th>
                 <th className="px-3 py-2 text-right font-semibold">Pessoas</th>
-                <th className="px-3 py-2 font-semibold">Fim do contrato</th>
+                <th className="px-3 py-2 font-semibold">Vigência</th>
                 <th className="px-3 py-2 font-semibold">Pendências</th>
                 <th className="px-4 py-2" />
               </tr>
@@ -127,7 +142,8 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
               {list.map((r) => {
                 const cs = contractState(r, now);
                 const issues = setupIssues(r);
-                const d = r.contract_end ? daysUntil(r.contract_end, now) : null;
+                const end = projectEnd(r);
+                const d = end ? daysUntil(end, now) : null;
                 return (
                   <tr key={r.project_id} data-testid="project-setup-row" className={cn("align-middle", cs === "expired" && "bg-destructive/[0.04]", cs === "expiring" && "bg-primary/[0.04]")}>
                     <td className="px-4 py-2.5">
@@ -142,9 +158,11 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
                     <td className="px-3 py-2.5 text-muted-foreground">{r.performance_name ?? "—"}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{r.staff}</td>
                     <td className="px-3 py-2.5">
-                      {!r.contract_end ? <span className="text-muted-foreground">—</span> : (
+                      {!end ? <span className="text-muted-foreground">—</span> : (
                         <div className="flex items-center gap-1.5 whitespace-nowrap">
-                          <span className="tabular-nums">{brDate(r.contract_end)}</span>
+                          <span className="tabular-nums" title={r.validity_end ? "Vigência do projeto" : "Fim do último contrato lançado (sem vigência definida)"}>
+                            {r.validity_end ? `${r.validity_start ? `${brDate(r.validity_start)} a ` : "até "}${brDate(r.validity_end)}` : `contrato até ${brDate(end)}`}
+                          </span>
                           {cs === "expiring" && <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-primary/50 bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-[hsl(28_95%_32%)] dark:text-primary"><CalendarClock className="h-3 w-3" aria-hidden />{d === 0 ? "Vence hoje" : `Vence em ${d} ${d === 1 ? "dia" : "dias"}`}</span>}
                           {cs === "expired" && <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-destructive/40 bg-destructive/10 px-1.5 py-0.5 text-[11px] font-medium text-destructive"><CalendarX className="h-3 w-3" aria-hidden />Vencido há {-d!} {-d! === 1 ? "dia" : "dias"}</span>}
                         </div>
@@ -159,6 +177,11 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="flex items-center justify-end gap-1.5">
+                        {r.can_manage && (
+                          <Button size="sm" variant="ghost" className="h-7 gap-1 px-2.5 text-xs" onClick={() => setValidity({ row: r, start: r.validity_start ?? "", end: r.validity_end ?? "" })}>
+                            <CalendarRange className="h-3.5 w-3.5" />Vigência
+                          </Button>
+                        )}
                         {canEdit && (
                           <Button size="sm" variant={r.finance_enabled ? "ghost" : "default"} className="h-7 px-2.5 text-xs" onClick={() => setToggle(r)}>
                             {r.finance_enabled ? "Desligar" : "Ligar financeiro"}
@@ -178,6 +201,35 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
           </table>
         </div>
       )}
+
+      <Dialog open={!!validity} onOpenChange={(o) => !o && !busy && setValidity(null)}>
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle>Vigência de {validity?.row.name}</DialogTitle>
+            <DialogDescription>No dia seguinte ao fim da vigência o projeto é inativado sozinho: os quadros ficam somente leitura e ele sai da divisão dos custos gerais. Para prorrogar, troque a data de fim antes disso.</DialogDescription>
+          </DialogHeader>
+          {validity && (
+            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); saveValidity(); }}>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5"><Label htmlFor="validity-start">Início</Label>
+                  <Input id="validity-start" type="date" value={validity.start} onChange={(e) => setValidity({ ...validity, start: e.target.value })} /></div>
+                <div className="space-y-1.5"><Label htmlFor="validity-end">Fim</Label>
+                  <Input id="validity-end" type="date" value={validity.end} min={validity.start || undefined} aria-invalid={!!validityError} onChange={(e) => setValidity({ ...validity, end: e.target.value })} /></div>
+              </div>
+              {validityError && <p className="text-xs text-destructive">O fim não pode ser antes do início.</p>}
+              {!validityError && validity.end && validity.end < now && validity.row.status !== "inactive" && <p className="text-xs text-destructive">Essa data já passou: o projeto será inativado na próxima madrugada.</p>}
+              {validity.row.status === "inactive" && <p className="text-xs text-muted-foreground">O projeto está inativo. Depois de prorrogar, reative-o na tela do projeto.</p>}
+              <DialogFooter className="gap-2 sm:justify-between">
+                <Button type="button" variant="ghost" disabled={busy || (!validity.start && !validity.end)} onClick={() => setValidity({ ...validity, start: "", end: "" })}>Limpar datas</Button>
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" disabled={busy} onClick={() => setValidity(null)}>Cancelar</Button>
+                  <Button type="submit" disabled={busy || !!validityError}>Salvar</Button>
+                </div>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={!!toggle} onOpenChange={(o) => !o && !busy && setToggle(null)}>
         <AlertDialogContent>

@@ -2141,6 +2141,7 @@ export type Database = {
       }
       finance_clients: {
         Row: {
+          contract_kind: string | null
           created_at: string
           created_by: string | null
           document: string | null
@@ -2153,6 +2154,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          contract_kind?: string | null
           created_at?: string
           created_by?: string | null
           document?: string | null
@@ -2164,6 +2166,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          contract_kind?: string | null
           created_at?: string
           created_by?: string | null
           document?: string | null
@@ -4552,6 +4555,8 @@ export type Database = {
           team_id: string
           unit_external_id: string | null
           updated_at: string
+          validity_end: string | null
+          validity_start: string | null
         }
         ComputedFields: never
         Insert: {
@@ -4576,6 +4581,8 @@ export type Database = {
           team_id: string
           unit_external_id?: string | null
           updated_at?: string
+          validity_end?: string | null
+          validity_start?: string | null
         }
         Update: {
           board_id?: string | null
@@ -4599,6 +4606,8 @@ export type Database = {
           team_id?: string
           unit_external_id?: string | null
           updated_at?: string
+          validity_end?: string | null
+          validity_start?: string | null
         }
         Relationships: [
           {
@@ -6450,6 +6459,10 @@ export type Database = {
         }
         Returns: Json
       }
+      expire_projects_by_validity: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       export_finance_scenarios: {
         Args: { _ids: string[]; _team_id: string }
         Returns: Json
@@ -7148,6 +7161,10 @@ export type Database = {
           _reason?: string
           _status: string
         }
+        Returns: undefined
+      }
+      set_project_validity: {
+        Args: { _end: string; _project_id: string; _start: string }
         Returns: undefined
       }
       update_trial_coupon: {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { contractState, daysUntil, directoryCounts, matchesFilter, setupIssues, sortDirectory, type ProjectSetupRow } from "./projectSetup";
+import { contractState, daysUntil, directoryCounts, expiresAutomatically, matchesFilter, projectEnd, setupIssues, sortDirectory, validateValidity, type ProjectSetupRow } from "./projectSetup";
 
 const row = (o: Partial<ProjectSetupRow>): ProjectSetupRow => ({
   project_id: o.name ?? "p", name: "P", color: null, status: "active", finance_enabled: true, is_pro_bono: false,
-  performance_name: null, client_name: null, boards: 1, staff: 2, has_revenue: true, contract_end: "2027-12-31", can_open: true, ...o,
+  performance_name: null, client_name: null, boards: 1, staff: 2, has_revenue: true, contract_end: "2027-12-31", can_open: true, validity_start: null, validity_end: null, can_manage: true, ...o,
 });
 const TODAY = "2026-12-15";
 
@@ -50,5 +50,31 @@ describe("filtros e ordem", () => {
   });
   it("põe quem precisa de atenção primeiro", () => {
     expect(sortDirectory(rows, TODAY).map((r) => r.name)).toEqual(["Venceu", "Vence", "Desligado", "Completo"]);
+  });
+});
+
+describe("vigência do projeto", () => {
+  it("a vigência definida vale mais que o fim do contrato lançado", () => {
+    expect(projectEnd(row({ contract_end: "2027-12-31", validity_end: "2026-12-31" }))).toBe("2026-12-31");
+    expect(contractState(row({ contract_end: "2027-12-31", validity_end: "2026-12-31" }), TODAY)).toBe("expiring");
+  });
+  it("sem vigência, usa o fim do contrato", () => {
+    expect(projectEnd(row({ contract_end: "2027-03-31" }))).toBe("2027-03-31");
+  });
+  it("inativa sozinho só depois do último dia da vigência", () => {
+    expect(expiresAutomatically(row({ validity_end: "2026-12-31" }), "2026-12-31")).toBe(false);
+    expect(expiresAutomatically(row({ validity_end: "2026-12-31" }), "2027-01-01")).toBe(true);
+  });
+  it("projeto sem vigência ou já inativo nunca é inativado sozinho", () => {
+    expect(expiresAutomatically(row({ validity_end: null }), "2030-01-01")).toBe(false);
+    expect(expiresAutomatically(row({ validity_end: "2026-01-31", status: "inactive" }), "2027-01-01")).toBe(false);
+  });
+  it("prorrogar antes do fim mantém o projeto ativo", () => {
+    expect(expiresAutomatically(row({ validity_end: "2027-12-31" }), "2027-01-01")).toBe(false);
+  });
+  it("recusa fim antes do início", () => {
+    expect(validateValidity("2026-01-01", "2025-12-31")).toBe("INVALID_RANGE");
+    expect(validateValidity("2026-01-01", "2026-12-31")).toBeNull();
+    expect(validateValidity(null, null)).toBeNull();
   });
 });

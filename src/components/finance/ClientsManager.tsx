@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Pencil, Plus, RotateCw, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
-import { useFinanceClients, type FinanceClient } from "@/hooks/useFinanceClients";
+import { CONTRACT_KIND_LABEL, useFinanceClients, type ContractKind, type FinanceClient } from "@/hooks/useFinanceClients";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,8 +16,8 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
 type ProjectRow = { id: string; name: string; client_id: string | null; status: string | null };
-type Form = { id?: string; name: string; document: string; note: string; is_active: boolean };
-const empty: Form = { name: "", document: "", note: "", is_active: true };
+type Form = { id?: string; name: string; document: string; note: string; is_active: boolean; contract_kind: ContractKind | null };
+const empty: Form = { name: "", document: "", note: "", is_active: true, contract_kind: null };
 
 /** Gestão completa de clientes: cadastro, ativação e vínculo de cada projeto a um único cliente. */
 export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: boolean }) {
@@ -28,7 +29,7 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
     queryKey: ["finance-client-projects", teamId, user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data, error } = await supabase.from("projects").select("id, name, client_id, status").eq("team_id", teamId).eq("finance_enabled", true).order("name");
+      const { data, error } = await supabase.from("projects").select("id, name, client_id, status").eq("team_id", teamId).order("name");
       if (error) throw error;
       return (data ?? []) as ProjectRow[];
     },
@@ -51,7 +52,7 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
   const save = async () => {
     if (!form || !form.name.trim()) return;
     setSaving(true);
-    const row = { name: form.name.trim(), document: form.document.trim() || null, note: form.note.trim() || null, is_active: form.is_active, updated_at: new Date().toISOString() };
+    const row = { name: form.name.trim(), document: form.document.trim() || null, note: form.note.trim() || null, is_active: form.is_active, contract_kind: form.contract_kind, updated_at: new Date().toISOString() };
     const { error } = form.id
       ? await supabase.from("finance_clients").update(row).eq("id", form.id).eq("team_id", teamId)
       : await supabase.from("finance_clients").insert({ ...row, team_id: teamId });
@@ -107,12 +108,25 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className={cn("text-sm font-medium truncate", !c.is_active && "text-muted-foreground")}>{c.name}</span>
+                      {c.contract_kind && <span className="rounded-full border border-primary/40 bg-primary/5 px-2 py-0.5 text-[11px] font-medium">{CONTRACT_KIND_LABEL[c.contract_kind]}</span>}
                       {!c.is_active && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">Inativo</span>}
                     </div>
-                    <p className="text-xs text-muted-foreground truncate">{c.document || "Sem documento"}{ps.length ? ` · ${ps.map((p) => p.name).join(", ")}` : " · sem projetos"}</p>
+                    <p className="text-xs text-muted-foreground truncate">{c.document || "Sem documento"}{ps.length ? "" : " · sem projetos"}</p>
+                    {ps.length > 0 && (
+                      <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label={`Projetos de ${c.name}`}>
+                        {ps.map((p) => (
+                          <li key={p.id}>
+                            <Link to={`/app/projects/${p.id}/finance`} title="Abrir o faturamento deste projeto"
+                              className={cn("inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] transition-colors hover:border-primary hover:text-primary", p.status === "inactive" && "text-muted-foreground")}>
+                              {p.name}{p.status === "inactive" && " · inativo"}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                   <span className="text-xs tabular-nums text-muted-foreground">{ps.length} projeto{ps.length === 1 ? "" : "s"}</span>
-                  {canEdit && <Button size="sm" variant="ghost" className="h-8" aria-label={`Editar ${c.name}`} onClick={() => setForm({ id: c.id, name: c.name, document: c.document ?? "", note: c.note ?? "", is_active: c.is_active })}><Pencil className="h-4 w-4" /></Button>}
+                  {canEdit && <Button size="sm" variant="ghost" className="h-8" aria-label={`Editar ${c.name}`} onClick={() => setForm({ id: c.id, name: c.name, document: c.document ?? "", note: c.note ?? "", is_active: c.is_active, contract_kind: c.contract_kind })}><Pencil className="h-4 w-4" /></Button>}
                 </li>
               );
             })}
@@ -123,9 +137,9 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
       <section className="rounded-xl border bg-card overflow-hidden">
         <header className="px-4 pt-4 pb-3">
           <h3 className="text-sm font-semibold">Projetos e clientes</h3>
-          <p className="text-xs text-muted-foreground">Cada projeto pertence a um único cliente; os contratos do projeto seguem o cliente. A performance do projeto não muda.</p>
+          <p className="text-xs text-muted-foreground">Um cliente pode ter vários projetos (produtos), cada um com o próprio faturamento. Cada projeto pertence a um único cliente; a performance do projeto não muda.</p>
         </header>
-        {projects.data!.length === 0 ? <p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">Nenhum projeto com controle financeiro.</p> : (
+        {projects.data!.length === 0 ? <p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">Esta equipe ainda não tem projetos.</p> : (
           <ul className="divide-y border-t">
             {projects.data!.map((p) => {
               const cur = clients.data!.find((c) => c.id === p.client_id);
@@ -155,6 +169,16 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
               <label className="block space-y-1.5 text-xs text-muted-foreground">Nome<Input aria-label="Nome do cliente" required maxLength={160} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
               <label className="block space-y-1.5 text-xs text-muted-foreground">Documento (CNPJ/CPF, opcional)<Input aria-label="Documento" maxLength={32} value={form.document} onChange={(e) => setForm({ ...form, document: e.target.value })} /></label>
+              <div className="space-y-1.5">
+                <span id="client-kind-label" className="text-xs text-muted-foreground">Tipo de contrato</span>
+                <div role="radiogroup" aria-labelledby="client-kind-label" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
+                  {(Object.keys(CONTRACT_KIND_LABEL) as ContractKind[]).map((k) => (
+                    <button key={k} type="button" role="radio" aria-checked={form.contract_kind === k}
+                      onClick={() => setForm({ ...form, contract_kind: form.contract_kind === k ? null : k })}
+                      className={cn("h-8 rounded-full text-xs font-medium transition-colors", form.contract_kind === k ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{CONTRACT_KIND_LABEL[k]}</button>
+                  ))}
+                </div>
+              </div>
               <label className="block space-y-1.5 text-xs text-muted-foreground">Observação<Textarea aria-label="Observação" maxLength={500} rows={3} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
               <label className="flex items-center justify-between text-sm">Cliente ativo<Switch checked={form.is_active} onCheckedChange={(v) => setForm({ ...form, is_active: v })} /></label>
               <DialogFooter><Button type="button" variant="ghost" onClick={() => setForm(null)}>Cancelar</Button><Button type="submit" disabled={saving || !form.name.trim()}>Salvar</Button></DialogFooter>
