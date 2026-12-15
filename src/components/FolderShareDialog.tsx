@@ -33,20 +33,21 @@ export function FolderShareDialog({ open, onOpenChange, folderId, folderName, te
   const { data: members = [] } = useTeamMembers(teamId);
   const { data: performances = [] } = useTeamPerformances(teamId);
   const { data: project } = useQuery({
-    queryKey: ["project-staff", folderId],
+    queryKey: ["project-staff", folderId, user?.id],
     enabled: open,
     queryFn: async () => {
-      const [{ data: p, error }, { data: pm, error: e2 }] = await Promise.all([
+      const [{ data: p, error }, { data: pm, error: e2 }, { data: manage }] = await Promise.all([
         supabase.from("projects").select("created_by, performance_id").eq("id", folderId).maybeSingle(),
         (supabase.from("project_members") as any).select("user_id, is_exclusive, exclusive_from, exclusive_note").eq("project_id", folderId),
+        (supabase as any).rpc("can_manage_project", { _user_id: user?.id, _project_id: folderId }),
       ]);
       if (error) throw error;
       if (e2) throw e2;
-      return { createdBy: p?.created_by as string, performanceId: (p as any)?.performance_id as string | null, userIds: (pm ?? []).map((r: any) => r.user_id),
+      return { createdBy: p?.created_by as string, canManage: manage === true, performanceId: (p as any)?.performance_id as string | null, userIds: (pm ?? []).map((r: any) => r.user_id),
         exclusive: new Map<string, Excl>((pm ?? []).filter((r: any) => r.is_exclusive).map((r: any) => [r.user_id, { from: String(r.exclusive_from).substring(0, 7), note: r.exclusive_note ?? "" }])) };
     },
   });
-  const isOwner = !!user && project?.createdBy === user.id;
+  const isOwner = !!user && (project?.createdBy === user.id || project?.canManage === true);
 
   const [perf, setPerf] = useState("");
   const [staffSel, setStaffSel] = useState<Set<string>>(new Set());
@@ -121,7 +122,7 @@ export function FolderShareDialog({ open, onOpenChange, folderId, folderName, te
 
         {project && !isOwner && (
           <div className="flex items-start gap-2 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
-            <Lock className="h-4 w-4 shrink-0" /> Só o proprietário do projeto pode alterar os integrantes.
+            <Lock className="h-4 w-4 shrink-0" /> Só o proprietário do projeto ou o gestor financeiro pode alterar os integrantes.
           </div>
         )}
 

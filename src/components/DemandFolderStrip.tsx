@@ -104,7 +104,7 @@ export function DemandFolderStrip({ teamId, boardId, selectedFolderId, onSelectF
           const myShare = !isOwner
             ? folder.shared_with?.find((s) => s.user_id === user?.id)
             : undefined;
-          const canEdit = isOwner || myShare?.permission === "edit";
+          const canEdit = isOwner || folder.can_manage === true || myShare?.permission === "edit";
 
           return (
             <div

@@ -6317,6 +6317,10 @@ export type Database = {
         Args: { _team_id: string; _user_id: string }
         Returns: boolean
       }
+      can_manage_project: {
+        Args: { _project_id: string; _user_id: string }
+        Returns: boolean
+      }
       can_read_finance_structure: {
         Args: { _team_id: string; _user_id: string }
         Returns: boolean
@@ -6630,6 +6634,10 @@ export type Database = {
         Returns: number
       }
       get_my_finance_access: { Args: { _team_id: string }; Returns: Json }
+      get_my_manageable_project_ids: {
+        Args: { _team_id: string }
+        Returns: string[]
+      }
       get_my_module_access: { Args: { _team_id: string }; Returns: Json }
       get_pro_bono_applicable_allocation: {
         Args: { _from: string; _team_id: string; _to: string }
@@ -6927,6 +6935,10 @@ export type Database = {
       is_note_shared: { Args: { note_id_param: string }; Returns: boolean }
       is_note_shared_with_user: {
         Args: { _note_id: string; _user_id: string }
+        Returns: boolean
+      }
+      is_project_finance_manager: {
+        Args: { _project_id: string; _user_id: string }
         Returns: boolean
       }
       is_project_owner: {

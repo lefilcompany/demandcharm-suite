@@ -68,7 +68,7 @@ One rule per decision, with the reason.
 
 ## Project visibility
 
-- Visibility = creator, owner, `project_manager`, staff via `can_view_project` (RLS); `project_shares` off.
+- View `can_view_project` (+finance manager); edit `can_manage_project` (creator/finance manager); `project_shares` off.
 
 ## Project activation
 

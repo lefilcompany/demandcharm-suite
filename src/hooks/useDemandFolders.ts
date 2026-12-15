@@ -19,6 +19,8 @@ export interface DemandFolder {
   is_pro_bono?: boolean;
   item_count?: number;
   is_owner?: boolean;
+  /** Creator or finance manager: may rename, recolor and change the project's members. */
+  can_manage?: boolean;
   shared_with?: { user_id: string; shared_at: string; permission: FolderPermission }[];
 }
 
@@ -37,11 +39,12 @@ const shouldFallbackToLegacyFolders = (error: any) => {
   );
 };
 
-const normalizeProjectRows = (data: any[] | null, userId?: string) =>
+export const normalizeProjectRows = (data: any[] | null, userId?: string, manageableIds?: Set<string>) =>
   (data || []).map((f: any) => ({
     ...f,
     item_count: f.project_demands?.length || f.demand_folder_items?.length || 0,
     is_owner: f.created_by === userId,
+    can_manage: f.created_by === userId || !!manageableIds?.has(f.id),
     shared_with: (f.project_shares || f.demand_folder_shares || []).map((s: any) => ({
       user_id: s.user_id,
       shared_at: s.shared_at,
@@ -90,8 +93,13 @@ export function useDemandFolders(
         query = boardId ? (query as any).eq("board_id", boardId) : (query as any).is("board_id", null);
       }
 
-      const { data, error } = await query.order("created_at", { ascending: false });
-      if (!error) return normalizeProjectRows(data, userId);
+      const [{ data, error }, manageable] = await Promise.all([
+        query.order("created_at", { ascending: false }),
+        (supabase as any).rpc("get_my_manageable_project_ids", { _team_id: teamId }),
+      ]);
+      // A failed lookup only hides the edit actions for non-creators; the database still decides.
+      const manageableIds = new Set<string>(manageable.error ? [] : ((manageable.data as string[] | null) ?? []));
+      if (!error) return normalizeProjectRows(data, userId, manageableIds);
 
       if (!shouldFallbackToLegacyFolders(error)) throw error;
 

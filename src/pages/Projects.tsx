@@ -229,11 +229,11 @@ export default function Projects() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((project) => {
             const myShare = project.shared_with?.find((s) => s.user_id === user?.id);
-            const canEdit = project.is_owner === true || myShare?.permission === "edit";
+            const canEdit = project.is_owner === true || project.can_manage === true || myShare?.permission === "edit";
             const canDelete = project.is_owner === true;
             const myAccess: "owner" | "edit" | "view" = project.is_owner
               ? "owner"
-              : myShare?.permission === "edit"
+              : project.can_manage || myShare?.permission === "edit"
               ? "edit"
               : "view";
             return (

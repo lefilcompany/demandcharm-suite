@@ -49,7 +49,7 @@ export default function FolderDetail() {
   // Determine if user can edit this folder (owner or shared with edit permission)
   const canEdit = useMemo(() => {
     if (!folder || !user?.id) return false;
-    if (folder.is_owner) return true;
+    if (folder.is_owner || folder.can_manage) return true;
     const share = folder.shared_with?.find((s) => s.user_id === user.id);
     return share?.permission === "edit";
   }, [folder, user?.id]);
@@ -306,7 +306,7 @@ export default function FolderDetail() {
               Object.values(filters).some(Boolean)
             }
           />
-          {folder.is_owner && (
+          {(folder.is_owner || folder.can_manage) && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
@@ -569,7 +569,7 @@ export default function FolderDetail() {
         </div>
       )}
 
-      {folder.is_owner && (
+      {(folder.is_owner || folder.can_manage) && (
         <FolderShareDialog
           open={shareOpen}
           onOpenChange={setShareOpen}
