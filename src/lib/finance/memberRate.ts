@@ -10,6 +10,10 @@ export interface RateInput {
 export interface RateVersion extends RateInput {
   id: string; user_id: string; valid_from: string; monthly_cost: number;
   notes: string | null; created_by: string | null; created_at: string;
+  /** CLT ou PJ; null em vigências antigas, cadastradas antes da escolha existir. */
+  employment_kind: "clt" | "pj" | null;
+  charges_detail: Partial<Record<"thirteenth" | "vacation" | "fgts" | "fgts_provision" | "inss" | "inss_provision", number>> | null;
+  benefits_detail: Partial<Record<"transport" | "transport_discount" | "meal" | "health" | "other", number>> | null;
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;

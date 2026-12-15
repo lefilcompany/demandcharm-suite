@@ -2676,9 +2676,12 @@ export type Database = {
       finance_member_rate_versions: {
         Row: {
           benefits: number
+          benefits_detail: Json | null
           charges: number
+          charges_detail: Json | null
           created_at: string
           created_by: string | null
+          employment_kind: string | null
           hourly_rate: number
           id: string
           input_mode: string
@@ -2694,9 +2697,12 @@ export type Database = {
         ComputedFields: never
         Insert: {
           benefits?: number
+          benefits_detail?: Json | null
           charges?: number
+          charges_detail?: Json | null
           created_at?: string
           created_by?: string | null
+          employment_kind?: string | null
           hourly_rate?: number
           id?: string
           input_mode?: string
@@ -2711,9 +2717,12 @@ export type Database = {
         }
         Update: {
           benefits?: number
+          benefits_detail?: Json | null
           charges?: number
+          charges_detail?: Json | null
           created_at?: string
           created_by?: string | null
+          employment_kind?: string | null
           hourly_rate?: number
           id?: string
           input_mode?: string

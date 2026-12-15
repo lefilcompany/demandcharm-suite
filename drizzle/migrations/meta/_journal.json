@@ -736,6 +736,13 @@
       "when": 1797348127965,
       "tag": "0104_finance_projects_directory",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1797348884220,
+      "tag": "0105_member_rate_employment_kind",
+      "breakpoints": true
     }
   ]
 }

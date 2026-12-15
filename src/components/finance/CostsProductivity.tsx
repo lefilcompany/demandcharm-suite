@@ -1,16 +1,12 @@
-import { CurrencyInput } from "@/components/ui/currency-input";
+import { PersonCostEditor } from "@/components/finance/PersonCostEditor";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, AlertCircle, Info, ChevronRight, ChevronLeft, CalendarDays, RefreshCw, Save } from "lucide-react";
+import { AlertTriangle, AlertCircle, Info, ChevronRight, ChevronLeft, CalendarDays, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
-import { useClosingHistory, useFinanceMutation, useMemberRates, useMemberRateVersions, type MemberRate, type PeopleRow } from "@/hooks/useFinance";
-import { canStartVersionIn, computeMonthlyCost, isSinceAlways, rateCostPerHour, resolveRateForMonth, type RateInputMode, type RateVersion } from "@/lib/finance/memberRate";
+import { useMemberRates, type MemberRate, type PeopleRow } from "@/hooks/useFinance";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { toast } from "sonner";
 import { OpsLabel } from "@/components/ops/OpsParts";
 import { AllocationBar, OccupancyRuler } from "@/components/finance/AllocationBar";
 import { costPerHour, formatBRL, formatPct } from "@/lib/finance/engine";
@@ -199,44 +195,6 @@ function PersonCard({ p, rate, onOpen }: { p: Person; rate?: MemberRate; onOpen:
 function PersonSheet({ person, rate, onClose, teamId, canEdit, boardOrder }: {
   person: Person | null; rate?: MemberRate; onClose: () => void; teamId: string | null; canEdit: boolean; boardOrder: string[];
 }) {
-  const { user } = useAuth();
-  const versions = useMemberRateVersions(teamId, person?.userId ?? null);
-  const closing = useClosingHistory(teamId, !!person);
-  const closedMonths = useMemo(() => (closing.data?.periods ?? []).map((p) => p.competence), [closing.data]);
-  const lastClosed = closedMonths.length ? [...closedMonths].sort().at(-1)! : null;
-  const current = useMemo(() => resolveRateForMonth(versions.data ?? [], curMonthIso()), [versions.data]);
-  const empty = { mode: "monthly" as RateInputMode, salary: "", charges: "", benefits: "", hourly: "", hours: "160", from: curMonthIso().substring(0, 7), notes: "" };
-  const [form, setForm] = useState(empty);
-  useEffect(() => {
-    if (!person) return;
-    const v = current;
-    setForm({
-      mode: v?.input_mode ?? "monthly",
-      salary: v ? String(v.salary) : rate ? String(rate.monthly_cost) : "",
-      charges: v ? String(v.charges) : "", benefits: v ? String(v.benefits) : "",
-      hourly: v ? String(v.hourly_rate) : "",
-      hours: String(v?.productive_hours ?? rate?.productive_hours ?? 160),
-      from: curMonthIso().substring(0, 7), notes: "",
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [person?.userId, current?.id]);
-
-  const input = { input_mode: form.mode, salary: Number(form.salary || 0), charges: Number(form.charges || 0), benefits: Number(form.benefits || 0),
-    hourly_rate: Number(form.hourly || 0), productive_hours: Number(form.hours) };
-  const total = computeMonthlyCost(input);
-  const cph = rateCostPerHour(input);
-  const fromOk = /^\d{4}-\d{2}$/.test(form.from) && canStartVersionIn(`${form.from}-01`, closedMonths);
-  const valid = total > 0 && input.productive_hours > 0 && input.productive_hours <= 744 && fromOk;
-
-  const save = useFinanceMutation(async () => {
-    const row = { team_id: teamId!, user_id: person!.userId, valid_from: `${form.from}-01`, ...input,
-      ...(form.mode === "hourly" ? { salary: 0, charges: 0, benefits: 0 } : { hourly_rate: 0 }),
-      notes: form.notes.trim() || null, created_by: user!.id };
-    const { error } = await supabase.from("finance_member_rate_versions").upsert(row, { onConflict: "team_id,user_id,valid_from" });
-    if (error) throw error;
-  });
-  const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
-
   return (
     <Sheet open={!!person} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full sm:max-w-md overflow-y-auto">
@@ -244,85 +202,14 @@ function PersonSheet({ person, rate, onClose, teamId, canEdit, boardOrder }: {
           <SheetHeader className="text-left">
             <div className="flex items-center gap-3">
               <span className="grid h-11 w-11 place-items-center rounded-full bg-muted font-semibold">{initials(person.name)}</span>
-              <div><SheetTitle>{person.name}</SheetTitle><SheetDescription>Hora/homem, horas e destino do custo</SheetDescription></div>
+              <div><SheetTitle>{person.name}</SheetTitle><SheetDescription>Custo, encargos, horas e destino do custo</SheetDescription></div>
             </div>
           </SheetHeader>
-
-          {canEdit ? (
-            <form noValidate className="mt-5 rounded-xl border p-4 space-y-3" onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate(undefined, {
-              onSuccess: () => toast.success("Custo salvo"), onError: (err: any) => toast.error(err?.message === "PERIOD_CLOSED" ? "Esse mês já está fechado. Escolha um mês posterior." : err?.message ?? "Não foi possível salvar") }); }}>
-              <p className="font-semibold text-sm">Configurar hora/homem</p>
-              <p className="text-xs text-muted-foreground">Vale do mês de início em diante. Meses anteriores e meses fechados mantêm o valor que tinham.</p>
-              <div role="radiogroup" aria-label="Forma de informar" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
-                {([["monthly", "Custo mensal"], ["hourly", "Custo por hora"]] as const).map(([k, l]) => (
-                  <button key={k} type="button" role="radio" aria-checked={form.mode === k} onClick={() => set("mode")(k)}
-                    className={`h-8 rounded-full text-xs font-medium transition-colors ${form.mode === k ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{l}</button>
-                ))}
-              </div>
-              {form.mode === "monthly" ? (
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="space-y-1"><Label htmlFor="pc-salary">Salário</Label><CurrencyInput id="pc-salary" value={form.salary} onValueChange={set("salary")} /></div>
-                  <div className="space-y-1"><Label htmlFor="pc-charges">Encargos</Label><CurrencyInput id="pc-charges" value={form.charges} onValueChange={set("charges")} /></div>
-                  <div className="space-y-1"><Label htmlFor="pc-benefits">Benefícios</Label><CurrencyInput id="pc-benefits" value={form.benefits} onValueChange={set("benefits")} /></div>
-                </div>
-              ) : (
-                <div className="space-y-1"><Label htmlFor="pc-hourly">Valor da hora</Label><CurrencyInput id="pc-hourly" value={form.hourly} onValueChange={set("hourly")} /></div>
-              )}
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1"><Label htmlFor="pc-hours">Horas base do mês</Label>
-                  <Input id="pc-hours" type="number" min="1" max="744" value={form.hours} onChange={(e) => set("hours")(e.target.value)} /></div>
-                <div className="space-y-1"><Label htmlFor="pc-from">Vigente a partir de</Label>
-                  <Input id="pc-from" type="month" value={form.from} onChange={(e) => set("from")(e.target.value)} aria-invalid={!fromOk} /></div>
-              </div>
-              {!fromOk && lastClosed && <p className="text-xs text-destructive">Meses até {monthLabel(lastClosed)} estão fechados. Escolha um mês posterior.</p>}
-              <div className="space-y-1"><Label htmlFor="pc-notes">Observação (opcional)</Label>
-                <Input id="pc-notes" value={form.notes} maxLength={200} placeholder="Ex.: reajuste anual" onChange={(e) => set("notes")(e.target.value)} /></div>
-              <div className="flex items-end justify-between gap-3 rounded-lg bg-muted px-3 py-2">
-                <div className="flex gap-4">
-                  <div><OpsLabel>Custo mensal</OpsLabel><p className="font-ops-display text-lg font-semibold tabular-nums">{total > 0 ? formatBRL(total) : "—"}</p></div>
-                  <div><OpsLabel>Hora/homem</OpsLabel><p className="font-ops-display text-lg font-semibold tabular-nums">{cph && total > 0 ? formatBRL(cph) : "—"}</p></div>
-                </div>
-                <Button type="submit" size="sm" disabled={!valid || save.isPending} className="gap-1.5"><Save className="h-4 w-4" />Salvar</Button>
-              </div>
-            </form>
-          ) : <p className="mt-5 text-xs text-muted-foreground rounded-lg border px-3 py-2">Para alterar a hora/homem é preciso a permissão "Gerenciar configurações".</p>}
-
-          <RateHistory versions={versions.data ?? []} loading={versions.isLoading} error={versions.isError} onRetry={() => versions.refetch()} currentId={current?.id ?? null} />
+          <PersonCostEditor key={person.userId} teamId={teamId} userId={person.userId} rate={rate} canEdit={canEdit} />
           <MonthHistory person={person} boardOrder={boardOrder} />
         </>)}
       </SheetContent>
     </Sheet>
-  );
-}
-
-function RateHistory({ versions, loading, error, onRetry, currentId }: { versions: RateVersion[]; loading: boolean; error: boolean; onRetry: () => void; currentId: string | null }) {
-  return (
-    <div className="mt-5 space-y-2">
-      <OpsLabel>Histórico de vigências</OpsLabel>
-      {loading ? <Skeleton className="h-16 w-full" /> : error ? (
-        <div className="flex items-center justify-between rounded-xl border border-destructive/40 p-3 text-xs"><span>Não foi possível carregar o histórico.</span>
-          <Button size="sm" variant="outline" className="h-7 gap-1" onClick={onRetry}><RefreshCw className="h-3.5 w-3.5" />Tentar de novo</Button></div>
-      ) : versions.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-3 text-center text-xs text-muted-foreground">Nenhum custo cadastrado ainda.</p>
-      ) : (
-        <ul className="divide-y rounded-xl border text-xs">
-          {versions.map((v) => (
-            <li key={v.id} className="p-3 space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">{isSinceAlways(v.valid_from) ? "Desde o início" : `A partir de ${monthLabel(v.valid_from)}`}
-                  {v.id === currentId && <span className="ml-1.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">vigente</span>}</span>
-                <span className="tabular-nums font-semibold">{formatBRL(v.monthly_cost)}<span className="font-normal text-muted-foreground"> · {formatBRL(v.monthly_cost / v.productive_hours)}/h</span></span>
-              </div>
-              <p className="text-muted-foreground tabular-nums">
-                {v.input_mode === "hourly" ? `${formatBRL(v.hourly_rate)}/h × ${hrs(v.productive_hours)}`
-                  : `Salário ${formatBRL(v.salary)} · Encargos ${formatBRL(v.charges)} · Benefícios ${formatBRL(v.benefits)} · ${hrs(v.productive_hours)}`}
-              </p>
-              {v.notes && <p className="text-muted-foreground italic">{v.notes}</p>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
 
