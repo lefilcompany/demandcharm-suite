@@ -22,3 +22,16 @@ export function useFinancePresets(teamId: string | null | undefined) {
     },
   });
 }
+
+export const TEAM_PRESET = "Padrão da equipe";
+
+/** Mantém o perfil "Padrão da equipe" igual aos valores padrão salvos, para que projetos novos copiem os números atuais. */
+export async function syncTeamDefaultPreset(teamId: string, userId: string, v: Pick<FinancePreset, "tax_rate" | "variable_rate" | "margin_target" | "max_discount">) {
+  const { data: rows, error: readError } = await supabase.from("finance_config_presets").select("id, name, is_default").eq("team_id", teamId).is("archived_at", null);
+  if (readError) return readError;
+  const found = (rows ?? []).find((x) => x.name === TEAM_PRESET);
+  const { error } = found
+    ? await supabase.from("finance_config_presets").update({ ...v, updated_at: new Date().toISOString() }).eq("id", found.id)
+    : await supabase.from("finance_config_presets").insert({ ...v, team_id: teamId, name: TEAM_PRESET, description: "Valores padrão da equipe", created_by: userId, is_default: !(rows ?? []).some((x) => x.is_default) });
+  return error;
+}

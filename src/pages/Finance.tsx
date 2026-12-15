@@ -96,11 +96,13 @@ const SECTIONS = [
   { v: "planVsActual", label: "Previsto × Realizado", hint: "Receita, horas, custos e resultado por competência", icon: GitCompareArrows },
   { v: "proBono", label: "Pró-bono", hint: "Investimento em projetos pró-bono", icon: HeartHandshake },
   { v: "people", label: "Pessoas", hint: "Custos e produtividade por pessoa", icon: Users },
-  { v: "manage", label: "Custos", hint: "Custos gerais da equipe", icon: Wallet },
+  { v: "manage", label: "Custos", hint: "Custos gerais da equipe e custos variáveis", icon: Wallet },
   { v: "simulator", label: "Simulador", hint: "Simulação de precificação", icon: Calculator },
-  { v: "settings", label: "Configurações Gerais", hint: "Alíquotas, metas e perfis para projetos novos", icon: SlidersHorizontal },
+  { v: "settings", label: "Configurações Gerais", hint: "Imposto aplicado a todos os projetos", icon: SlidersHorizontal },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["v"];
+/** Abas ocultas temporariamente (reunião de 15/12/2026: simulador fica fora até alinhar as regras de precificação). */
+const HIDDEN_SECTIONS: SectionId[] = ["simulator"];
 
 export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: { teamId?: string | null; teamName?: string; boardScope?: string[] } = {}) {
   const ctx = useSelectedTeam();
@@ -124,6 +126,7 @@ export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: 
   const canExport = fin.canAny("finance.export");
 
   const sections = useMemo(() => SECTIONS.filter((s) => {
+    if (HIDDEN_SECTIONS.includes(s.v)) return false;
     if (s.v === "manage") return canManage || canView;
     return canView;
   }), [canView, canManage, fin]);

@@ -2,7 +2,7 @@
 
 ## Ajustes da reunião de 15/12/2026 (entrega 17/12)
 - [x] Etapa 1 — Projetos no Painel Financeiro: lista "Projetos da equipe" na aba Por projeto com todos os projetos, filtros e destaques (contrato a vencer/vencido, sem configuração financeira) e botão para ligar o financeiro. Conferido na LIMA TESTES. Decidido: "a vencer" = 60 dias; projetos da LeFil ligados um a um pelo botão.
-- [ ] Etapa 2 — Configurações Gerais e simulador: ocultar o simulador; deixar só o imposto nas Configurações Gerais; mover custos variáveis para a aba Custos.
+- [x] Etapa 2 — Simulador oculto; Configurações Gerais só com o imposto (meta, desconto, perfis e tipos de contrato ocultos, valores salvos seguem valendo); custos variáveis na aba Custos. Telas conferidas na LIMA TESTES; salvar não foi exercitado na tela.
 - [ ] Etapa 3 — Pessoas e encargos: escolha CLT ou PJ; encargos automáticos só para CLT (FGTS 8%, INSS, 13º, férias), editáveis; editar/apagar histórico de vigências. Aguarda percentuais de 13º/férias e o print do WhatsApp.
 - [ ] Etapa 4 — Clientes e contratos: vários produtos/faturamentos por CNPJ; vigência com desativação automática sem prorrogação; seletor sazonal ou fim mensal.
 - [ ] Etapa 5 — Pessoas no centro de custo: gestor financeiro remove pessoas de projetos encerrados; retirar as solicitantes Denise e Lucelene. Aguarda confirmar de onde elas saem.

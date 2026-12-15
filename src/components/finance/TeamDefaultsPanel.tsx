@@ -43,6 +43,35 @@ export function inForceRow<T extends { valid_from: string }>(rows: T[], month: s
 
 export type SavedDefaults = { tax_rate: number; variable_rate: number; margin_target: number; max_discount: number };
 
+const COLUMN: Record<Key, "tax_rate" | "variable_rate" | "allocation_pct" | "margin_target" | "max_discount"> = {
+  tax: "tax_rate", variable: "variable_rate", alloc: "allocation_pct", target: "margin_target", discount: "max_discount",
+};
+type Rates = Record<(typeof COLUMN)[Key], number>;
+/** Sem linha anterior, só a meta tem valor de partida (40%, o padrão da equipe); o resto começa em zero. */
+const START: Rates = { tax_rate: 0, variable_rate: 0, allocation_pct: 0, margin_target: 0.4, max_discount: 0 };
+
+/**
+ * Valores gravados ao salvar. Quando a tela edita só alguns campos (`only`), os demais repetem a linha em vigor
+ * no mês escolhido — assim salvar o imposto nunca apaga custos variáveis, meta ou desconto, e vice-versa.
+ */
+export function mergeDefaults(base: Partial<Rates> | undefined, typed: Partial<Record<Key, string>>, only?: Key[]): Rates {
+  const out = { ...START };
+  (Object.keys(COLUMN) as Key[]).forEach((k) => {
+    const col = COLUMN[k];
+    if (!only || only.includes(k)) out[col] = toNum(typed[k] ?? "") / 100;
+    else if (base && base[col] != null) out[col] = Number(base[col]);
+  });
+  return out;
+}
+
+/** Histórico de um único campo: só as vigências em que o valor mudou (linhas vêm da mais nova para a mais antiga). */
+export function fieldHistory<T extends { valid_from: string }>(rows: T[], value: (r: T) => number): { valid_from: string; value: number }[] {
+  const asc = [...rows].sort((a, b) => (a.valid_from < b.valid_from ? -1 : 1));
+  const out: { valid_from: string; value: number }[] = [];
+  asc.forEach((r) => { const v = Number(value(r)); if (!out.length || out[out.length - 1].value !== v) out.push({ valid_from: r.valid_from, value: v }); });
+  return out.reverse();
+}
+
 function PctField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (v: string) => void }) {
   return (
     <label htmlFor={id} className="min-w-0 space-y-1.5">
@@ -94,7 +123,12 @@ function RevenueRuler({ values }: { values: Record<Key, string> }) {
   );
 }
 
-export function TeamDefaultsPanel({ teamId, onSaved }: { teamId: string; onSaved?: (v: SavedDefaults) => Promise<void> | void }) {
+export function TeamDefaultsPanel({ teamId, onSaved, only, heading }: {
+  teamId: string; onSaved?: (v: SavedDefaults) => Promise<void> | void;
+  /** Campos editados nesta tela; os outros são preservados da linha em vigor. Sem `only`, todos. */
+  only?: Key[];
+  heading?: { label: string; title: string; description: string };
+}) {
   const { user } = useAuth();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -125,18 +159,17 @@ export function TeamDefaultsPanel({ teamId, onSaved }: { teamId: string; onSaved
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    const vals = [...PART_KEYS, "discount"].map((k) => toNum(f[k as Key]));
-    if (vals.some((v) => !Number.isFinite(v) || v < 0 || v >= 100)) return toast({ title: "Use percentuais entre 0 e 99,99%.", variant: "destructive" });
-    if (p(f.tax) + p(f.variable) + p(f.alloc) + p(f.target) >= 1) return toast({ title: "Impostos, custos, rateio e meta somam 100% ou mais.", variant: "destructive" });
+    const m = mergeDefaults(inForceRow(list, from), f, only);
+    if (Object.values(m).some((v) => !Number.isFinite(v) || v < 0 || v >= 1)) return toast({ title: "Use percentuais entre 0 e 99,99%.", variant: "destructive" });
+    if (m.tax_rate + m.variable_rate + m.allocation_pct + m.margin_target >= 1) return toast({ title: "Impostos, custos, rateio e meta somam 100% ou mais.", variant: "destructive" });
     setBusy(true);
     const { error } = await supabase.from("finance_team_defaults").upsert({
-      team_id: teamId, valid_from: `${from}-01`, tax_rate: p(f.tax), variable_rate: p(f.variable),
-      allocation_pct: p(f.alloc), margin_target: p(f.target), max_discount: p(f.discount), created_by: user!.id, updated_at: new Date().toISOString(),
+      team_id: teamId, valid_from: `${from}-01`, ...m, created_by: user!.id, updated_at: new Date().toISOString(),
     }, { onConflict: "team_id,valid_from" });
     setBusy(false);
-    if (error) return toast({ title: "Não foi possível salvar.", variant: "destructive" });
-    await onSaved?.({ tax_rate: p(f.tax), variable_rate: p(f.variable), margin_target: p(f.target), max_discount: p(f.discount) });
-    toast({ title: "Valores padrão salvos", description: onSaved ? "O perfil \"Padrão da equipe\" foi atualizado." : undefined });
+    if (error) return toast({ title: "Não foi possível salvar.", description: /PERIOD_CLOSED/.test(error.message) ? "Este mês já foi fechado. Escolha um mês em aberto." : undefined, variant: "destructive" });
+    await onSaved?.({ tax_rate: m.tax_rate, variable_rate: m.variable_rate, margin_target: m.margin_target, max_discount: m.max_discount });
+    toast({ title: only ? "Valor salvo" : "Valores padrão salvos", description: !only && onSaved ? "O perfil \"Padrão da equipe\" foi atualizado." : undefined });
     refresh();
   };
   const remove = async (id: string) => {
@@ -145,24 +178,25 @@ export function TeamDefaultsPanel({ teamId, onSaved }: { teamId: string; onSaved
     refresh();
   };
 
-  const over = PARTS.reduce((s, x) => s + Math.max(0, toNum(f[x.k])), 0) >= 100;
+  const over = !only && PARTS.reduce((s, x) => s + Math.max(0, toNum(f[x.k])), 0) >= 100;
+  const head = heading ?? { label: "Parâmetros da equipe", title: "Valores padrão", description: "Alíquotas, rateio, meta e desconto. São copiados para o projeto quando um quadro é incorporado e alimentam o preço mínimo do contrato." };
 
   return (
     <details open className="group rounded-xl border bg-card">
       <summary className="flex cursor-pointer list-none items-start justify-between gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
         <div className="min-w-0">
-          <OpsLabel>Parâmetros da equipe</OpsLabel>
-          <h3 className="mt-0.5 text-sm font-semibold">Valores padrão</h3>
-          <p className="text-xs text-muted-foreground">Alíquotas, rateio, meta e desconto. São copiados para o projeto quando um quadro é incorporado e alimentam o preço mínimo do contrato.</p>
+          <OpsLabel>{head.label}</OpsLabel>
+          <h3 className="mt-0.5 text-sm font-semibold">{head.title}</h3>
+          <p className="text-xs text-muted-foreground">{head.description}</p>
         </div>
         <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
       </summary>
 
       <div className="space-y-4 border-t px-4 py-4 sm:px-5 text-sm">
-        <p className="text-muted-foreground">
+        {!only && <p className="text-muted-foreground">
           Hora/homem da equipe: <strong className="text-foreground tabular-nums">{hourly.data?.hourly_cost != null ? `${formatBRL(Number(hourly.data.hourly_cost))}/h` : "—"}</strong>
           {hourly.data?.competence ? ` · média de ${hourly.data.people} pessoa(s) em ${hourly.data.competence.substring(0, 7).split("-").reverse().join("/")}, pelo custo e horas lançados para cada um` : " · lance o custo de cada pessoa em \"Custo das pessoas\" para calcular"}
-        </p>
+        </p>}
 
         <form onSubmit={save} noValidate className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-[minmax(0,180px)_minmax(0,1fr)] sm:items-end">
@@ -173,7 +207,11 @@ export function TeamDefaultsPanel({ teamId, onSaved }: { teamId: string; onSaved
             <p className="pb-2 text-xs text-muted-foreground">Meses anteriores mantêm os valores já salvos. Editar este mês substitui a linha vigente.</p>
           </div>
 
-          {GROUPS.map((g) => (
+          {only ? (
+            <div className="grid gap-3 border-t pt-4 sm:grid-cols-3">
+              {only.map((k) => <PctField key={k} id={`default-${k}`} label={LABELS[k]} value={f[k]} onChange={set(k)} />)}
+            </div>
+          ) : GROUPS.map((g) => (
             <fieldset key={g.title} className="border-t pt-4">
               <legend className="sr-only">{g.title}</legend>
               <div className="mb-3">
@@ -186,18 +224,32 @@ export function TeamDefaultsPanel({ teamId, onSaved }: { teamId: string; onSaved
             </fieldset>
           ))}
 
-          <RevenueRuler values={f} />
+          {!only && <RevenueRuler values={f} />}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
             <p className={cn("text-xs", over ? "text-destructive" : "text-muted-foreground")}>
-              {over ? "Impostos, custos, rateio e meta somam 100% ou mais. Reduza algum valor para salvar." : "Percentuais entre 0 e 99,99%. Nada é alterado em projetos já criados."}
+              {over ? "Impostos, custos, rateio e meta somam 100% ou mais. Reduza algum valor para salvar." : only ? "Vale para todos os projetos a partir do mês escolhido. Meses já fechados não mudam." : "Percentuais entre 0 e 99,99%. Nada é alterado em projetos já criados."}
             </p>
             <Button type="submit" size="sm" className="h-9 px-5" disabled={busy}>Salvar</Button>
           </div>
         </form>
 
         {rows.isError && <p className="text-destructive text-xs">Não foi possível carregar os valores padrão.</p>}
-        {(rows.data ?? []).length > 0 && (
+        {only && list.length > 0 && only.map((k) => (
+          <div key={k} className="border-t pt-4">
+            <OpsLabel>Histórico · {LABELS[k]}</OpsLabel>
+            <ul className="mt-2 divide-y rounded-lg border">
+              {fieldHistory(list, (r) => Number(r[COLUMN[k]])).map((h) => (
+                <li key={h.valid_from} className="flex items-center justify-between gap-3 px-3 py-2">
+                  <span className="font-ops-label text-[11px] tabular-nums">desde {h.valid_from.substring(0, 7).split("-").reverse().join("/")}</span>
+                  <span className="tabular-nums font-medium">{formatPct(h.value)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1.5 text-xs text-muted-foreground">Para corrigir um valor, salve de novo escolhendo o mesmo mês.</p>
+          </div>
+        ))}
+        {!only && (rows.data ?? []).length > 0 && (
           <div className="border-t pt-4">
             <OpsLabel>Histórico por vigência</OpsLabel>
             <ul className="mt-2 divide-y rounded-lg border">

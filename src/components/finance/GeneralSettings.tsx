@@ -11,11 +11,15 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TeamDefaultsPanel, type SavedDefaults } from "@/components/finance/TeamDefaultsPanel";
 import { formatPct } from "@/lib/finance/engine";
-import { useFinancePresets, type FinancePreset } from "@/hooks/useFinancePresets";
+import { syncTeamDefaultPreset, useFinancePresets, type FinancePreset } from "@/hooks/useFinancePresets";
 import { OpsLabel } from "@/components/ops/OpsParts";
 import { ContractTypesPanel } from "@/components/finance/ContractTypesPanel";
 
-const TEAM_PRESET = "Padrão da equipe";
+/**
+ * Decisão da reunião de 15/12/2026: Configurações Gerais mostra só o imposto. Perfis de configuração,
+ * tipos de contrato, meta e desconto ficam ocultos (valores salvos continuam valendo); custos variáveis foram para a aba Custos.
+ */
+const SHOW_ADVANCED = false;
 
 const FIELDS = [
   { k: "tax_rate", label: "Impostos %" },
@@ -61,12 +65,7 @@ export function GeneralSettings({ teamId, canEdit }: { teamId: string; canEdit: 
 
   /** Salvar os valores padrão também cria/atualiza o perfil "Padrão da equipe". */
   const syncTeamPreset = async (v: SavedDefaults) => {
-    const { data: found } = await supabase.from("finance_config_presets").select("id").eq("team_id", teamId).eq("name", TEAM_PRESET).is("archived_at", null).maybeSingle();
-    const hasDefault = (presets.data ?? []).some((x) => x.is_default);
-    const { error } = found
-      ? await supabase.from("finance_config_presets").update({ ...v, updated_at: new Date().toISOString() }).eq("id", found.id)
-      : await supabase.from("finance_config_presets").insert({ ...v, team_id: teamId, name: TEAM_PRESET, description: "Valores padrão da equipe", created_by: user!.id, is_default: !hasDefault });
-    if (error) fail();
+    if (await syncTeamDefaultPreset(teamId, user!.id, v)) fail();
     refresh();
   };
 
@@ -85,7 +84,13 @@ export function GeneralSettings({ teamId, canEdit }: { teamId: string; canEdit: 
 
   return (
     <div className="space-y-4">
-      <section className="rounded-xl border bg-card">
+      <fieldset disabled={!canEdit} className="min-w-0">
+        <TeamDefaultsPanel teamId={teamId} onSaved={syncTeamPreset} only={["tax"]}
+          heading={{ label: "Vale para todos os projetos", title: "Imposto", description: "Percentual descontado do faturamento de todos os projetos para chegar à receita líquida. Cada alteração vale a partir do mês escolhido." }} />
+      </fieldset>
+      {!canEdit && <p className="text-xs text-muted-foreground">Somente o gestor financeiro pode alterar estas configurações.</p>}
+
+      {SHOW_ADVANCED && <section className="rounded-xl border bg-card">
         <header className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
           <div>
             <OpsLabel>Ao criar um projeto</OpsLabel>
@@ -121,14 +126,9 @@ export function GeneralSettings({ teamId, canEdit }: { teamId: string; canEdit: 
             </article>
           ))}
         </div>
-      </section>
+      </section>}
 
-      <ContractTypesPanel teamId={teamId} canEdit={canEdit} />
-
-      <fieldset disabled={!canEdit} className="min-w-0">
-        <TeamDefaultsPanel teamId={teamId} onSaved={syncTeamPreset} />
-      </fieldset>
-      {!canEdit && <p className="text-xs text-muted-foreground">Somente o gestor financeiro pode alterar estas configurações.</p>}
+      {SHOW_ADVANCED && <ContractTypesPanel teamId={teamId} canEdit={canEdit} />}
 
       <Dialog open={!!draft} onOpenChange={(o) => !o && setDraft(null)}>
         <DialogContent className="sm:max-w-[440px]">
