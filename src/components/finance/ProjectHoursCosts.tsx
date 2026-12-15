@@ -1,13 +1,18 @@
 import { downloadFinancePdf } from "@/lib/finance/pdfExport";
 import { MonthField } from "@/components/ops/MonthField";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { brDate, exitDateError } from "@/lib/finance/financePeople";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OpsLabel } from "@/components/ops/OpsParts";
-import { AlertTriangle, CheckCircle2, CircleDot, RotateCw, Scissors, Timer, Copy } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDot, RotateCw, Scissors, Timer, Copy, UserMinus } from "lucide-react";
 import { ExportReportButton } from "@/components/finance/ExportReportButton";
 import { cn } from "@/lib/utils";
 import { useProjectFinanceOverview } from "@/components/finance/ProjectFinanceSummary";
@@ -27,6 +32,30 @@ export function useProjectExclusivity(projectId: string) {
       const { data, error } = await (supabase.from("project_members") as any).select("user_id, exclusive_from, exclusive_note").eq("project_id", projectId).eq("is_exclusive", true);
       if (error) throw error;
       return new Map((data ?? []).map((r: any) => [r.user_id, { from: String(r.exclusive_from), note: r.exclusive_note }]));
+    },
+  });
+}
+export type Roster = { members: Set<string>; exits: Map<string, { leftOn: string; reason: string | null }>; endedOn: string | null };
+/** Integrantes atuais, quem já saiu e a data em que o projeto foi encerrado (sugestão para a saída). */
+export function useProjectRoster(projectId: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["project-staff", "roster", projectId, user?.id],
+    enabled: !!user && !!projectId,
+    queryFn: async (): Promise<Roster> => {
+      const [m, e, h] = await Promise.all([
+        supabase.from("project_members").select("user_id").eq("project_id", projectId),
+        supabase.from("project_member_exits").select("user_id, left_on, reason").eq("project_id", projectId),
+        supabase.from("project_status_history").select("effective_at").eq("project_id", projectId).eq("status", "inactive").order("effective_at", { ascending: false }).limit(1),
+      ]);
+      if (m.error) throw m.error;
+      if (e.error) throw e.error;
+      const ended = h.data?.[0]?.effective_at;
+      return {
+        members: new Set((m.data ?? []).map((r) => r.user_id)),
+        exits: new Map((e.data ?? []).map((r) => [r.user_id, { leftOn: r.left_on, reason: r.reason }])),
+        endedOn: ended ? new Date(ended).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) : null,
+      };
     },
   });
 }
@@ -60,13 +89,15 @@ function Cell({ label, value, note, warn }: { label: string; value: string; note
   );
 }
 
-export function ProjectHoursCosts({ projectId, canExport }: { projectId: string; canExport?: boolean }) {
+export function ProjectHoursCosts({ projectId, canExport, canRemove }: { projectId: string; canExport?: boolean; canRemove?: boolean }) {
   const [month, setMonth] = useState(new Date().toISOString().substring(0, 7));
   const competence = `${month}-01`;
   const q = useProjectHoursCosts(projectId, competence);
   const r = q.data;
   const s = r?.summary;
   const ex = useProjectExclusivity(projectId).data ?? new Map();
+  const roster = useProjectRoster(projectId).data;
+  const [removing, setRemoving] = useState<{ userId: string; name: string } | null>(null);
   const fin = useProjectFinanceOverview(projectId, month);
   const finR = fin.data && fin.data.length ? projectResult(fin.data) : null;
   const tax = finR ? Number(finR.tax) : 0;
@@ -108,7 +139,13 @@ export function ProjectHoursCosts({ projectId, canExport }: { projectId: string;
             <Cell label="Horas sem projeto" value={fmtHours(s.pending_hours)} note="Na equipe, aguardando destino" warn={s.pending_hours > 0} />
           </section>
 
-          <TeamTable r={r} ex={ex} month={month} />
+          {canRemove && (
+            <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              Projeto encerrado: retire do projeto quem não deve mais contar no custo. O custo vale até o mês da saída; os meses anteriores não mudam.
+            </p>
+          )}
+          <TeamTable r={r} ex={ex} month={month} roster={roster} onRemove={canRemove ? setRemoving : undefined} />
+          {removing && <RemoveMemberDialog projectId={projectId} person={removing} suggested={roster?.endedOn ?? null} onClose={() => setRemoving(null)} />}
 
           <div className="grid gap-3 md:grid-cols-2">
             <div className="rounded-lg border p-3 text-sm">
@@ -211,7 +248,58 @@ function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 }
 
-function TeamTable({ r, ex, month }: { r: HoursCostsReport; ex: Exclusivity; month: string }) {
+function RemoveMemberDialog({ projectId, person, suggested, onClose }: { projectId: string; person: { userId: string; name: string }; suggested: string | null; onClose: () => void }) {
+  const qc = useQueryClient();
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const [date, setDate] = useState(suggested && suggested <= today ? suggested : today);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const err = exitDateError(date, today);
+  const save = async () => {
+    if (err) return;
+    setBusy(true);
+    const { error } = await supabase.rpc("finance_remove_project_member", { _project_id: projectId, _user_id: person.userId, _left_on: date, _reason: reason || null });
+    setBusy(false);
+    if (error) {
+      const m = String(error.message ?? "");
+      toast.error(m.includes("FORBIDDEN") ? "Só o gestor financeiro ou quem criou o projeto pode remover pessoas"
+        : m.includes("PROJECT_ACTIVE") ? "Só dá para remover com data de saída em projeto inativo"
+        : m.includes("INVALID_DATE") ? "A data de saída não pode ser futura nem anterior à criação do projeto"
+        : m.includes("NOT_MEMBER") ? "Essa pessoa já não está no projeto" : "Não foi possível remover a pessoa");
+      return;
+    }
+    toast.success(`${person.name} saiu do projeto em ${brDate(date)}`);
+    qc.invalidateQueries();
+    onClose();
+  };
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="sm:max-w-[420px]">
+        <DialogHeader>
+          <DialogTitle>Remover {person.name} do projeto</DialogTitle>
+          <DialogDescription>O custo desta pessoa conta neste projeto até o mês da saída e deixa de contar depois. Ela continua na equipe e nos outros projetos.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="exit-date">Data de saída</Label>
+            <Input id="exit-date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
+            {err && <p role="alert" className="text-xs text-destructive">{err === "FUTURE" ? "A data de saída não pode ser futura." : "Informe a data de saída."}</p>}
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="exit-reason">Motivo (opcional)</Label>
+            <Input id="exit-reason" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: projeto encerrado" />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button variant="destructive" disabled={busy || !!err} onClick={save}>{busy ? "Removendo..." : "Remover do projeto"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TeamTable({ r, ex, month, roster, onRemove }: { r: HoursCostsReport; ex: Exclusivity; month: string; roster?: Roster; onRemove?: (p: { userId: string; name: string }) => void }) {
   if (!r.can_see_people) return <p className="text-xs text-muted-foreground">Valores por pessoa ficam visíveis só para quem tem acesso a custos individuais.</p>;
   const people = r.people ?? [];
   if (people.length === 0) return <p className="text-sm text-muted-foreground">Nenhum integrante com horas previstas neste projeto no mês.</p>;
@@ -251,6 +339,13 @@ function TeamTable({ r, ex, month }: { r: HoursCostsReport; ex: Exclusivity; mon
                           className={cn("ml-1.5 rounded-full px-1.5 py-px text-[10px] font-semibold", d === "Exclusivo" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>
                           {d}{e && d === "Exclusivo" ? ` desde ${mmyy(e.from)}` : ""}</span>); })()}
                   </p>
+                  {roster?.exits.has(p.user_id) && !roster.members.has(p.user_id) && (
+                    <span className="mt-0.5 mr-1 inline-block rounded-full bg-muted px-1.5 py-px text-[10px] font-semibold text-muted-foreground" title={roster.exits.get(p.user_id)!.reason ?? undefined}>
+                      Saiu em {brDate(roster.exits.get(p.user_id)!.leftOn)}</span>)}
+                  {onRemove && roster?.members.has(p.user_id) && (
+                    <button type="button" onClick={() => onRemove({ userId: p.user_id, name: p.name })}
+                      className="mt-0.5 mr-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-px text-[11px] font-medium text-muted-foreground hover:border-destructive/50 hover:text-destructive">
+                      <UserMinus className="h-3 w-3" />Remover do projeto</button>)}
                   {p.missing_cost && <span className="mt-0.5 inline-block rounded-full bg-destructive/10 px-1.5 py-px text-[10px] font-semibold text-destructive">Sem custo cadastrado</span>}
                   {dedicationLabel(ex, p.user_id, month, planned) === "Compartilhado" && (p.projects_count ?? 0) > 1 && (
                     <p className="truncate text-[11px] text-muted-foreground" title={`Custo dividido igualmente entre ${p.projects_count} projetos`}>

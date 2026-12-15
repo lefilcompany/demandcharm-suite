@@ -1,0 +1,27 @@
+import { describe, it, expect } from "vitest";
+import { showsInFinance, canRemoveFromProject, exitDateError, countsInMonth } from "./financePeople";
+
+describe("pessoas no financeiro", () => {
+  it("externos do cliente saem do financeiro; internos e prestadores ficam", () => {
+    expect(showsInFinance("client_external")).toBe(false);
+    expect(showsInFinance("internal")).toBe(true);
+    expect(showsInFinance("contractor")).toBe(true);
+    expect(showsInFinance(null)).toBe(true);
+  });
+  it("só quem gerencia o projeto remove pessoas, e só de projeto encerrado", () => {
+    expect(canRemoveFromProject("inactive", true)).toBe(true);
+    expect(canRemoveFromProject("active", true)).toBe(false);
+    expect(canRemoveFromProject("inactive", false)).toBe(false);
+  });
+  it("a data de saída é obrigatória e não pode ser futura", () => {
+    expect(exitDateError("", "2026-12-15")).toBe("REQUIRED");
+    expect(exitDateError("2026-12-16", "2026-12-15")).toBe("FUTURE");
+    expect(exitDateError("2026-12-15", "2026-12-15")).toBeNull();
+    expect(exitDateError("2026-10-31", "2026-12-15")).toBeNull();
+  });
+  it("o custo conta até o mês da saída e para depois", () => {
+    expect(countsInMonth("2026-10-31", "2026-09")).toBe(true);
+    expect(countsInMonth("2026-10-31", "2026-10")).toBe(true);
+    expect(countsInMonth("2026-10-31", "2026-11")).toBe(false);
+  });
+});

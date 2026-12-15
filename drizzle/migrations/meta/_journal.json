@@ -750,6 +750,13 @@
       "when": 1797349315869,
       "tag": "0106_project_validity_and_client_contract_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1797349762478,
+      "tag": "0107_project_member_exits_and_externals_out_of_finance",
+      "breakpoints": true
     }
   ]
 }

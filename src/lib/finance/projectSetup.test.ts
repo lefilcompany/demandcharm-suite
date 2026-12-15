@@ -77,4 +77,9 @@ describe("vigência do projeto", () => {
     expect(validateValidity("2026-01-01", "2026-12-31")).toBeNull();
     expect(validateValidity(null, null)).toBeNull();
   });
+  it("projeto encerrado sem pessoas não fica pendente por falta de alocação", () => {
+    const base = { finance_enabled: true, has_revenue: true, is_pro_bono: false, staff: 0 };
+    expect(setupIssues({ ...base, status: "active" })).toContain("no_staff");
+    expect(setupIssues({ ...base, status: "inactive" })).not.toContain("no_staff");
+  });
 });

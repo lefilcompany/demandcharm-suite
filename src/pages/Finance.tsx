@@ -18,6 +18,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, ResponsiveContainer, Toolti
 import { Calculator, CalendarCheck, Info, LayoutDashboard, Lock, PieChart, RefreshCw, Receipt, Users, Wallet } from "lucide-react";
 import { useSelectedTeam } from "@/contexts/TeamContext";
 import { useBoards } from "@/hooks/useBoards";
+import { showsInFinance } from "@/lib/finance/financePeople";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { useFinanceAccess, useFinanceOverview, useFinanceAllocation, useFinancePeople, OverviewRow } from "@/hooks/useFinance";
 import { CostsProductivity } from "@/components/finance/CostsProductivity";
@@ -222,7 +223,7 @@ export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: 
     );
   }
 
-  const memberList = members.map((m: any) => ({ user_id: m.user_id, name: m.profile?.full_name ?? "Usuário" }));
+  const memberList = members.filter((m: any) => showsInFinance(m.member_kind)).map((m: any) => ({ user_id: m.user_id, name: m.profile?.full_name ?? "Usuário" }));
   const isOwnerOrAdmin = !!fin.access?.is_global_admin || !!fin.access?.is_team_owner;
   const detailRow = perBoard.find((b) => b.boardId === detail);
   const detailAlloc = (alloc.data ?? []).filter((a) => a.board_id === detail);

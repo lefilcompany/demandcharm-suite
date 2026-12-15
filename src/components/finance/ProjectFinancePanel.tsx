@@ -6,6 +6,7 @@ import { PlanVsActual } from "./PlanVsActual";
 import { cn } from "@/lib/utils";
 import { useCanManageFinance, useProjectBoards } from "@/hooks/useProjectFinance";
 import { ProjectHoursCosts } from "./ProjectHoursCosts";
+import { canRemoveFromProject } from "@/lib/finance/financePeople";
 import { ProjectRevenue } from "./ProjectRevenue";
 import { ProjectScenarioProposal } from "./ProjectScenarioProposal";
 import { useQuery } from "@tanstack/react-query";
@@ -27,7 +28,7 @@ const SECTIONS = [
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["v"];
 
-export function ProjectFinancePanel({ projectId, teamId }: { projectId: string; teamId: string | null }) {
+export function ProjectFinancePanel({ projectId, teamId, status, canManageProject }: { projectId: string; teamId: string | null; status?: string; canManageProject?: boolean }) {
   const competence = `${new Date().toISOString().substring(0, 7)}-01`;
   const { data: canManage } = useCanManageFinance(teamId);
   const fin = useFinanceAccess(teamId);
@@ -142,7 +143,7 @@ export function ProjectFinancePanel({ projectId, teamId }: { projectId: string; 
             {v === "direct" && <ProjectDirectCosts projectId={projectId} teamId={teamId} canManage={!!canManage} from={from} to={to} filter={costFilter} onFilter={setCostFilter} />}
             {v === "planVsActual" && <PlanVsActual teamId={teamId} projectId={projectId} from={from} to={to} />}
             {v === "revenue" && <ProjectRevenue projectId={projectId} teamId={teamId} canManage={!!canManage} />}
-            {v === "hours" && <ProjectHoursCosts projectId={projectId} canExport={!!canManage} />}
+            {v === "hours" && <ProjectHoursCosts projectId={projectId} canExport={!!canManage} canRemove={canRemoveFromProject(status, !!canManageProject)} />}
             {v === "target" && <ProjectMarginTarget projectId={projectId} teamId={teamId} canEdit={!!canManage} />}
             {v === "price" && proposal.data && <ProjectScenarioProposal scenario={proposal.data} />}
           </section>

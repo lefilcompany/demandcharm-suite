@@ -4411,6 +4411,58 @@ export type Database = {
           },
         ]
       }
+      project_member_exits: {
+        Row: {
+          exclusive_from: string | null
+          left_on: string
+          project_id: string
+          reason: string | null
+          removed_at: string
+          removed_by: string | null
+          team_id: string
+          user_id: string
+          was_exclusive: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          exclusive_from?: string | null
+          left_on: string
+          project_id: string
+          reason?: string | null
+          removed_at?: string
+          removed_by?: string | null
+          team_id: string
+          user_id: string
+          was_exclusive?: boolean
+        }
+        Update: {
+          exclusive_from?: string | null
+          left_on?: string
+          project_id?: string
+          reason?: string | null
+          removed_at?: string
+          removed_by?: string | null
+          team_id?: string
+          user_id?: string
+          was_exclusive?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_member_exits_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_member_exits_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_members: {
         Row: {
           added_at: string
@@ -6556,6 +6608,15 @@ export type Database = {
       finance_reattribute_demand_all_months: {
         Args: { _demand_id: string }
         Returns: undefined
+      }
+      finance_remove_project_member: {
+        Args: {
+          _left_on?: string
+          _project_id: string
+          _reason?: string
+          _user_id: string
+        }
+        Returns: string
       }
       finance_team_hourly_cost: {
         Args: { _month: string; _team_id: string }

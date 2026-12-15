@@ -37,11 +37,12 @@ export function contractState(row: Pick<ProjectSetupRow, "contract_end" | "valid
 }
 
 /** O que falta para o projeto ter números no painel. Pró-bono não precisa de faturamento. */
-export function setupIssues(row: Pick<ProjectSetupRow, "finance_enabled" | "has_revenue" | "is_pro_bono" | "staff">): SetupIssue[] {
+export function setupIssues(row: Pick<ProjectSetupRow, "finance_enabled" | "has_revenue" | "is_pro_bono" | "staff"> & { status?: string }): SetupIssue[] {
   const out: SetupIssue[] = [];
   if (!row.finance_enabled) out.push("finance_off");
   if (!row.has_revenue && !row.is_pro_bono) out.push("no_contract");
-  if (!(Number(row.staff) > 0)) out.push("no_staff");
+  // Projeto encerrado pode ficar sem ninguém: as pessoas são retiradas do centro de custo.
+  if (!(Number(row.staff) > 0) && row.status !== "inactive") out.push("no_staff");
   return out;
 }
 

@@ -1,3 +1,4 @@
+import { showsInFinance } from "@/lib/finance/financePeople";
 import { PersonCostEditor } from "@/components/finance/PersonCostEditor";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -25,9 +26,10 @@ export function CostsProductivity({ rows, detailed, isLoading, isError, onRetry,
     queryKey: ["finance-team-members", teamId, user?.id],
     enabled: !!teamId && !!user && detailed,
     queryFn: async () => {
-      const { data: tm, error } = await supabase.from("team_members").select("user_id").eq("team_id", teamId!);
+      const { data: tm, error } = await supabase.from("team_members").select("user_id, member_kind").eq("team_id", teamId!);
       if (error) throw error;
-      const ids = (tm ?? []).map((r) => r.user_id);
+      // Externos do cliente não entram no financeiro (decisão de 15/12/2026).
+      const ids = (tm ?? []).filter((r) => showsInFinance(r.member_kind)).map((r) => r.user_id);
       if (!ids.length) return [] as { id: string; name: string }[];
       const { data: pf, error: e2 } = await supabase.from("profiles").select("id, full_name").in("id", ids);
       if (e2) throw e2;

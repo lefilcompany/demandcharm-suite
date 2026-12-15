@@ -73,7 +73,7 @@ export default function ProjectFinance() {
         </button>
       </div>
 
-      <ProjectFinancePanel projectId={folder.id} teamId={currentTeamId} />
+      <ProjectFinancePanel projectId={folder.id} teamId={currentTeamId} status={folder.status} canManageProject={!!folder.can_manage} />
     </div>
   );
 }
