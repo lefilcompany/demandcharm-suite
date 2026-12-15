@@ -7071,6 +7071,13 @@ export type Database = {
       }
       join_board_via_share_token: { Args: { p_token: string }; Returns: Json }
       join_team_with_code: { Args: { p_code: string }; Returns: string }
+      list_project_client_options: {
+        Args: { _team_id: string }
+        Returns: {
+          id: string
+          name: string
+        }[]
+      }
       match_board_documents: {
         Args: {
           p_board_id: string

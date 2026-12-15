@@ -213,7 +213,7 @@ export function useCreateFolder() {
   return useMutation({
     mutationFn: async (params: {
       name: string; color: string; team_id: string; created_by: string; board_id?: string | null;
-      staff?: { performanceId: string; userIds: string[]; presetId?: string | null; proBono?: boolean; importPayload?: unknown };
+      staff?: { performanceId: string; userIds: string[]; presetId?: string | null; proBono?: boolean; importPayload?: unknown; clientId?: string | null };
     }) => {
       const { board_id, staff, ...base } = params;
       const { data, error } = await supabase
@@ -243,6 +243,13 @@ export function useCreateFolder() {
         }
       }
 
+      // Cliente escolhido na criação (opcional): se o vínculo falhar, o projeto fica e o usuário é avisado.
+      let clientFailed = false;
+      if (data?.id && staff?.clientId) {
+        const { error: ce } = await (supabase as any).rpc("set_project_client", { _project_id: data.id, _client_id: staff.clientId });
+        if (ce) clientFailed = true;
+      }
+
       // Importação de arquivo: grava tudo numa operação só; se falhar, o projeto fica e o usuário é avisado.
       let imported: any = null;
       let importFailed: string | null = null;
@@ -261,7 +268,7 @@ export function useCreateFolder() {
           linkFailed = true;
         }
       }
-      return { ...(data as any), __linked: linked, __linkFailed: linkFailed, __imported: imported, __importFailed: importFailed };
+      return { ...(data as any), __linked: linked, __linkFailed: linkFailed, __imported: imported, __importFailed: importFailed, __clientFailed: clientFailed };
     },
     onSuccess: (data: any) => {
       qc.invalidateQueries({ queryKey: ["demand-folders"] });
@@ -269,6 +276,11 @@ export function useCreateFolder() {
         qc.invalidateQueries({ queryKey: ["folder-demand-ids", data.id] });
         // E-mail para o dono e os gestores financeiros: o faturamento do projeto precisa ser configurado.
         void notifyProjectCreatedEmail({ projectId: data.id, projectName: String(data.name ?? "") });
+      }
+      if (data?.__clientFailed) {
+        toast.warning("Projeto criado, mas o cliente não foi vinculado. O vínculo pode ser feito em Painel Financeiro › Clientes.");
+      } else {
+        for (const key of ["finance-client-projects", "client-finance", "team-projects-setup"]) qc.invalidateQueries({ queryKey: [key] });
       }
       if (data?.__importFailed) {
         toast.warning(data.__importFailed.includes("PERIOD_CLOSED")

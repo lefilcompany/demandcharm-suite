@@ -8,6 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ColorPicker } from "@/components/ColorPicker";
 import { supabase } from "@/integrations/supabase/client";
 import { useFinancePresets } from "@/hooks/useFinancePresets";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/lib/auth";
 import { useTeamPerformances, useTeamPerformanceStaff } from "@/hooks/useTeamPositions";
 import { useCanManageFinance } from "@/hooks/useProjectFinance";
 import { useClosingHistory } from "@/hooks/useFinance";
@@ -18,6 +20,8 @@ export interface ProjectStaff {
   userIds: string[];
   presetId?: string | null;
   proBono?: boolean;
+  /** Cliente escolhido na criação (opcional). */
+  clientId?: string | null;
   /** Dados revisados do arquivo importado; gravados logo após criar o projeto. */
   importPayload?: ImportPayload | null;
 }
@@ -78,8 +82,20 @@ export function CreateFolderDialog({
   const [presetId, setPresetId] = useState("");
   const [proBono, setProBono] = useState(false);
   const [draft, setDraft] = useState<ImportDraft | null>(null);
-  useEffect(() => { if (open) { setPresetId(""); setProBono(false); setDraft(null); } }, [open]);
+  const [clientId, setClientId] = useState("");
+  useEffect(() => { if (open) { setPresetId(""); setProBono(false); setDraft(null); setClientId(""); } }, [open]);
   const { data: canImport } = useCanManageFinance(needsStaff ? teamId! : null);
+  // Quem cria o projeto vê só o nome dos clientes ativos e pode vincular o primeiro cliente.
+  const { user } = useAuth();
+  const { data: clients = [], isLoading: clientsLoading } = useQuery({
+    queryKey: ["project-client-options", teamId, user?.id],
+    enabled: needsStaff && !!user && open,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("list_project_client_options", { _team_id: teamId });
+      if (error) throw error;
+      return (data ?? []) as { id: string; name: string }[];
+    },
+  });
   const closingQ = useClosingHistory(needsStaff ? teamId! : null, !!draft);
   const effectivePreset = presetId || presets.find((p) => p.is_default)?.id || "";
   const canSubmit = !!name.trim() && (!needsStaff || (!!performanceId && selected.size > 0));
@@ -87,7 +103,7 @@ export function CreateFolderDialog({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    onConfirm(name.trim(), color, needsStaff ? { performanceId, userIds: [...selected], presetId: effectivePreset || null, proBono,
+    onConfirm(name.trim(), color, needsStaff ? { performanceId, userIds: [...selected], presetId: effectivePreset || null, proBono, clientId: clientId || null,
       importPayload: draft ? buildPayload(draft, (closingQ.data?.periods ?? []).map((p: any) => String(p.competence)), !!effectivePreset).payload : null } : undefined);
     onOpenChange(false);
   };
@@ -132,6 +148,22 @@ export function CreateFolderDialog({
                   {presets.map((p) => (<SelectItem key={p.id} value={p.id}>{p.name}{p.is_default ? " · padrão" : ""}</SelectItem>))}
                 </SelectContent>
               </Select>
+            </div>
+          )}
+
+          {needsStaff && (
+            <div className="space-y-2">
+              <Label>Cliente <span className="font-normal text-muted-foreground">(opcional)</span></Label>
+              <Select value={clientId || "none"} onValueChange={(v) => setClientId(v === "none" ? "" : v)} disabled={clients.length === 0}>
+                <SelectTrigger aria-label="Cliente"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Sem cliente</SelectItem>
+                  {clients.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>))}
+                </SelectContent>
+              </Select>
+              {!clientsLoading && clients.length === 0 && (
+                <p className="text-xs text-muted-foreground">Nenhum cliente cadastrado. Os clientes são cadastrados em Painel Financeiro › Clientes.</p>
+              )}
             </div>
           )}
 

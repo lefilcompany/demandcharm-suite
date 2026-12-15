@@ -8,6 +8,7 @@
 - [x] Etapa 5 — Pessoas no centro de custo: gestor financeiro (ou quem criou o projeto) remove pessoas de projeto inativo com data de saída; custo conta até o mês da saída. Externos do cliente (Denise, Lucilene) saem só das listas do financeiro. Remoção testada na tela na LIMA TESTES com projeto de teste (apagado); a lista sem externos não foi conferida na LeFil.
 - [ ] Etapa 6 — Publicar o hub para revisão da Ana. Aguarda confirmar qual projeto é o hub.
 - [x] Extra: performance do projeto editável por dono e gestor financeiro, em Adicionar Participantes, com histórico da troca
+- [x] Extra: campo Cliente (opcional) na criação do projeto; quem cria vincula o primeiro cliente
 
 ## Reorganização da tela de resultado
 - [x] Reordenar DRE do projeto e Sumário, com margens em linhas próprias e custos diretos agrupados sem perda de detalhamento.
