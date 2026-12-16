@@ -209,6 +209,9 @@ export function ProjectHoursCosts({ projectId, canExport, canRemove }: { project
                   </span>
                 </li>
               </ul>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Timer ligado por mais de 24 horas seguidas conta no máximo a jornada do dia em cada dia em que ficou ligado (8 h de segunda a sexta para quem não tem horário cadastrado).
+              </p>
             </div>
             <div className="rounded-lg border p-3 text-sm">
               <OpsLabel className="text-muted-foreground">Despesas do mês</OpsLabel>

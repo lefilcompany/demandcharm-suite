@@ -6218,6 +6218,16 @@ export type Database = {
         Args: { _comp: string; _project_id: string }
         Returns: number
       }
+      _finance_project_hours: {
+        Args: { _from: string; _team_id: string; _to: string }
+        Returns: {
+          board_id: string
+          competence: string
+          demand_id: string
+          hours: number
+          project_id: string
+        }[]
+      }
       _finance_project_month: {
         Args: { _competence: string; _project_id: string }
         Returns: Json

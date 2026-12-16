@@ -1,11 +1,27 @@
 // Pure mirror of SQL `_finance_time_slices` + display helpers for project hours/costs.
 // Rules: hours belong to the month they were worked (America/Sao_Paulo); overlapping
-// timers of the same person count once (shared equally between entries).
+// timers of the same person count once (shared equally between entries). An entry left on for
+// more than 24 h in a row counts at most the person's workday on each day it was on.
 
 export interface RawEntry { id: string; userId: string; start: number; end: number | null }
 export interface Slice { id: string; userId: string; hours: number; rawHours: number; split: boolean; running: boolean; overlapped: boolean }
 
 const H = 3_600_000;
+const SP = 3 * H; // São Paulo = UTC-3, no DST
+
+/** Hours a person works on a weekday (0 = Sunday). Default: 8 h Monday to Friday. */
+export type DailyLimit = (userId: string, weekday: number) => number;
+export const defaultDailyLimit: DailyLimit = (_u, wd) => (wd >= 1 && wd <= 5 ? 8 : 0);
+
+/** Cap (ms) of a clipped interval: per São Paulo day, at most that day's workday. */
+function dailyCap(userId: string, s: number, f: number, limit: DailyLimit): number {
+  let total = 0;
+  for (let d = Math.floor((s - SP) / (24 * H)) * 24 * H + SP; d < f; d += 24 * H) {
+    const overlap = Math.max(0, Math.min(f, d + 24 * H) - Math.max(s, d));
+    total += Math.min(overlap, limit(userId, new Date(d - SP).getUTCDay()) * H);
+  }
+  return total;
+}
 
 /** Month bounds in UTC ms for a competence "YYYY-MM-01" in São Paulo (UTC-3, no DST). */
 export function monthBounds(competence: string): [number, number] {
@@ -13,12 +29,12 @@ export function monthBounds(competence: string): [number, number] {
   return [Date.UTC(y, m - 1, 1, 3), Date.UTC(y, m, 1, 3)];
 }
 
-export function sliceEntries(entries: RawEntry[], competence: string, now = Date.now()): Slice[] {
+export function sliceEntries(entries: RawEntry[], competence: string, now = Date.now(), limit: DailyLimit = defaultDailyLimit): Slice[] {
   const [ms, me] = monthBounds(competence);
   const clipped = entries
     .map((e) => {
       const end = e.end ?? now;
-      return { ...e, s: Math.max(e.start, ms), f: Math.min(end, me), split: e.start < ms || end > me, running: e.end === null };
+      return { ...e, s: Math.max(e.start, ms), f: Math.min(end, me), split: e.start < ms || end > me, running: e.end === null, long: end - e.start > 24 * H };
     })
     .filter((e) => e.f > e.s);
   const share = new Map<string, number>();
@@ -37,7 +53,8 @@ export function sliceEntries(entries: RawEntry[], competence: string, now = Date
     }
   }
   return clipped.map((e) => ({
-    id: e.id, userId: e.userId, hours: (share.get(e.id) ?? 0) / H, rawHours: (e.f - e.s) / H,
+    id: e.id, userId: e.userId,
+    hours: (e.long ? Math.min(share.get(e.id) ?? 0, dailyCap(e.userId, e.s, e.f, limit)) : share.get(e.id) ?? 0) / H, rawHours: (e.f - e.s) / H,
     split: e.split, running: e.running, overlapped: over.has(e.id),
   }));
 }

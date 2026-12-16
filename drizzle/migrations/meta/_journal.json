@@ -778,6 +778,20 @@
       "when": 1797418492506,
       "tag": "0110_project_board_links_ui",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1797419281474,
+      "tag": "0111_finance_hours_single_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1797419365692,
+      "tag": "0112_finance_time_slices_daily_cap",
+      "breakpoints": true
     }
   ]
 }

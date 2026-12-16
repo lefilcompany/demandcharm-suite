@@ -41,6 +41,29 @@ describe("sliceEntries", () => {
   });
 });
 
+describe("timers ligados por mais de 24 h", () => {
+  it("conta no máximo 8 h por dia útil e nada no fim de semana", () => {
+    // sexta 04/dez 09h até segunda 07/dez 09h: sexta 8 h, sábado e domingo 0, segunda 8 h
+    const e = [{ id: "a", userId: "u", start: t("2026-12-04T09:00:00-03:00"), end: t("2026-12-07T09:00:00-03:00") }];
+    const s = sliceEntries(e, "2026-12-01");
+    expect(s[0].hours).toBeCloseTo(16);
+    expect(s[0].rawHours).toBeCloseTo(72);
+  });
+  it("usa a jornada cadastrada da pessoa", () => {
+    const e = [{ id: "a", userId: "u", start: t("2026-12-01T08:00:00-03:00"), end: t("2026-12-03T08:00:00-03:00") }];
+    expect(sliceEntries(e, "2026-12-01", undefined, () => 6)[0].hours).toBeCloseTo(18);
+  });
+  it("registro de até 24 h conta inteiro, mesmo acima da jornada", () => {
+    const e = [{ id: "a", userId: "u", start: t("2026-12-01T08:00:00-03:00"), end: t("2026-12-01T20:00:00-03:00") }];
+    expect(sliceEntries(e, "2026-12-01")[0].hours).toBeCloseTo(12);
+  });
+  it("timer esquecido que atravessa o mês limita cada mês pelos seus dias", () => {
+    const e = [{ id: "a", userId: "u", start: t("2026-11-30T09:00:00-03:00"), end: t("2026-12-02T09:00:00-03:00") }];
+    expect(sliceEntries(e, "2026-11-01")[0].hours).toBeCloseTo(8);
+    expect(sliceEntries(e, "2026-12-01")[0].hours).toBeCloseTo(16);
+  });
+});
+
 describe("personCost", () => {
   it("pessoa com horas e sem custo/hora fica faltante, não zero", () => {
     expect(personCost(4, null)).toBeNull();
