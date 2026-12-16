@@ -48,6 +48,17 @@ describe("demanda 01 — o resultado respeita o período", () => {
   });
 });
 
+describe("demanda 04 — pró-bono sem receita ou lucro indevido", () => {
+  it("R$ 5.000 de equipe gera resultado de −R$ 5.000, sem faturamento nem impostos", () => {
+    const r = projectResult([m({ gross: 0, tax: 0, team_cost: 5000 })], { proBono: true });
+    expect(r.gross).toBe(0);
+    expect(r.tax).toBe(0);
+    expect(r.result).toBe(-5000);
+    expect(r.margin).toBeNull();
+    expect(r.status).toBe("investimento");
+  });
+});
+
 describe("demanda 02 — imposto sobre o faturamento do mês", () => {
   const months = splitContract(120000, "2026-01-01", 12, "months").map((p) => m({ competence: p.competence, gross: p.amount, tax: p.amount * 0.21 }));
   it("trimestre e ano são a soma dos meses, nunca 21% do valor global em um mês", () => {
