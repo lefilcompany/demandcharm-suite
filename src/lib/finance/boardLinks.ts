@@ -29,7 +29,21 @@ export type LinkError = "PERIOD_CLOSED" | "ALREADY_LINKED" | "NO_BOARD" | null;
 export function linkError(boardId: string, month: string, info: Pick<BoardLinksInfo, "last_closed" | "links">): LinkError {
   if (!boardId) return "NO_BOARD";
   if (info.last_closed && month <= ym(info.last_closed)) return "PERIOD_CLOSED";
-  if (info.links.some((l) => l.board_id === boardId && (!l.valid_to || ym(l.valid_to) >= month))) return "ALREADY_LINKED";
+  // Um vínculo encerrado ou que começa depois pode ser ajustado; só recusa quando o quadro já conta nesse mês.
+  if (info.links.some((l) => l.board_id === boardId && !l.valid_to && ym(l.valid_from) <= month)) return "ALREADY_LINKED";
+  return null;
+}
+
+/** Vínculo que começa depois do início do projeto: as horas anteriores não entram. */
+export const startsAfterProject = (l: Pick<BoardLink, "valid_from">, projectStart: string, lastClosed: string | null, todayISO: string) =>
+  ym(l.valid_from) > suggestedStart(projectStart, lastClosed, todayISO);
+
+export type RestartError = "PERIOD_CLOSED" | "NOT_EARLIER" | "EMPTY" | null;
+/** Alterar o início de um vínculo só antecipa: o mês novo precisa ser anterior ao atual e estar aberto. */
+export function restartError(month: string, validFrom: string, lastClosed: string | null): RestartError {
+  if (!month) return "EMPTY";
+  if (lastClosed && month <= ym(lastClosed)) return "PERIOD_CLOSED";
+  if (month >= ym(validFrom)) return "NOT_EARLIER";
   return null;
 }
 
@@ -58,6 +72,7 @@ const MESSAGES: Record<string, string> = {
   BEFORE_START: "A data não pode ser anterior ao início do vínculo.",
   FUTURE: "A data não pode ser futura.",
   EMPTY: "Informe a data.",
+  NOT_EARLIER: "Escolha um mês anterior ao início atual do vínculo.",
   NO_BOARD: "Escolha um quadro.",
 };
 /** Mensagem em português para um código de erro do banco ou da validação. */

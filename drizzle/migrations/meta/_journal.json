@@ -883,6 +883,13 @@
       "when": 1797431748339,
       "tag": "0125_alloc_status_per_project_month",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1797433353282,
+      "tag": "0126_board_link_start_from_project_start",
+      "breakpoints": true
     }
   ]
 }

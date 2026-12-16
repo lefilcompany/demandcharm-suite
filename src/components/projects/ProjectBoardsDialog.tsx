@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, Columns3, Link2, Link2Off, RotateCw } from "lucide-react";
+import { AlertTriangle, CalendarClock, Columns3, Link2, Link2Off, RotateCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { MonthField } from "@/components/ops/MonthField";
 import { cn } from "@/lib/utils";
 import {
-  REASON_LABEL, boardLinkMessage, groupPending, isOpenLink, linkError, suggestedStart, unlinkDateError,
+  REASON_LABEL, boardLinkMessage, groupPending, isOpenLink, linkError, restartError, startsAfterProject, suggestedStart, unlinkDateError,
   type BoardLink, type BoardLinksInfo, type PendingDemand,
 } from "@/lib/finance/boardLinks";
 
@@ -142,16 +142,19 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
   const [board, setBoard] = useState("");
   const [month, setMonth] = useState("");
   const [ending, setEnding] = useState<{ link: BoardLink; date: string } | null>(null);
+  const [restart, setRestart] = useState<{ link: BoardLink; month: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const t = today();
 
   useEffect(() => { if (info && !month) setMonth(suggestedStart(info.project_start, info.last_closed, t)); }, [info]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!open) { setBoard(""); setMonth(""); setEnding(null); } }, [open]);
+  useEffect(() => { if (!open) { setBoard(""); setMonth(""); setEnding(null); setRestart(null); } }, [open]);
 
   const active = (info?.links ?? []).filter((l) => isOpenLink(l, t));
   const past = (info?.links ?? []).filter((l) => !isOpenLink(l, t));
   const err = info && board ? linkError(board, month, info) : null;
   const endErr = ending ? unlinkDateError(ending.date, ending.link.valid_from, t) : null;
+  const restartErr = restart && info ? restartError(restart.month, restart.link.valid_from, info.last_closed) : null;
+  const projectFrom = info ? suggestedStart(info.project_start, info.last_closed, t) : "";
 
   const link = async () => {
     if (!info || !board || err) return;
@@ -161,6 +164,16 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
     if (error) { toast.error(boardLinkMessage(error.message)); return; }
     toast.success("Quadro vinculado", { description: `As horas desde ${mmyy(`${month}-01`)} passam a contar neste projeto.` });
     setBoard("");
+    invalidate();
+  };
+  const changeStart = async () => {
+    if (!restart || restartErr) return;
+    setBusy(true);
+    const { error } = await rpc("link_project_board", { _project_id: projectId, _board_id: restart.link.board_id, _valid_from: `${restart.month}-01` });
+    setBusy(false);
+    if (error) { toast.error(boardLinkMessage(error.message)); return; }
+    toast.success("Início do vínculo alterado", { description: `${restart.link.board_name} conta desde ${mmyy(`${restart.month}-01`)}.` });
+    setRestart(null);
     invalidate();
   };
   const unlink = async () => {
@@ -202,7 +215,7 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
             {!info.has_staff && (
               <p className="flex items-start gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-xs">
                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-                <span>Este projeto não tem participantes definidos. Enquanto for assim, o custo de pessoal considera os integrantes dos quadros vinculados.
+                <span>Este projeto não tem participantes definidos. Sem eles o projeto fica sem custo de pessoal; os quadros vinculados trazem apenas as horas.
                   {onEditStaff && info.can_manage && <button type="button" className="ml-1 font-medium underline underline-offset-2" onClick={onEditStaff}>Definir participantes</button>}</span>
               </p>
             )}
@@ -218,12 +231,36 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
                         <Columns3 className="h-4 w-4 text-muted-foreground" aria-hidden />
                         <span className="text-sm font-medium">{l.board_name}</span>
                         <span className="text-xs text-muted-foreground">desde {mmyy(l.valid_from)}{l.valid_to ? ` · até ${brDate(l.valid_to)}` : ""}</span>
-                        {info.can_manage && !l.valid_to && ending?.link.id !== l.id && (
-                          <Button size="sm" variant="ghost" className="ml-auto h-7 gap-1 px-2 text-xs text-muted-foreground" onClick={() => setEnding({ link: l, date: t })}>
-                            <Link2Off className="h-3.5 w-3.5" />Desvincular
-                          </Button>
+                        {info.can_manage && !l.valid_to && ending?.link.id !== l.id && restart?.link.id !== l.id && (
+                          <div className="ml-auto flex items-center gap-1">
+                            <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground" onClick={() => { setEnding(null); setRestart({ link: l, month: projectFrom < l.valid_from.substring(0, 7) ? projectFrom : "" }); }}>
+                              <CalendarClock className="h-3.5 w-3.5" />Alterar início
+                            </Button>
+                            <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground" onClick={() => { setRestart(null); setEnding({ link: l, date: t }); }}>
+                              <Link2Off className="h-3.5 w-3.5" />Desvincular
+                            </Button>
+                          </div>
                         )}
                       </div>
+                      {!l.valid_to && startsAfterProject(l, info.project_start, info.last_closed, t) && restart?.link.id !== l.id && (
+                        <p className="mt-1 flex items-start gap-1.5 text-xs text-primary">
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                          <span>O projeto conta desde {mmyy(`${projectFrom}-01`)}, mas as horas deste quadro só entram a partir de {mmyy(l.valid_from)}. As horas anteriores ficam sem projeto.</span>
+                        </p>
+                      )}
+                      {restart?.link.id === l.id && (
+                        <div className="mt-2 flex flex-wrap items-end gap-2 rounded-lg bg-muted/50 p-2.5">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Horas contam desde</Label>
+                            <MonthField aria-label="Novo início do vínculo" value={restart.month} onChange={(m) => setRestart({ link: l, month: m })} className="w-40" />
+                          </div>
+                          <Button size="sm" className="h-8" disabled={busy || !!restartErr} onClick={changeStart}>Salvar início</Button>
+                          <Button size="sm" variant="ghost" className="h-8" onClick={() => setRestart(null)}>Cancelar</Button>
+                          <p className={cn("w-full text-xs", restartErr && restart.month ? "text-destructive" : "text-muted-foreground")}>
+                            {restartErr && restart.month ? boardLinkMessage(restartErr) : "As horas já registradas a partir desse mês passam a entrar no projeto. O custo não muda; meses fechados também não."}
+                          </p>
+                        </div>
+                      )}
                       {l.other_projects.length > 0 && (
                         <p className="mt-1 text-xs text-muted-foreground">
                           Também em {l.other_projects.join(", ")}. As horas deste quadro ficam aguardando destino até alguém escolher o projeto de cada demanda.
@@ -266,7 +303,7 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
                   <Button className="h-9 gap-1.5" disabled={busy || !board || !!err} onClick={link}><Link2 className="h-4 w-4" />Vincular</Button>
                 </div>
                 <p className={cn("mt-2 text-xs", err ? "text-destructive" : "text-muted-foreground")}>
-                  {err ? boardLinkMessage(err) : "As horas já registradas a partir desse mês entram no projeto. Meses fechados não mudam."}
+                  {err ? boardLinkMessage(err) : `As horas já registradas a partir desse mês entram no projeto. Este projeto conta desde ${mmyy(`${projectFrom}-01`)}. Meses fechados não mudam.`}
                 </p>
               </section>
             )}

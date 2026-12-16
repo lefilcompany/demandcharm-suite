@@ -1,5 +1,10 @@
 # Roadmap
 
+## Horas ao vincular quadros (16/12/2026)
+- [x] Causa: mês sugerido era o do cadastro do projeto, não o início do contrato; quadro desvinculado não podia ser vinculado de novo. Sugestão corrigida, "Alterar início" e novo vínculo liberados; janela conferida com Kélven no CGEE - MONITOR NEWS (sugere 06/2026). Salvar não foi exercitado na tela.
+- [ ] CGEE - MONITOR NEWS: revincular PLATAFORMA: MONITORNEWS desde 06/2026 — aguarda resposta do usuário.
+- [ ] SHOPPING RECIFE: contar horas do quadro desde 04/2026 (hoje 12/2026) — aguarda resposta do usuário.
+
 ## Painel geral alinhado aos projetos (16/12/2026)
 - [x] Regras de imposto, pró-bono, despesas diretas e fechamento alinhadas nos caminhos da equipe e por quadro; faturamento mensal antigo passa a usar a consulta por período e imposto consolidado soma cada projeto×mês.
 - [x] Conferido com Kélven: 14 projetos × 12 meses (168 meses), sem divergência nos valores comparados; faturamento e impostos de jan–dez reconciliam com os valores fora dos projetos; 276 testes financeiros e build OK; Sumário, faturamento geral e filtro por quadro sem erros.
