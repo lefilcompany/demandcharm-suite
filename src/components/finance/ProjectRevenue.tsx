@@ -1,7 +1,7 @@
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Trash2, Pencil, ChevronDown, Check, Lock } from "lucide-react";
+import { Trash2, Pencil, ChevronDown, Check, Lock, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { OpsLabel } from "@/components/ops/OpsParts";
 import { formatBRL } from "@/lib/finance/engine";
 import { useFinanceMutation } from "@/hooks/useFinance";
-import { splitContract, contractEnd, periodValue, unitLabel, amendContract, type ContractUnit } from "@/lib/finance/revenueContract";
+import { splitContract, contractEnd, periodValue, unitLabel, amendContract, isSingleMonth, monthlyRange, type ContractUnit } from "@/lib/finance/revenueContract";
 import { cn } from "@/lib/utils";
 
 const Field = ({ label, children }: { label: string; children: React.ReactNode }) =>
@@ -19,6 +19,14 @@ const Field = ({ label, children }: { label: string; children: React.ReactNode }
 const UNITS: { v: ContractUnit; label: string }[] = [{ v: "days", label: "Dias" }, { v: "months", label: "Meses" }, { v: "years", label: "Anos" }];
 const br = (iso: string) => `${iso.substring(8, 10)}/${iso.substring(5, 7)}/${iso.substring(0, 4)}`;
 const mm = (iso: string) => `${iso.substring(5, 7)}/${iso.substring(2, 4)}`;
+const mmFull = (iso: string) => `${iso.substring(5, 7)}/${iso.substring(0, 4)}`;
+/** Shown whenever a whole contract would land in one month, so a total is never read as monthly revenue. */
+const SingleMonthWarning = ({ competence, className }: { competence: string; className?: string }) => (
+  <p role="alert" className={cn("flex items-start gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] leading-snug text-amber-800 dark:text-amber-300", className)}>
+    <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
+    <span>Todo o valor entra em {mmFull(competence)}. Se o contrato dura mais, informe a duração.</span>
+  </p>
+);
 
 /**
  * Contract revenue for one project: total value + duration (days, months or years),
@@ -29,12 +37,13 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
   const { user } = useAuth();
   const { toast } = useToast();
   const today = new Date().toISOString().substring(0, 10);
-  const [f, setF] = useState({ start: today, total: "", duration: "1", unit: "months" as ContractUnit, description: "", parent: "" });
+  const [f, setF] = useState({ start: today, total: "", duration: "", unit: "months" as ContractUnit, description: "", parent: "" });
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ key: string; total: string; duration: string; unit: ContractUnit; from: string } | null>(null);
   const dur = Math.max(0, Math.floor(Number(f.duration) || 0));
   const total = Number(f.total) || 0;
   const plan = useMemo(() => (f.start ? splitContract(total, f.start, dur, f.unit) : []), [total, f.start, dur, f.unit]);
+  const oneMonth = isSingleMonth(plan);
 
   const list = useQuery({
     queryKey: ["finance-table", "project-revenues", projectId, user?.id],
@@ -116,7 +125,7 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
     <div className="space-y-4 pt-2">
       {canManage && (
         <form className="grid overflow-hidden rounded-xl border lg:grid-cols-[minmax(0,1fr)_17rem]" onSubmit={(e) => { e.preventDefault();
-          add.mutate(undefined, { onSuccess: () => { toast({ title: "Contrato lançado" }); setF({ ...f, total: "", description: "" }); list.refetch(); }, onError: fail }); }}>
+          add.mutate(undefined, { onSuccess: () => { toast({ title: "Contrato lançado" }); setF({ ...f, total: "", duration: "", description: "" }); list.refetch(); }, onError: fail }); }}>
           <div className="space-y-4 p-4">
             <div>
               <p className="text-xs font-medium text-muted-foreground">Novo contrato</p>
@@ -128,7 +137,7 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
                 <span className="text-xs font-medium leading-none">Duração do contrato</span>
                 <div className="flex h-10 items-stretch overflow-hidden rounded-md border bg-background transition-shadow focus-within:ring-2 focus-within:ring-ring">
                   <input type="number" min={1} step={1} required aria-label="Duração"
-                    value={f.duration === "" ? "0" : f.duration}
+                    value={f.duration} placeholder="0"
                     onChange={(e) => setF({ ...f, duration: e.target.value === "" ? "" : String(Number(e.target.value) || 0) })}
                     className="w-14 shrink-0 border-r bg-transparent text-center text-sm font-semibold tabular-nums focus:outline-none" />
                   <div role="radiogroup" aria-label="Contar em" className="flex flex-1">
@@ -169,7 +178,8 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
               <div className="flex justify-between text-[10px] uppercase tracking-wide text-muted-foreground"><span>{mm(plan[0].competence)}</span><span>{plan.length} {plan.length === 1 ? "mês" : "meses"}</span><span>{mm(plan[plan.length - 1].competence)}</span></div>
               <p className="text-[11px] text-muted-foreground">{f.unit === "days" ? "Dividido pelos dias; cada mês recebe os dias que caem nele." : "Dividido igualmente e lançado mês a mês."}</p>
             </>) : <p className="text-sm text-muted-foreground">Informe o valor e a duração para ver a divisão por mês.</p>}
-            <Button type="submit" className="mt-auto w-full" disabled={add.isPending || !plan.length}>Lançar contrato</Button>
+            {oneMonth && <SingleMonthWarning competence={plan[0].competence} />}
+            <Button type="submit" className="mt-auto w-full" disabled={add.isPending || !plan.length}>{oneMonth ? "Lançar tudo em um mês" : "Lançar contrato"}</Button>
           </aside>
         </form>
       )}
@@ -187,18 +197,26 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
             const sum = rows.reduce((s, r) => s + Number(r.gross_amount), 0);
             const closedCount = rows.filter((r) => isClosed(r.competence)).length;
             const editing = edit?.key === key;
+            const single = isContract && isSingleMonth(rows);
+            const range = monthlyRange(rows.map((r) => ({ amount: Number(r.gross_amount) })));
+            const amended = editing && isContract ? splitContract(Number(edit.total) || 0, head.contract_start, Math.max(0, Math.floor(Number(edit.duration) || 0)), edit.unit) : [];
             return (
               <li key={key} className={cn("p-3 text-sm", isChild && "pl-8 bg-muted/20")}>
                 <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0">
-                  <span className="block truncate font-medium">{isChild && <span className="mr-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">Adicional</span>}{head.description || "Faturamento"}</span>
+                  <span className="block truncate font-medium">{isChild && <span className="mr-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">Adicional</span>}{head.description || "Faturamento"}{single && <span className="ml-1.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-700 dark:text-amber-400">Valor em um único mês</span>}</span>
                   <span className="block text-xs text-muted-foreground">
                     {isContract
                       ? `${head.contract_duration} ${unitLabel(head.contract_unit, head.contract_duration)} · ${br(head.contract_start)} até ${br(contractEnd(head.contract_start, head.contract_duration, head.contract_unit))} · ${rows.length} ${rows.length === 1 ? "mês" : "meses"}${closedCount ? ` · ${closedCount} fechado${closedCount > 1 ? "s" : ""}` : ""}`
                       : `${mm(String(head.competence))} · lançamento mensal`}
                   </span>
                 </span>
-                <span className="flex items-center gap-1 shrink-0"><span className="tabular-nums font-semibold">{formatBRL(isContract ? Number(head.contract_total) : sum)}</span>
+                <span className="flex items-center gap-1 shrink-0">{isContract && !single && range ? (
+                    <span className="mr-1 text-right leading-tight">
+                      <span className="block tabular-nums font-semibold">{range.min === range.max ? formatBRL(range.min) : `${formatBRL(range.min)} a ${formatBRL(range.max)}`}<span className="text-xs font-normal text-muted-foreground">/mês</span></span>
+                      <span className="block text-[11px] tabular-nums text-muted-foreground">total {formatBRL(Number(head.contract_total))}</span>
+                    </span>
+                  ) : <span className="tabular-nums font-semibold">{formatBRL(isContract ? Number(head.contract_total) : sum)}</span>}
                   <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Ver meses" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)}><ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open === key && "rotate-180")} /></Button>
                   {canManage && isContract && <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Alterar contrato"
                     onClick={() => setEdit(editing ? null : { key, total: String(head.contract_total), duration: String(head.contract_duration), unit: head.contract_unit, from: today.substring(0, 7) })}><Pencil className="h-3.5 w-3.5" /></Button>}
@@ -215,6 +233,7 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
                         {UNITS.map((u) => <option key={u.v} value={u.v}>{u.label}</option>)}</select></div></Field>
                     <Field label="Vale a partir de"><Input type="month" aria-label="Vale a partir de" value={edit.from} onChange={(e) => setEdit({ ...edit, from: e.target.value })} /></Field>
                     <div className="flex gap-2"><Button type="submit" size="sm" disabled={amend.isPending}>Salvar alteração</Button><Button type="button" size="sm" variant="ghost" onClick={() => setEdit(null)}>Cancelar</Button></div>
+                    {isSingleMonth(amended) && <SingleMonthWarning competence={amended[0].competence} className="sm:col-span-4" />}
                   </form>
                 )}
                 {open === key && (

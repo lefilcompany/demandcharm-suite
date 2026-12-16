@@ -31,3 +31,19 @@ describe("project rollup", () => {
     expect(settingsFor(rows, "2025-12")).toBeNull();
   });
 });
+
+import { splitContract } from "./revenueContract";
+describe("demanda 01 — o resultado respeita o período", () => {
+  const months = splitContract(120000, "2026-01-01", 12, "months").map((p) => m({ competence: p.competence, gross: p.amount, tax: p.amount * 0.21 }));
+  it("um mês selecionado mostra R$ 10.000 de bruto, R$ 2.100 de impostos e R$ 7.900 líquidos", () => {
+    const r = projectResult([months[0]]);
+    expect(r.totals.gross).toBe(10000);
+    expect(r.totals.tax).toBe(2100);
+    expect(r.netRevenue).toBe(7900);
+  });
+  it("os 12 meses somam o total do contrato", () => {
+    const r = projectResult(months);
+    expect(r.totals.gross).toBe(120000);
+    expect(r.totals.tax).toBe(25200);
+  });
+});

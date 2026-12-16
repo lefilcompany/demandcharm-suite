@@ -86,3 +86,14 @@ export function sumByMonth(lists: Installment[][]): Map<string, number> {
   for (const l of lists) for (const p of l) m.set(p.competence, (m.get(p.competence) ?? 0) + toCents(p.amount));
   return new Map([...m].map(([k, c]) => [k, c / 100]));
 }
+
+/** True when the whole value lands in one competence month — the case that reads as "contract total as one month's revenue". */
+export const isSingleMonth = (rows: { competence: string }[]) =>
+  rows.length > 0 && new Set(rows.map((r) => String(r.competence).substring(0, 7))).size === 1;
+
+/** Lowest and highest monthly installment of a contract (equal when the split is uniform). */
+export function monthlyRange(rows: { amount: number }[]): { min: number; max: number } | null {
+  if (!rows.length) return null;
+  const v = rows.map((r) => Number(r.amount));
+  return { min: Math.min(...v), max: Math.max(...v) };
+}

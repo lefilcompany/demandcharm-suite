@@ -57,3 +57,19 @@ describe("1.0-03 múltiplos contratos", () => {
     expect(() => amendContract(cur, new Set(["2026-01-01", "2026-02-01"]), 15000, "2026-01-01", 12, "months", "2026-03-01")).toThrow("BALANCE_NEGATIVE");
   });
 });
+
+import { isSingleMonth, monthlyRange } from "./revenueContract";
+describe("demanda 01 — periodicidade", () => {
+  it("contrato de R$ 120.000 em 12 meses entra como R$ 10.000 por mês", () => {
+    const r = splitContract(120000, "2026-01-01", 12, "months");
+    expect(r).toHaveLength(12);
+    expect(r.every((x) => x.amount === 10000)).toBe(true);
+    expect(monthlyRange(r)).toEqual({ min: 10000, max: 10000 });
+    expect(isSingleMonth(r)).toBe(false);
+  });
+  it("valor inteiro em um único mês é sinalizado", () => {
+    expect(isSingleMonth(splitContract(60000, "2026-12-01", 1, "months"))).toBe(true);
+    expect(isSingleMonth(splitContract(1500, "2026-11-25", 15, "days"))).toBe(false);
+    expect(isSingleMonth([])).toBe(false);
+  });
+});

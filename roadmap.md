@@ -1,5 +1,10 @@
 # Roadmap
 
+## Demandas de desenvolvimento do financeiro (lista de 16/12/2026)
+- [x] 01 — Periodicidade: cálculo já era mensal (conferido jan–dez do MORADA PET e dezembro da equipe contra os lançamentos); formulário de contrato sem duração pré-preenchida, aviso de mês único e valor mensal na lista. Conferido nas telas com a conta de Kélven, sem lançar nada.
+- [ ] NETSHOES - MONITOR NEWS: R$ 60.000 inteiros em 12/2026 — aguarda a Ana confirmar se é valor mensal ou total do contrato.
+- [ ] 02 a 11 — uma por vez, na ordem que o usuário pedir (04 e 05 já entregues antes; 06 e 07 parcialmente).
+
 ## Cliente nos cartões de projetos (16/12/2026)
 - [x] Cliente como subtítulo compacto, com leitura somente de id/nome sob permissões existentes. Conferido com Kélven na LeFil, desktop e celular; nomes longos e indisponíveis com respostas simuladas; 3 testes de projetos passando. Troca de equipe não exercitada: a sessão não retornou outra equipe disponível.
 
