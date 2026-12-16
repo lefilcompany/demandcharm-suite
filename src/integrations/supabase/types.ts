@@ -6265,6 +6265,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      _finance_project_start: { Args: { _project_id: string }; Returns: string }
       _finance_team_cost_share: {
         Args: { _comp: string; _team_id: string }
         Returns: Json

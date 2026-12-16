@@ -3,6 +3,14 @@ export type StatusChange = { status: "active" | "inactive"; effective: string };
 
 const ymd = (s: string) => s.substring(0, 10);
 
+/**
+ * Início financeiro do projeto, espelho de `_finance_project_start`: o mais antigo entre o cadastro,
+ * o início do primeiro contrato e o início da vigência — contrato retroativo recebe custo desde o seu início.
+ */
+export function projectStart(createdOn: string, firstContractStart?: string | null, validityStart?: string | null): string {
+  return [createdOn, firstContractStart, validityStart].filter((d): d is string => !!d).map(ymd).sort()[0];
+}
+
 /** Dias do mês (YYYY-MM) em que o projeto estava ativo; base do rateio dos custos gerais. */
 export function activeDaysInMonth(month: string, createdOn: string, history: StatusChange[]): number {
   const [y, m] = month.split("-").map(Number);

@@ -182,4 +182,5 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 
 ## Custo de pessoal faltando nos projetos (2026-12-16)
 - [x] Internos com papel "solicitante" na equipe contam no custo de pessoal; Horas e custos mostra o mesmo rateio do quadro de resultado.
-- [ ] Aguardando o usuário: Rafaela Lopes marcada como externa do cliente no financeiro (não conta em nenhum projeto); meses anteriores à criação dos projetos sem pessoal nem rateio.
+- [x] Contratos retroativos recebem pessoal e rateio desde o início do primeiro contrato (não só do cadastro); conferido na LeFil jan–dez/2026 (rateio soma a origem: out R$ 90.000, dez R$ 32.800).
+- [ ] Aguardando o usuário: Rafaela Lopes marcada como externa do cliente no financeiro (não conta em nenhum projeto); custos gerais sem valor antes de out/2026 e zerados em nov/2026; pessoas sem custo cadastrado antes de jul/2026.
