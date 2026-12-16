@@ -303,7 +303,7 @@ export default function Projects() {
           {filtered.map((project) => {
             const myShare = project.shared_with?.find((s) => s.user_id === user?.id);
             const canEdit = project.is_owner === true || project.can_manage === true || myShare?.permission === "edit";
-            const canDelete = project.is_owner === true;
+            const canDelete = project.can_delete === true;
             const myAccess: "owner" | "edit" | "view" = project.is_owner
               ? "owner"
               : project.can_manage || myShare?.permission === "edit"
@@ -389,7 +389,7 @@ export default function Projects() {
             <AlertDialogHeader>
               <AlertDialogTitle>Excluir projeto</AlertDialogTitle>
               <AlertDialogDescription>
-                Tem certeza que deseja excluir o projeto "{deleting.name}"? As demandas vinculadas não serão excluídas.
+                Tem certeza que deseja excluir o projeto "{deleting.name}"? O faturamento, os custos diretos, os integrantes e os vínculos de quadros deste projeto são apagados junto e não podem ser recuperados. As demandas não são excluídas.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

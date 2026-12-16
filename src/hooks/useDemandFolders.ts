@@ -22,6 +22,8 @@ export interface DemandFolder {
   is_owner?: boolean;
   /** Creator or finance manager: may rename, recolor and change the project's members. */
   can_manage?: boolean;
+  /** Creator, team owner or finance manager: may delete the project. */
+  can_delete?: boolean;
   shared_with?: { user_id: string; shared_at: string; permission: FolderPermission }[];
 }
 
@@ -40,12 +42,13 @@ const shouldFallbackToLegacyFolders = (error: any) => {
   );
 };
 
-export const normalizeProjectRows = (data: any[] | null, userId?: string, manageableIds?: Set<string>) =>
+export const normalizeProjectRows = (data: any[] | null, userId?: string, manageableIds?: Set<string>, deletableIds?: Set<string>) =>
   (data || []).map((f: any) => ({
     ...f,
     item_count: f.project_demands?.length || f.demand_folder_items?.length || 0,
     is_owner: f.created_by === userId,
     can_manage: f.created_by === userId || !!manageableIds?.has(f.id),
+    can_delete: f.created_by === userId || !!deletableIds?.has(f.id),
     shared_with: (f.project_shares || f.demand_folder_shares || []).map((s: any) => ({
       user_id: s.user_id,
       shared_at: s.shared_at,
@@ -94,13 +97,15 @@ export function useDemandFolders(
         query = boardId ? (query as any).eq("board_id", boardId) : (query as any).is("board_id", null);
       }
 
-      const [{ data, error }, manageable] = await Promise.all([
+      const [{ data, error }, manageable, deletable] = await Promise.all([
         query.order("created_at", { ascending: false }),
         (supabase as any).rpc("get_my_manageable_project_ids", { _team_id: teamId }),
+        (supabase as any).rpc("get_my_deletable_project_ids", { _team_id: teamId }),
       ]);
       // A failed lookup only hides the edit actions for non-creators; the database still decides.
       const manageableIds = new Set<string>(manageable.error ? [] : ((manageable.data as string[] | null) ?? []));
-      if (!error) return normalizeProjectRows(data, userId, manageableIds);
+      const deletableIds = new Set<string>(deletable.error ? [] : ((deletable.data as string[] | null) ?? []));
+      if (!error) return normalizeProjectRows(data, userId, manageableIds, deletableIds);
 
       if (!shouldFallbackToLegacyFolders(error)) throw error;
 
@@ -361,15 +366,19 @@ export function useUpdateFolder() {
   });
 }
 
+/** Mensagem em português para a recusa de `delete_project`. */
+export const deleteProjectMessage = (raw?: string | null) =>
+  String(raw ?? "").includes("PERIOD_CLOSED") ? "Este projeto tem mês financeiro já fechado e não pode ser excluído. Inative-o em vez de excluir."
+  : String(raw ?? "").includes("FORBIDDEN") ? "Você não tem permissão para excluir este projeto."
+  : "Erro ao excluir projeto";
+
 export function useDeleteFolder() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (folderId: string) => {
-      const { error } = await supabase
-        .from("projects")
-        .delete()
-        .eq("id", folderId);
-      if (error && shouldFallbackToLegacyFolders(error)) {
+      // RPC: checks who may delete, removes the project's billing with it and refuses closed months.
+      const { error } = await (supabase as any).rpc("delete_project", { _project_id: folderId });
+      if (error && !/FORBIDDEN|PERIOD_CLOSED|NOT_FOUND/.test(error.message || "") && shouldFallbackToLegacyFolders(error)) {
         const legacy = await (supabase as any)
           .from("demand_folders")
           .delete()
@@ -380,10 +389,11 @@ export function useDeleteFolder() {
       if (error) throw error;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["demand-folders"] });
+      // Tudo o que lista projetos ou soma seus números.
+      qc.invalidateQueries({ predicate: (q) => /^(demand-folders|folder-demand-ids|project-|team-projects-|finance-|client-finance|plan-vs-actual)/.test(String(q.queryKey[0])) });
       toast.success("Projeto excluído");
     },
-    onError: () => toast.error("Erro ao excluir projeto"),
+    onError: (e: any) => toast.error(deleteProjectMessage(e?.message)),
   });
 }
 

@@ -6408,6 +6408,10 @@ export type Database = {
         Args: { _board_id: string; _service_id: string }
         Returns: boolean
       }
+      can_delete_project: {
+        Args: { _project_id: string; _user_id: string }
+        Returns: boolean
+      }
       can_edit_board_sprints: {
         Args: { _board_id: string; _user_id: string }
         Returns: boolean
@@ -6534,6 +6538,7 @@ export type Database = {
         Returns: number
       }
       delete_access_profile: { Args: { _id: string }; Returns: undefined }
+      delete_project: { Args: { _project_id: string }; Returns: undefined }
       duplicate_demand: {
         Args: {
           p_demand_id: string
@@ -6756,6 +6761,10 @@ export type Database = {
       get_monthly_demand_count: {
         Args: { _month: number; _team_id: string; _year: number }
         Returns: number
+      }
+      get_my_deletable_project_ids: {
+        Args: { _team_id: string }
+        Returns: string[]
       }
       get_my_finance_access: { Args: { _team_id: string }; Returns: Json }
       get_my_manageable_project_ids: {
