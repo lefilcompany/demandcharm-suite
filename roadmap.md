@@ -1,5 +1,8 @@
 # Roadmap
 
+## Painel geral alinhado aos projetos (16/12/2026)
+- [ ] Comparar o painel financeiro da equipe com os quadros individuais, corrigir divergências das regras já aprovadas e conferir os totais com a conta de Kélven.
+
 ## Cálculo do pessoal compartilhado evidente (16/12/2026)
 - [x] Regra mantida (custo ÷ projetos); custo cheio por projeto rejeitado. Conta "custo mensal ÷ projetos = parte" em Horas e custos, na conferência da equipe e atalho na linha do Resultado; exportação com custo mensal da pessoa. Conferido com a conta de Kélven em dezembro no MORADA PET e no MAGALU (soma das partes = custo de pessoal). Arquivo exportado não foi aberto.
 
