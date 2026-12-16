@@ -15,7 +15,10 @@
 - [x] 06 — Equipe explícita no financeiro: Missão CMO com Marcos, Samuel, Sinara e Vinicius; herança de participantes dos quadros removida. Internos sem perfil deixam de ser “Sem vínculo”; horas fora da alocação aparecem separadas, sem custo. Missão anual R$ 176.634,77 → R$ 31.464,99; equipe R$ 548.753,20 → R$ 454.854,65. Doze meses reconciliados, painéis conferidos com Kélven e 300 testes passaram.
 - [x] 07 — Rateio indireto: regra conferida e mantida; cada projeto e mês informa a situação (rateado, zerado, não configurado, incompleto, não se aplica); avisos e selos no projeto, Sumário, Por projeto, Por performance, Por cliente (nova coluna) e Custos. Conferidos 12 meses × 15 projetos com Kélven, soma = origem; 310 testes passaram. ENXOVAL SOLLUS e RDF - AÇÕES CASA EM DIA seguem desligados por decisão do usuário, apenas sinalizados.
 - [ ] Ana: cadastrar custos gerais de jan–nov/2026 (hoje sem cadastro ou incompletos) para esses meses receberem rateio.
-- [ ] 08 a 11 — uma por vez, na ordem que o usuário pedir.
+- [x] 11 — Validação: 3.840 valores (15 projetos × 32 meses × 8 indicadores) recalculados dos lançamentos e alocações, sem divergência; telas conferidas com Kélven. Novo aviso de pessoal sem custo cadastrado; 312 testes passaram.
+- [ ] Ana: cadastrar custo das pessoas alocadas sem custo vigente (05/2025 a 10/2026).
+- [ ] Duas despesas de teste em 10/2026 (R$ 48.000,00): aguarda o usuário decidir se apaga.
+- [ ] 08 a 10 — uma por vez, na ordem que o usuário pedir.
 
 ## Cliente nos cartões de projetos (16/12/2026)
 - [x] Cliente como subtítulo compacto, com leitura somente de id/nome sob permissões existentes. Conferido com Kélven na LeFil, desktop e celular; nomes longos e indisponíveis com respostas simuladas; 3 testes de projetos passando. Troca de equipe não exercitada: a sessão não retornou outra equipe disponível.

@@ -8,24 +8,34 @@ import { cn } from "@/lib/utils";
 import { formatBRL } from "@/lib/finance/engine";
 import { allocGapBadge, allocGapText, allocSummary, type AllocMonthInput } from "@/lib/finance/allocStatus";
 import type { ProjectSetupRow } from "@/lib/finance/projectSetup";
+import { staffGapBadge, staffGapText, type StaffGapInput } from "@/lib/finance/staffGap";
+
+type GapMonth = AllocMonthInput & StaffGapInput;
 
 /** Small flag beside a result or margin whose period has months without (complete) indirect cost. */
-export function AllocGapBadge({ months, className }: { months: AllocMonthInput[]; className?: string }) {
-  const text = allocGapBadge(allocSummary(months));
+export function AllocGapBadge({ months, className }: { months: GapMonth[]; className?: string }) {
+  const text = [allocGapBadge(allocSummary(months)), staffGapBadge(months)].filter(Boolean).join(" · ");
   if (!text) return null;
   return <span className={cn("block text-[11px] font-normal leading-tight text-primary whitespace-normal", className)}>{text}</span>;
 }
 
 /** Warning for a period whose results do not carry the full indirect cost. Values are never estimated. */
-export function AllocGapNotice({ months, scope = "team", className }: { months: AllocMonthInput[]; scope?: "team" | "project"; className?: string }) {
+export function AllocGapNotice({ months, scope = "team", className }: { months: GapMonth[]; scope?: "team" | "project"; className?: string }) {
   const text = allocGapText(allocSummary(months));
-  if (!text) return null;
-  return (
-    <FinanceNotice tone="warn" className={className}
+  const staff = staffGapText(months);
+  if (!text && !staff) return null;
+  return (<>
+    {staff && (
+      <FinanceNotice tone="warn" className={className}
+        action={<Button asChild size="sm" variant="outline" className="h-8 shrink-0"><Link to="/app/finance/pessoas">Abrir Pessoas</Link></Button>}>
+        <strong>Custo de pessoal incompleto em {staff}.</strong> Há pessoas alocadas {scope === "project" ? "neste projeto" : "nos projetos"} sem custo cadastrado nesses meses: o custo delas entra como zero e o resultado parece melhor do que é. Nenhum valor foi estimado.
+      </FinanceNotice>
+    )}
+    {text && <FinanceNotice tone="warn" className={className}
       action={<Button asChild size="sm" variant="outline" className="h-8 shrink-0"><Link to="/app/finance?aba=manage">Abrir Custos</Link></Button>}>
       <strong>Rateio indireto {text}.</strong> O resultado e a margem {scope === "project" ? "deste projeto" : "dos projetos"} nesses meses não incluem todos os custos gerais, então parecem melhores do que são. Nenhum valor foi estimado: basta cadastrar os custos desses meses.
-    </FinanceNotice>
-  );
+    </FinanceNotice>}
+  </>);
 }
 
 const nextMonth = (m: string) => { const y = Number(m.substring(0, 4)), mo = Number(m.substring(5, 7)); return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`; };
