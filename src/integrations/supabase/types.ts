@@ -6229,11 +6229,21 @@ export type Database = {
         }[]
       }
       _finance_project_month: {
-        Args: { _competence: string; _project_id: string }
+        Args: {
+          _competence: string
+          _project_id: string
+          _share?: Json
+          _staff?: Json
+        }
         Returns: Json
       }
       _finance_project_month_live: {
-        Args: { _competence: string; _project_id: string }
+        Args: {
+          _competence: string
+          _project_id: string
+          _share_in?: Json
+          _staff_in?: Json
+        }
         Returns: Json
       }
       _finance_project_rates: {
