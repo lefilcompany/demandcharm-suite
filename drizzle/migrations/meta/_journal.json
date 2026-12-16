@@ -911,6 +911,13 @@
       "when": 1797437082674,
       "tag": "0129_project_delete_rpc",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1797437217915,
+      "tag": "0130_project_manager_can_delete_project",
+      "breakpoints": true
     }
   ]
 }

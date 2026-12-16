@@ -22,7 +22,7 @@ export interface DemandFolder {
   is_owner?: boolean;
   /** Creator or finance manager: may rename, recolor and change the project's members. */
   can_manage?: boolean;
-  /** Creator, team owner or finance manager: may delete the project. */
+  /** Creator, team owner, finance manager or project manager: may delete the project. */
   can_delete?: boolean;
   shared_with?: { user_id: string; shared_at: string; permission: FolderPermission }[];
 }
