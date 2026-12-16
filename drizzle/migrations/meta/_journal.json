@@ -855,6 +855,20 @@
       "when": 1797428563831,
       "tag": "0121_lock_service_catalog_items",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797429404695,
+      "tag": "0122_align_team_finance_with_projects",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1797429472142,
+      "tag": "0123_team_revenue_tax_matches_project_months",
+      "breakpoints": true
     }
   ]
 }

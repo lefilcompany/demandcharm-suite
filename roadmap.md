@@ -1,7 +1,9 @@
 # Roadmap
 
 ## Painel geral alinhado aos projetos (16/12/2026)
-- [ ] Comparar o painel financeiro da equipe com os quadros individuais, corrigir divergências das regras já aprovadas e conferir os totais com a conta de Kélven.
+- [x] Regras de imposto, pró-bono, despesas diretas e fechamento alinhadas nos caminhos da equipe e por quadro; faturamento mensal antigo passa a usar a consulta por período e imposto consolidado soma cada projeto×mês.
+- [x] Conferido com Kélven: 14 projetos × 12 meses (168 meses), sem divergência nos valores comparados; faturamento e impostos de jan–dez reconciliam com os valores fora dos projetos; 276 testes financeiros e build OK; Sumário, faturamento geral e filtro por quadro sem erros.
+- [x] Texto da base de pessoas corrigido: solicitantes internos entram; externos do cliente e prestadores ficam fora. A LeFil não tem mês fechado para exercitar a troca de pró-bono após fechamento.
 
 ## Cálculo do pessoal compartilhado evidente (16/12/2026)
 - [x] Regra mantida (custo ÷ projetos); custo cheio por projeto rejeitado. Conta "custo mensal ÷ projetos = parte" em Horas e custos, na conferência da equipe e atalho na linha do Resultado; exportação com custo mensal da pessoa. Conferido com a conta de Kélven em dezembro no MORADA PET e no MAGALU (soma das partes = custo de pessoal). Arquivo exportado não foi aberto.

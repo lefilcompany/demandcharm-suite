@@ -33,6 +33,15 @@ describe("executive summary 1.0-12", () => {
     const r = executiveSummary([{ ...project, months: [month(0)] }], perfs, []);
     expect(r.operation.margin).toBeNull(); expect(r.operation.result).toBe(-400);
   });
+  it("pro-bono keeps R$ 5.000 of personnel as investment without revenue, tax or real indirect allocation", () => {
+    const proBonoMonth = { ...month(0), tax: 0, direct_expenses: 0, alloc_fixed: 0, alloc_operational: 0, alloc_admin: 0, team_cost: 5000 };
+    const r = executiveSummary([{ ...project, proBono: true, months: [proBonoMonth] }], perfs, []);
+    expect(r.projectsResult.gross).toBe(0);
+    expect(r.projectsResult.totals.tax).toBe(0);
+    expect(r.projectsResult.result).toBe(-5000);
+    expect(r.operation.result).toBe(-5000);
+    expect(r.operation.margin).toBeNull();
+  });
   it("monthly chart equals period operation", () => {
     const r = executiveSummary([project], perfs, [outside]);
     expect(r.monthly[0].gross).toBe(r.operation.gross); expect(r.monthly[0].result).toBe(r.operation.result);

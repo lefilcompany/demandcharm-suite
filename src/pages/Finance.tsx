@@ -262,7 +262,7 @@ export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: 
                   {([
                     { title: "Entradas", rows: [
                       { l: "Faturamento bruto", v: total.gross, h: "Soma do faturado nos projetos no período." },
-                    ], foot: { l: "Receita líquida", v: total.netRevenue, h: "Faturamento bruto menos impostos." } },
+                    ], foot: { l: "Receita após impostos", v: total.netRevenue, h: "Faturamento bruto menos impostos." } },
                     { title: "Saídas", rows: [
                       { l: "Impostos", v: total.tax, h: "Faturamento × alíquota da equipe.", minus: true },
                     ], foot: { l: "Custo total", v: total.totalCost, h: "Custo mensal dos integrantes do projeto (horas contratadas) + despesas diretas + rateio dos custos da equipe.", minus: true } },

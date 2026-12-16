@@ -150,7 +150,7 @@ function PerHeadCard({ months, error, result, groups, period }: { months?: Alloc
       <div>
         <h3 className="flex items-center gap-1.5 text-sm font-semibold">Resultado por cabeça
           <UiTooltip><TooltipTrigger aria-label="Metodologia"><Info className="size-3.5 text-muted-foreground" /></TooltipTrigger>
-            <TooltipContent className="max-w-xs text-xs">Resultado gerencial da operação ÷ média mensal de pessoas alocadas. Conta cada pessoa interna alocada em ao menos um projeto ativo no mês, uma única vez, mesmo se compartilhada. Solicitantes e externos ficam de fora. Meses fechados usam a contagem do fechamento.</TooltipContent></UiTooltip>
+            <TooltipContent className="max-w-xs text-xs">Resultado gerencial da operação ÷ média mensal de pessoas alocadas. Conta cada pessoa interna alocada em ao menos um projeto ativo no mês, uma única vez, mesmo se compartilhada ou se seu papel na equipe for solicitante. Externos do cliente e prestadores ficam de fora. Meses fechados usam a contagem do fechamento.</TooltipContent></UiTooltip>
         </h3>
         <p className={cn("mt-1 font-ops-display text-2xl font-semibold tabular-nums", value !== null && resultTone(value))}>{value === null ? "Indisponível" : formatBRL(value)}</p>
         <p className="mt-1 text-xs text-muted-foreground">{value === null ? "Sem pessoas alocadas no período" : `${fmtBase} ${base === 1 ? "pessoa alocada" : "pessoas alocadas"} (média) · ${period}`}</p>
