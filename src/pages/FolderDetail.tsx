@@ -7,6 +7,8 @@ import { useAuth } from "@/lib/auth";
 import { useSelectedBoard } from "@/contexts/BoardContext";
 import { useFolderDemandIds, useDemandFolders, useUpdateFolder } from "@/hooks/useDemandFolders";
 import { useAllTeamDemands } from "@/hooks/useAllTeamDemands";
+import { useProjectBoards } from "@/hooks/useProjectFinance";
+import { exclusiveBoardIds, projectDemands } from "@/lib/projectDemands";
 import { useMembersByPosition } from "@/hooks/useMembersByPosition";
 import { PageBreadcrumb } from "@/components/PageBreadcrumb";
 import { DemandFilters, DemandFiltersState } from "@/components/DemandFilters";
@@ -21,8 +23,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { FolderShareDialog } from "@/components/FolderShareDialog";
-import { ProjectBoardsDialog } from "@/components/projects/ProjectBoardsDialog";
-import { Columns3 } from "lucide-react";
+import { ProjectBoardsDialog, useProjectBoardLinks } from "@/components/projects/ProjectBoardsDialog";
+import { Columns3, Lock } from "lucide-react";
 import { FolderDemandManager } from "@/components/FolderDemandManager";
 import { Wallet } from "lucide-react";
 import {
@@ -42,7 +44,7 @@ export default function FolderDetail() {
   const { folderId } = useParams<{ folderId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { currentTeamId, selectedBoardId, setSelectedBoardId } = useSelectedBoard();
+  const { currentTeamId, selectedBoardId, setSelectedBoardId, boards: myBoards } = useSelectedBoard();
 
   const { data: folders } = useDemandFolders(currentTeamId, user?.id);
   const updateFolder = useUpdateFolder();
@@ -110,15 +112,29 @@ export default function FolderDetail() {
   const effectiveViewMode = isTabletOrSmaller && viewMode !== "calendar" ? "grid" : viewMode;
 
   // Filter demands to only those in this folder
+  // plus every demand of the boards linked only to this project
+  const { data: projectBoardLinks } = useProjectBoards(currentTeamId);
+  const linkedBoardIds = useMemo(() => {
+    if (!folderId || !projectBoardLinks) return [];
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    return exclusiveBoardIds(projectBoardLinks as any[], folderId, today);
+  }, [projectBoardLinks, folderId]);
+  // Linked boards the user is not a member of: their demands are not visible to this person
+  const { data: boardLinksInfo } = useProjectBoardLinks(folderId || null);
+  const hiddenBoardNames = useMemo(() => {
+    if (!myBoards || !boardLinksInfo) return [];
+    const mine = new Set(myBoards.map((b: any) => b.id));
+    return [...new Set(boardLinksInfo.links.filter((l) => linkedBoardIds.includes(l.board_id) && !mine.has(l.board_id)).map((l) => l.board_name))];
+  }, [myBoards, boardLinksInfo, linkedBoardIds]);
   const folderDemands = useMemo(() => {
     if (!allTeamDemands || !folderDemandIds) return [];
-    return (allTeamDemands as any[]).filter((d) => folderDemandIds.includes(d.id));
-  }, [allTeamDemands, folderDemandIds]);
+    return projectDemands(allTeamDemands as any[], folderDemandIds, linkedBoardIds);
+  }, [allTeamDemands, folderDemandIds, linkedBoardIds]);
 
   // Get unique board IDs from folder demands
   const folderBoardIds = useMemo(() => {
-    return [...new Set(folderDemands.map((d: any) => d.board_id as string))];
-  }, [folderDemands]);
+    return [...new Set([...folderDemands.map((d: any) => d.board_id as string), ...linkedBoardIds])];
+  }, [folderDemands, linkedBoardIds]);
 
   // Keep statuses in sync with the real Kanban state of each board
   useRealtimeFolderDemands(folderId || null, folderBoardIds as string[]);
@@ -474,6 +490,17 @@ export default function FolderDetail() {
       </div>
 
       {/* Calendar View (always flat) */}
+      {hiddenBoardNames.length > 0 && (
+        <p role="status" className="flex items-start gap-2 rounded-xl border border-primary/40 bg-primary/5 px-3 py-2 text-xs">
+          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+          <span>
+            {hiddenBoardNames.length === 1 ? "O quadro " : "Os quadros "}
+            <span className="font-medium">{hiddenBoardNames.join(", ")}</span>
+            {hiddenBoardNames.length === 1 ? " está vinculado" : " estão vinculados"} a este projeto, mas você não participa {hiddenBoardNames.length === 1 ? "dele" : "deles"}. As demandas {hiddenBoardNames.length === 1 ? "desse quadro" : "desses quadros"} só aparecem para quem participa.
+          </span>
+        </p>
+      )}
+
       {/* Loading state */}
       {isLoading ? (
         <div className="space-y-3">
@@ -517,7 +544,7 @@ export default function FolderDetail() {
             <div className="text-center py-16">
               <FolderOpen className="h-12 w-12 mx-auto text-muted-foreground/40 mb-3" />
               <p className="text-sm text-muted-foreground">
-                {folderDemandIds?.length === 0
+                {folderDemands.length === 0
                   ? "Nenhuma demanda neste projeto ainda"
                   : "Nenhuma demanda encontrada com os filtros atuais"}
               </p>
@@ -575,7 +602,7 @@ export default function FolderDetail() {
             <div className="text-center py-16">
               <FolderOpen className="h-12 w-12 mx-auto text-muted-foreground/40 mb-3" />
               <p className="text-sm text-muted-foreground">
-                {folderDemandIds?.length === 0
+                {folderDemands.length === 0
                   ? "Nenhuma demanda neste projeto ainda"
                   : "Nenhuma demanda encontrada com os filtros atuais"}
               </p>

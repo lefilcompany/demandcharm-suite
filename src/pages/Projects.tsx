@@ -21,6 +21,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Power } from "lucide-react";
 import { ProBonoBadge, ProjectStatusBadge, useProjectStatusToggle } from "@/components/projects/ProjectStatusControl";
 import { supabase } from "@/integrations/supabase/client";
+import { exclusiveBoardIds } from "@/lib/projectDemands";
 import { CreateFolderDialog, type ProjectStaff } from "@/components/CreateFolderDialog";
 import { FolderShareDialog } from "@/components/FolderShareDialog";
 import { useTeamPerformances } from "@/hooks/useTeamPositions";
@@ -92,7 +93,7 @@ export default function Projects() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("project_boards" as any)
-        .select("project_id, board_id, valid_to")
+        .select("project_id, board_id, valid_from, valid_to")
         .eq("team_id", selectedTeamId!);
       if (error) throw error;
       const today = new Date().toISOString().substring(0, 10);
@@ -105,12 +106,45 @@ export default function Projects() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("project_demands" as any)
-        .select("project_id, demands!inner(board_id, team_id)")
+        .select("project_id, demand_id, demands!inner(board_id, team_id)")
         .eq("demands.team_id", selectedTeamId!);
       if (error) throw error;
-      return ((data as any[]) || []).map((r) => ({ project_id: r.project_id, board_id: r.demands?.board_id }));
+      return ((data as any[]) || []).map((r) => ({ project_id: r.project_id, demand_id: r.demand_id, board_id: r.demands?.board_id }));
     },
   });
+  // Demandas dos quadros vinculados a um só projeto também contam no cartão (mesma regra da tela do projeto).
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const linkedBoardsByProject = useMemo(() => {
+    const m = new Map<string, string[]>();
+    [...new Set((boardLinks as any[]).map((l) => l.project_id as string))].forEach((id) =>
+      // só quadros de que a pessoa participa: é o que ela vê dentro do projeto
+      m.set(id, exclusiveBoardIds(boardLinks as any[], id, today).filter((b) => boardNameById.has(b))));
+    return m;
+  }, [boardLinks, today, projectBoards]); // eslint-disable-line react-hooks/exhaustive-deps
+  const countBoardIds = useMemo(() => [...new Set([...linkedBoardsByProject.values()].flat())].sort(), [linkedBoardsByProject]);
+  const { data: linkedBoardDemands = [] } = useQuery({
+    queryKey: ["project-linked-board-demands", selectedTeamId, countBoardIds.join(","), user?.id],
+    enabled: !!selectedTeamId && !!user?.id && countBoardIds.length > 0,
+    queryFn: async () => {
+      const rows: { id: string; board_id: string }[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase.from("demands").select("id, board_id").in("board_id", countBoardIds).eq("archived", false).order("id").range(from, from + 999);
+        if (error) throw error;
+        rows.push(...((data as any[]) || []));
+        if (!data || data.length < 1000) break;
+      }
+      return rows;
+    },
+  });
+  const extraDemandCount = useMemo(() => {
+    const m = new Map<string, number>();
+    linkedBoardsByProject.forEach((boards, projectId) => {
+      if (!boards.length) return;
+      const explicit = new Set((demandBoardLinks as any[]).filter((l) => l.project_id === projectId).map((l) => l.demand_id));
+      m.set(projectId, linkedBoardDemands.filter((d) => boards.includes(d.board_id) && !explicit.has(d.id)).length);
+    });
+    return m;
+  }, [linkedBoardsByProject, linkedBoardDemands, demandBoardLinks]);
 
   const boardsByProject = useMemo(() => {
     const m = new Map<string, string[]>();
@@ -256,7 +290,7 @@ export default function Projects() {
             return (
               <ProjectCard
                 key={project.id}
-                project={project}
+                project={{ ...project, item_count: (project.item_count ?? 0) + (extraDemandCount.get(project.id) ?? 0) }}
                 clientName={project.client_id ? clientsQuery.data?.get(project.client_id) : undefined}
                 clientLoading={!!project.client_id && clientsQuery.isPending && !clientsQuery.isError}
                 boardNames={(() => {
