@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useMemo, ReactNode } from "react";
 import { useBoards, Board } from "@/hooks/useBoards";
 import { TeamContext } from "@/contexts/TeamContext";
 
@@ -23,7 +23,17 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     return localStorage.getItem("selectedBoardId");
   });
 
-  const { data: boards, isLoading } = useBoards(selectedTeamId);
+  const { data: boardRows, isLoading } = useBoards(selectedTeamId);
+  const boards = useMemo(
+    () => boardRows?.filter((board) => board.team_id === selectedTeamId),
+    [boardRows, selectedTeamId],
+  );
+
+  // Validate during render, before children can start queries. An effect alone
+  // exposes the persisted board for one render (including another team's id).
+  const accessibleBoardId = selectedTeamId && boards
+    ? (boards.some((board) => board.id === selectedBoardId) ? selectedBoardId : boards[0]?.id ?? null)
+    : null;
 
   // Persist selection to localStorage
   useEffect(() => {
@@ -58,14 +68,14 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     }
   }, [boards, selectedBoardId, selectedTeamId]);
 
-  const currentBoard = boards?.find((b) => b.id === selectedBoardId);
+  const currentBoard = boards?.find((b) => b.id === accessibleBoardId);
   const currentTeamId = currentBoard?.team_id ?? selectedTeamId;
   const hasBoards = Boolean(boards && boards.length > 0);
 
   return (
     <BoardContext.Provider
       value={{
-        selectedBoardId,
+        selectedBoardId: accessibleBoardId,
         setSelectedBoardId,
         boards,
         currentBoard,

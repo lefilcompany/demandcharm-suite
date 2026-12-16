@@ -1,5 +1,8 @@
 # Roadmap
 
+## Correção do acesso ao quadro (16/12/2026)
+- [x] Validar o quadro salvo antes das consultas do painel e ao trocar de equipe; bloqueio de quadros sem permissão preservado. Quatro testes passaram; painel conferido com a conta de Kélven e seleção antiga da LIMA TESTES, consultando somente o quadro acessível da LeFil (HTTP 200, sem erros).
+
 ## Ajustes da reunião de 15/12/2026 (entrega 17/12)
 - [x] Etapa 1 — Projetos no Painel Financeiro: lista "Projetos da equipe" na aba Por projeto com todos os projetos, filtros e destaques (contrato a vencer/vencido, sem configuração financeira) e botão para ligar o financeiro. Conferido na LIMA TESTES. Decidido: "a vencer" = 60 dias; projetos da LeFil ligados um a um pelo botão.
 - [x] Etapa 2 — Simulador oculto; Configurações Gerais só com o imposto (meta, desconto, perfis e tipos de contrato ocultos, valores salvos seguem valendo); custos variáveis na aba Custos. Telas conferidas na LIMA TESTES; salvar não foi exercitado na tela.
