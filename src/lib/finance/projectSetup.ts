@@ -1,5 +1,17 @@
 /** Lista de projetos do Painel Financeiro: destaques de contrato e de configuração pendente. Linhas vêm da RPC `get_team_projects_setup`. */
 export const EXPIRING_DAYS = 60;
+export const DIRECTORY_INITIAL_ROWS = 5;
+export const DIRECTORY_LOAD_MORE_ROWS = 15;
+
+/** Paginação progressiva da lista: 5 projetos inicialmente e mais 15 por clique. */
+export function directoryPage<T>(rows: T[], visibleCount = DIRECTORY_INITIAL_ROWS) {
+  const visibleRows = rows.slice(0, visibleCount);
+  return {
+    rows: visibleRows,
+    remaining: rows.length - visibleRows.length,
+    nextCount: visibleCount + DIRECTORY_LOAD_MORE_ROWS,
+  };
+}
 
 export interface ProjectSetupRow {
   project_id: string; name: string; color: string | null; status: string; finance_enabled: boolean; is_pro_bono: boolean;

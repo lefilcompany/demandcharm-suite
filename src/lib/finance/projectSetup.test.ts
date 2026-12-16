@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractState, daysUntil, directoryCounts, expiresAutomatically, matchesFilter, projectEnd, setupIssues, sortDirectory, validateValidity, type ProjectSetupRow } from "./projectSetup";
+import { contractState, daysUntil, directoryCounts, directoryPage, expiresAutomatically, matchesFilter, projectEnd, setupIssues, sortDirectory, validateValidity, type ProjectSetupRow } from "./projectSetup";
 
 const row = (o: Partial<ProjectSetupRow>): ProjectSetupRow => ({
   project_id: o.name ?? "p", name: "P", color: null, status: "active", finance_enabled: true, is_pro_bono: false,
@@ -50,6 +50,25 @@ describe("filtros e ordem", () => {
   });
   it("põe quem precisa de atenção primeiro", () => {
     expect(sortDirectory(rows, TODAY).map((r) => r.name)).toEqual(["Venceu", "Vence", "Desligado", "Completo"]);
+  });
+});
+
+describe("paginação progressiva", () => {
+  const rows = Array.from({ length: 36 }, (_, i) => row({ project_id: String(i), name: `Projeto ${i}` }));
+
+  it("mostra somente 5 projetos inicialmente", () => {
+    const page = directoryPage(rows);
+    expect(page.rows).toHaveLength(5);
+    expect(page.remaining).toBe(31);
+  });
+
+  it("acrescenta 15 projetos a cada clique em Ver mais", () => {
+    const first = directoryPage(rows);
+    const second = directoryPage(rows, first.nextCount);
+    const third = directoryPage(rows, second.nextCount);
+    expect(second.rows).toHaveLength(20);
+    expect(third.rows).toHaveLength(35);
+    expect(third.remaining).toBe(1);
   });
 });
 

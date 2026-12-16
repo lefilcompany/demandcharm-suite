@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { ProjectBoardsDialog } from "@/components/projects/ProjectBoardsDialog";
-import { AlertTriangle, ArrowUpRight, CalendarClock, CalendarRange, CalendarX, Columns3, HeartHandshake, RotateCw, Search } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CalendarClock, CalendarRange, CalendarX, ChevronDown, Columns3, HeartHandshake, RotateCw, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ProjectStatusBadge } from "@/components/projects/ProjectStatusControl";
 import { cn } from "@/lib/utils";
 import {
-  contractState, daysUntil, directoryCounts, EXPIRING_DAYS, ISSUE_LABEL, matchesFilter, projectEnd, setupIssues, sortDirectory, validateValidity,
+  contractState, daysUntil, DIRECTORY_INITIAL_ROWS, directoryCounts, directoryPage, EXPIRING_DAYS, ISSUE_LABEL, matchesFilter, projectEnd, setupIssues, sortDirectory, validateValidity,
   type DirectoryFilter, type ProjectSetupRow,
 } from "@/lib/finance/projectSetup";
 
@@ -73,6 +73,9 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
     return sortDirectory(all.filter((r) => matchesFilter(r, filter, now)
       && (!s || [r.name, r.client_name, r.performance_name].some((x) => (x ?? "").toLowerCase().includes(s)))), now);
   }, [all, filter, search, now]);
+  const [visibleCount, setVisibleCount] = useState(DIRECTORY_INITIAL_ROWS);
+  useEffect(() => setVisibleCount(DIRECTORY_INITIAL_ROWS), [teamId, filter, search]);
+  const page = directoryPage(list, visibleCount);
 
   const confirmToggle = async () => {
     if (!toggle) return;
@@ -127,8 +130,9 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
           {all.length === 0 ? "Esta equipe ainda não tem projetos." : "Nenhum projeto neste filtro."}
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1180px] text-sm">
+        <>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1180px] text-sm">
             <thead>
               <tr className="border-b text-left whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 <th className="px-4 py-2 font-semibold">Projeto</th>
@@ -141,7 +145,7 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
               </tr>
             </thead>
             <tbody className="divide-y">
-              {list.map((r) => {
+              {page.rows.map((r) => {
                 const cs = contractState(r, now);
                 const issues = setupIssues(r);
                 const end = projectEnd(r);
@@ -203,8 +207,17 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
                 );
               })}
             </tbody>
-          </table>
-        </div>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
+            <p className="text-xs text-muted-foreground" aria-live="polite">Exibindo {page.rows.length} de {list.length} projetos</p>
+            {page.remaining > 0 && (
+              <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => setVisibleCount(page.nextCount)}>
+                Ver mais <ChevronDown className="h-4 w-4" aria-hidden />
+              </Button>
+            )}
+          </div>
+        </>
       )}
 
       <Dialog open={!!validity} onOpenChange={(o) => !o && !busy && setValidity(null)}>
