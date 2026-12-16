@@ -94,7 +94,9 @@ async def main():
 
             # Contrato simbólico de R$ 2 e custo direto de R$ 50, ainda comerciais.
             await page.get_by_role("button", name=re.compile(r"^Faturamento")).click()
-            await page.get_by_label("Valor total do contrato", exact=True).fill("200")
+            await page.get_by_role("radio", name="Contrato mensal (fee)", exact=True).click()
+            await page.get_by_label("Faturamento bruto mensal", exact=True).fill("200")
+            await page.get_by_label("Duração", exact=True).fill("1")
             await page.get_by_role("button", name="Lançar contrato", exact=True).click()
             await expect(page.get_by_text(re.compile("Previsto no contrato"))).to_be_visible()
             await page.get_by_role("button", name=re.compile(r"^Custos diretos")).click()

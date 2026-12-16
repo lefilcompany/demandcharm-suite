@@ -102,3 +102,16 @@ describe("vigência do projeto", () => {
     expect(setupIssues({ ...base, status: "inactive" })).not.toContain("no_staff");
   });
 });
+
+import { billingReference } from "./projectSetup";
+describe("referência do faturamento na lista de projetos", () => {
+  it("sazonal mostra o valor global; mensal mostra a referência mensal; os dois juntos mostram ambos", () => {
+    expect(billingReference({ billing_model: "global", global_total: 35670, monthly_reference: null, is_pro_bono: false })).toEqual([{ label: "Valor global", value: "R$\u00a035.670,00" }]);
+    expect(billingReference({ billing_model: "monthly", global_total: null, monthly_reference: 7900, is_pro_bono: false })).toEqual([{ label: "Mensal", value: "R$\u00a07.900,00/mês" }]);
+    expect(billingReference({ billing_model: "mixed", global_total: 25000, monthly_reference: 7900, is_pro_bono: false })).toHaveLength(2);
+  });
+  it("sem faturamento lançado ou pró-bono não mostra referência", () => {
+    expect(billingReference({ billing_model: null, global_total: null, monthly_reference: null, is_pro_bono: false })).toBeNull();
+    expect(billingReference({ billing_model: "monthly", global_total: null, monthly_reference: 1, is_pro_bono: true })).toBeNull();
+  });
+});

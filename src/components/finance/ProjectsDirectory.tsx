@@ -15,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ProjectStatusBadge } from "@/components/projects/ProjectStatusControl";
 import { cn } from "@/lib/utils";
 import {
-  contractState, daysUntil, DIRECTORY_INITIAL_ROWS, directoryCounts, directoryPage, EXPIRING_DAYS, ISSUE_LABEL, matchesFilter, projectEnd, setupIssues, sortDirectory, validateValidity,
+  billingReference, contractState, daysUntil, DIRECTORY_INITIAL_ROWS, directoryCounts, directoryPage, EXPIRING_DAYS, ISSUE_LABEL, matchesFilter, projectEnd, setupIssues, sortDirectory, validateValidity,
   type DirectoryFilter, type ProjectSetupRow,
 } from "@/lib/finance/projectSetup";
 
@@ -132,13 +132,14 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
       ) : (
         <>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1180px] text-sm">
+            <table className="w-full min-w-[1320px] text-sm">
             <thead>
               <tr className="border-b text-left whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 <th className="px-4 py-2 font-semibold">Projeto</th>
                 <th className="px-3 py-2 font-semibold">Cliente</th>
                 <th className="px-3 py-2 font-semibold">Performance</th>
                 <th className="px-3 py-2 text-right font-semibold">Pessoas</th>
+                <th className="px-3 py-2 font-semibold">Faturamento</th>
                 <th className="px-3 py-2 font-semibold">Vigência</th>
                 <th className="px-3 py-2 font-semibold">Pendências</th>
                 <th className="px-4 py-2" />
@@ -163,6 +164,12 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
                     <td className="px-3 py-2.5 text-muted-foreground">{r.client_name ?? "—"}</td>
                     <td className="px-3 py-2.5 text-muted-foreground">{r.performance_name ?? "—"}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{r.staff}</td>
+                    <td className="px-3 py-2.5">
+                      {(() => { const ref = billingReference(r); return !ref ? <span className="text-muted-foreground">{r.is_pro_bono ? "Não se aplica" : "—"}</span> : (
+                        <div className="space-y-0.5 whitespace-nowrap">
+                          {ref.map((x) => <div key={x.label}><span className="text-[11px] text-muted-foreground">{x.label}</span> <span className="font-medium tabular-nums">{x.value}</span></div>)}
+                        </div>); })()}
+                    </td>
                     <td className="px-3 py-2.5">
                       {!end ? <span className="text-muted-foreground">—</span> : (
                         <div className="flex items-center gap-1.5 whitespace-nowrap">

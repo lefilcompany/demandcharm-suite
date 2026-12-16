@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 import { useCanManageFinance, useProjectBoards } from "@/hooks/useProjectFinance";
 import { ProjectHoursCosts } from "./ProjectHoursCosts";
 import { canRemoveFromProject } from "@/lib/finance/financePeople";
-import { ProjectRevenue } from "./ProjectRevenue";
+import { ProjectRevenue, useProjectBilling } from "./ProjectRevenue";
+import { wholeProjectRange } from "@/lib/finance/revenueContract";
 import { ProjectScenarioProposal } from "./ProjectScenarioProposal";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -58,6 +59,13 @@ export function ProjectFinancePanel({ projectId, teamId, status, canManageProjec
   const [from, setFrom] = useState(competence.substring(0, 7));
   const [to, setTo] = useState(competence.substring(0, 7));
   const [active, setActive] = useState<SectionId>("result");
+  // Projeto sazonal (valor global): o resultado abre no projeto inteiro, da assinatura à última parcela.
+  const billing = useProjectBilling(projectId, !isProBono);
+  const whole = billing && billing.model !== "monthly" ? wholeProjectRange(billing) : null;
+  const [rangeTouched, setRangeTouched] = useState(false);
+  useEffect(() => {
+    if (billing?.model === "global" && whole && !rangeTouched && !isProBono) { setFrom(whole.from); setTo(whole.to); }
+  }, [billing?.model, whole?.from, whole?.to, rangeTouched, isProBono]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!sections.some((s) => s.v === active)) setActive("result");
   }, [sections, active]);
@@ -148,7 +156,8 @@ export function ProjectFinancePanel({ projectId, teamId, status, canManageProjec
               </h2>
               <p className="mt-1 pl-8 text-[11px] leading-tight text-muted-foreground">{isProBono && v === "result" ? "Investimento e custos do período" : hint}</p>
             </header>
-            {v === "result" && <ProjectFinanceSummary canExport={fin.canAny("finance.export")} projectId={projectId} from={from} to={to} onRange={(f, t) => { setFrom(f); setTo(t); }}
+            {v === "result" && <ProjectFinanceSummary canExport={fin.canAny("finance.export")} projectId={projectId} from={from} to={to} onRange={(f, t) => { setRangeTouched(true); setFrom(f); setTo(t); }}
+              billing={isProBono ? null : billing} wholeRange={isProBono ? null : whole} onWholeProject={whole ? () => { setRangeTouched(true); setFrom(whole.from); setTo(whole.to); } : undefined}
               onCategory={(c) => { setCostFilter(c); jumpTo("direct"); }}
               onPeople={sections.some((x) => x.v === "hours") ? () => { setHoursFocus({ month: to, at: Date.now() }); jumpTo("hours"); } : undefined} />}
             {v === "direct" && <ProjectDirectCosts projectId={projectId} teamId={teamId} canManage={!!canManage} from={from} to={to} filter={costFilter} onFilter={setCostFilter} />}

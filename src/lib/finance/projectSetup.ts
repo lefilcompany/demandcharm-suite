@@ -19,6 +19,19 @@ export interface ProjectSetupRow {
   has_revenue: boolean; contract_end: string | null; can_open: boolean;
   /** Vigência do projeto (opcional). Ao passar do fim, o projeto é inativado sozinho (`expire_projects_by_validity`). */
   validity_start: string | null; validity_end: string | null; can_manage: boolean;
+  /** Modelo de faturamento (16/12/2026): global = projeto sazonal com valor total; monthly = contrato mensal; mixed = os dois. */
+  billing_model?: "global" | "monthly" | "mixed" | null; global_total?: number | null;
+  monthly_reference?: number | null; monthly_reference_month?: string | null; client_kind?: string | null;
+}
+
+const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+/** Referência do faturamento na lista: valor global do sazonal e/ou o faturamento bruto mensal. Null quando nada foi lançado. */
+export function billingReference(row: Pick<ProjectSetupRow, "billing_model" | "global_total" | "monthly_reference" | "is_pro_bono">): { label: string; value: string }[] | null {
+  if (row.is_pro_bono || !row.billing_model) return null;
+  const out: { label: string; value: string }[] = [];
+  if (row.billing_model !== "monthly") out.push({ label: "Valor global", value: money(Number(row.global_total) || 0) });
+  if (row.billing_model !== "global") out.push({ label: "Mensal", value: `${money(Number(row.monthly_reference) || 0)}/mês` });
+  return out;
 }
 
 export type ContractState = "none" | "ok" | "expiring" | "expired";

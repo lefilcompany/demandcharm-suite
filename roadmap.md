@@ -237,5 +237,6 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] 02 — Vincular quadro sem escolher mês: histórico completo; vínculos existentes ajustados; conferido na tela (NETSHOES desde 04/2026)
 - [x] 03 — Captura de horas e vínculos: destino por demanda, fim no futuro, limite por pessoa, Conferência das horas e Quadros e horas; casos Gávea Angels, Magalu, Monitor News e CGEE conferidos
 - [ ] 03 (equipe) — parar/corrigir os timers sinalizados, vincular os 20 quadros sem projeto e escolher o destino das demandas dos quadros compartilhados
-- [ ] 01 — Faturamento mensal × global (sazonal mantém valor global; mensal mantém referência mensal; parcelas sem duplicidade)
+- [x] 01 — Faturamento mensal × global: modelo por lançamento, formulários mensal e global com parcelas datadas, referência no Resultado e na lista; conferido na tela (BID WEB R$ 25.000 / impostos R$ 5.250)
+- [ ] 01 (Ana) — informar as datas reais das parcelas da GAVEA ANGELS (hoje vêm da divisão por dias)
 - [ ] 04 — Validar impostos (21% sobre notas emitidas) e resultados consolidados por projeto e cliente

@@ -23,6 +23,7 @@ import { ADJ_LABEL, dreRows, dreCsv } from "@/lib/finance/dreExport";
 import { ExportReportButton } from "@/components/finance/ExportReportButton";
 import { downloadFinancePdf } from "@/lib/finance/pdfExport";
 import { AllocGapBadge, AllocGapNotice } from "@/components/finance/AllocNotices";
+import type { ProjectBilling } from "@/lib/finance/revenueContract";
 
 export function useProjectFinanceOverview(projectId: string, month: string, toMonth: string = month) {
   const { user } = useAuth();
@@ -38,7 +39,40 @@ export function useProjectFinanceOverview(projectId: string, month: string, toMo
   });
 }
 
-export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory, onPeople, canExport }: { projectId: string; from: string; to: string; onRange: (from: string, to: string) => void; onCategory?: (c: DirectCategory) => void; onPeople?: () => void; canExport?: boolean }) {
+const brDay = (iso: string) => `${iso.substring(8, 10)}/${iso.substring(5, 7)}/${iso.substring(0, 4)}`;
+
+/** Referência do faturamento acima do resultado: o sazonal mantém o valor global; o mensal, a referência do mês. */
+function BillingReference({ billing, gross, whole, isWhole, onWholeProject }: { billing: ProjectBilling; gross: number | null; whole?: { from: string; to: string; truncated: boolean } | null; isWhole: boolean; onWholeProject?: () => void }) {
+  if (!billing.model) return null;
+  const seasonal = billing.model !== "monthly";
+  return (
+    <div role="note" aria-label="Referência do faturamento" className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+      {seasonal && (
+        <span className="min-w-0">
+          <span className="text-xs text-muted-foreground">Projeto sazonal · valor global do projeto </span>
+          <b className="tabular-nums">{formatBRL(billing.globalTotal)}</b>
+          {billing.signed && billing.delivery && <span className="text-xs text-muted-foreground"> · vigência de {brDay(billing.signed)} a {brDay(billing.delivery)}</span>}
+        </span>
+      )}
+      {billing.model !== "global" && (
+        <span className="min-w-0">
+          <span className="text-xs text-muted-foreground">Contrato mensal · faturamento bruto mensal </span>
+          <b className="tabular-nums">{formatBRL(billing.monthlyReference ?? 0)}</b>
+          {billing.referenceMonth && <span className="text-xs text-muted-foreground"> · referência de {billing.referenceMonth.substring(5, 7)}/{billing.referenceMonth.substring(0, 4)}</span>}
+        </span>
+      )}
+      {seasonal && whole && (isWhole
+        ? <span className="ml-auto text-xs text-muted-foreground">Período: projeto inteiro{whole.truncated ? " (primeiros 25 meses)" : ""}</span>
+        : (
+          <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {gross != null && <span>No período escolhido entram <b className="tabular-nums text-foreground">{formatBRL(gross)}</b> em parcelas</span>}
+            {onWholeProject && <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={onWholeProject}>Ver projeto inteiro</Button>}
+          </span>))}
+    </div>
+  );
+}
+
+export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory, onPeople, canExport, billing, wholeRange, onWholeProject }: { projectId: string; from: string; to: string; onRange: (from: string, to: string) => void; onCategory?: (c: DirectCategory) => void; onPeople?: () => void; canExport?: boolean; billing?: ProjectBilling | null; wholeRange?: { from: string; to: string; truncated: boolean } | null; onWholeProject?: () => void }) {
   const q = useProjectFinanceOverview(projectId, from, to);
   const { user } = useAuth();
   const rh = useRateHistory(projectId);
@@ -79,6 +113,7 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
           else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = `${base}.csv`; a.click(); URL.revokeObjectURL(a.href); }
         }} />}
       </div>
+      {billing && !proBono && <BillingReference billing={billing} gross={dre ? dre.values.gross : null} whole={wholeRange} isWhole={!!wholeRange && wholeRange.from === from && wholeRange.to === to} onWholeProject={onWholeProject} />}
       {r && pb.data?.is_pro_bono && <>
         <ProBonoBudgetCard info={pb.data} cost={r.totalCost} />
         <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">Sem faturamento comercial. O custo considera as pessoas alocadas e os custos diretos lançados; margem e meta não se aplicam.</p>

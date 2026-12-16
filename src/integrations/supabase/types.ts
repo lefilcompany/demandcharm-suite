@@ -3180,6 +3180,7 @@ export type Database = {
       }
       finance_revenues: {
         Row: {
+          billing_model: string | null
           board_id: string | null
           competence: string
           contract_duration: number | null
@@ -3190,6 +3191,7 @@ export type Database = {
           created_at: string
           created_by: string
           description: string | null
+          due_date: string | null
           gross_amount: number
           id: string
           parent_contract_id: string | null
@@ -3202,6 +3204,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          billing_model?: string | null
           board_id?: string | null
           competence: string
           contract_duration?: number | null
@@ -3212,6 +3215,7 @@ export type Database = {
           created_at?: string
           created_by: string
           description?: string | null
+          due_date?: string | null
           gross_amount: number
           id?: string
           parent_contract_id?: string | null
@@ -3223,6 +3227,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          billing_model?: string | null
           board_id?: string | null
           competence?: string
           contract_duration?: number | null
@@ -3233,6 +3238,7 @@ export type Database = {
           created_at?: string
           created_by?: string
           description?: string | null
+          due_date?: string | null
           gross_amount?: number
           id?: string
           parent_contract_id?: string | null
@@ -6662,6 +6668,19 @@ export type Database = {
           _project_id: string
           _reason?: string
           _user_id: string
+        }
+        Returns: string
+      }
+      finance_save_global_contract: {
+        Args: {
+          _contract_id: string
+          _delivery: string
+          _description: string
+          _parent: string
+          _project_id: string
+          _rows: Json
+          _signed: string
+          _total: number
         }
         Returns: string
       }
