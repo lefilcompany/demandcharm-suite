@@ -26,3 +26,20 @@ export function buildCostHistory(rows: CostRow[], year: number) {
   });
   return { months, changes, yearTotal: months.reduce((s, m) => s + m.total, 0) };
 }
+
+/** Latest `updated_at` ISO timestamp recorded for each cost type. */
+export function lastUpdatedByCostType(rows: CostRow[]): Partial<Record<TeamCostType, string>> {
+  const latest: Partial<Record<TeamCostType, { iso: string; ts: number }>> = {};
+  for (const r of rows) {
+    if (!r.updated_at) continue;
+    const ts = Date.parse(r.updated_at);
+    if (Number.isNaN(ts)) continue;
+    const prev = latest[r.cost_type];
+    if (!prev || ts > prev.ts) latest[r.cost_type] = { iso: r.updated_at, ts };
+  }
+  const out: Partial<Record<TeamCostType, string>> = {};
+  for (const t of TEAM_COST_TYPES) {
+    if (latest[t]) out[t] = latest[t]!.iso;
+  }
+  return out;
+}

@@ -6,7 +6,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OpsLabel } from "@/components/ops/OpsParts";
 import { formatBRL } from "@/lib/finance/engine";
@@ -14,13 +13,20 @@ import { TeamCostsHistory } from "./TeamCostsHistory";
 import { ConvertedSharedExpenses } from "./ConvertedSharedExpenses";
 import { useFinanceMutation } from "@/hooks/useFinance";
 import { missingCostLines } from "@/lib/finance/allocStatus";
-import type { CostRow } from "@/lib/finance/costHistory";
+import { lastUpdatedByCostType, type CostRow } from "@/lib/finance/costHistory";
 import { TEAM_COST_HINT, TEAM_COST_LABEL, TEAM_COST_TYPES, TeamCostType } from "@/lib/finance/projectShare";
 
 type ShareProject = { id: string; name: string; days: number; weight: number; fixa: number; operacional: number; administrativa: number; total: number };
 type ShareData = { configured_types?: string[]; active_projects: number; days_in_month: number; projects: ShareProject[]; pro_bono: { id: string; name: string }[];
   unallocated: Record<TeamCostType, number>; fixa: number; operacional: number; administrativa: number };
 const round2 = (v: number) => Math.round(v * 100) / 100;
+const fmtUpdatedAt = (iso: string) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const date = d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+  const time = d.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+  return `${date} às ${time}`;
+};
 
 const ICON: Record<TeamCostType, typeof Building2> = { fixa: Building2, operacional: Wrench, administrativa: Briefcase };
 
@@ -71,6 +77,7 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
   const registered = (t: TeamCostType) => !d.configured_types || d.configured_types.includes(t);
   const last12 = Array.from({ length: 12 }, (_, i) => { const x = new Date(Number(month.substring(0, 4)), Number(month.substring(5, 7)) - 12 + i, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`; });
   const gaps = history.data ? missingCostLines(history.data, last12) : [];
+  const lastUpdated = history.data ? lastUpdatedByCostType(history.data) : {};
 
   return (
     <div className="space-y-4">
@@ -79,6 +86,7 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
         {TEAM_COST_TYPES.map((t) => {
           const Icon = ICON[t];
           const on = editing === t;
+          const updatedLabel = lastUpdated[t] ? fmtUpdatedAt(lastUpdated[t]!) : null;
           return (
             <article key={t} className="rounded-xl border bg-card p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
@@ -99,7 +107,10 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
               ) : (
                 <div><OpsLabel>Por mês</OpsLabel><div className={`font-ops-display text-2xl font-semibold tabular-nums ${registered(t) ? "" : "text-primary"}`}>{registered(t) ? formatBRL(costs[t]) : "Não cadastrado"}</div></div>
               )}
-              <p className="text-xs text-muted-foreground">Vale todo mês até ser trocado.</p>
+              <div className="space-y-0.5 text-xs text-muted-foreground">
+                <p>Vale todo mês até ser trocado.</p>
+                {history.data && <p className="tabular-nums">{updatedLabel ? `Última atualização em ${updatedLabel}` : "Ainda não atualizado"}</p>}
+              </div>
             </article>
           );
         })}
