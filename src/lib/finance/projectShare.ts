@@ -9,7 +9,7 @@ export const TEAM_COST_LABEL: Record<TeamCostType, string> = { fixa: "Custo fixo
 export const TEAM_COST_HINT: Record<TeamCostType, string> = {
   fixa: "Aluguel, internet, energia, contas fixas.",
   operacional: "Ferramentas, softwares e insumos da operação.",
-  administrativa: "Contabilidade, jurídico, administrativo (sem imposto de NF).",
+  administrativa: "Contabilidade, jurídico, administrativo.",
 };
 
 const cents = (v: number) => Math.round(v * 100) / 100;
