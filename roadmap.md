@@ -2,7 +2,8 @@
 
 ## Demandas dos quadros nos projetos (16/12/2026)
 - [x] Projeto lista as demandas adicionadas mais todas as dos quadros vinculados só a ele; quadro em vários projetos mostra só as adicionadas (decisão do usuário). Cartões de projeto contam do mesmo jeito. Aviso quando a pessoa não participa de um quadro vinculado.
-- [ ] Quem vê o projeto sem participar do quadro: hoje não vê as demandas (regra atual de acesso) — aguarda resposta do usuário sobre ampliar a leitura.
+- [x] Leitura ampliada por autorização do usuário: quem vê o projeto lê suas demandas mesmo sem participar do quadro; quadros compartilhados só trazem demandas adicionadas. Alterações e conversas privadas mantêm as permissões existentes.
+- [x] Conferido com Kélven: SHOPPING RECIFE 168 demandas, CGEE 49; abertura individual somente para leitura. Demanda de outra equipe não retornou dados e consulta anônima foi recusada; testes da lista e dos projetos passaram.
 
 ## Horas ao vincular quadros (16/12/2026)
 - [x] Causa: mês sugerido era o do cadastro do projeto, não o início do contrato; quadro desvinculado não podia ser vinculado de novo. Sugestão corrigida, "Alterar início" e novo vínculo liberados.

@@ -117,10 +117,9 @@ export default function Projects() {
   const linkedBoardsByProject = useMemo(() => {
     const m = new Map<string, string[]>();
     [...new Set((boardLinks as any[]).map((l) => l.project_id as string))].forEach((id) =>
-      // só quadros de que a pessoa participa: é o que ela vê dentro do projeto
-      m.set(id, exclusiveBoardIds(boardLinks as any[], id, today).filter((b) => boardNameById.has(b))));
+      m.set(id, exclusiveBoardIds(boardLinks as any[], id, today)));
     return m;
-  }, [boardLinks, today, projectBoards]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [boardLinks, today]);
   const countBoardIds = useMemo(() => [...new Set([...linkedBoardsByProject.values()].flat())].sort(), [linkedBoardsByProject]);
   const { data: linkedBoardDemands = [] } = useQuery({
     queryKey: ["project-linked-board-demands", selectedTeamId, countBoardIds.join(","), user?.id],

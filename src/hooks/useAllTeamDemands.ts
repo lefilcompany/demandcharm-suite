@@ -6,6 +6,8 @@ interface Options {
   /** When true, include boards from every team the user belongs to (not just teamId). */
   allTeams?: boolean;
   enabled?: boolean;
+  /** Project readers do not need membership of the linked boards; RLS remains authoritative. */
+  projectScope?: { id: string; boardIds: string[]; demandIds: string[] };
 }
 
 export function useAllTeamDemands(
@@ -13,15 +15,17 @@ export function useAllTeamDemands(
   options: Options = {}
 ) {
   const { user } = useAuth();
-  const { allTeams = false, enabled = true } = options;
+  const { allTeams = false, enabled = true, projectScope } = options;
 
   return useQuery({
-    queryKey: ["all-team-demands", allTeams ? "all-teams" : teamId, user?.id],
+    queryKey: ["all-team-demands", allTeams ? "all-teams" : teamId, user?.id, projectScope?.id, projectScope?.boardIds.join(","), projectScope?.demandIds.join(",")],
     queryFn: async () => {
       if (!user) return [];
       if (!allTeams && !teamId) return [];
 
-      // Boards the user is a member of
+      // Ordinary team views remain limited to the user's boards.
+      let boardIds: string[] = projectScope?.boardIds ?? [];
+      if (!projectScope) {
       const { data: userBoards, error: boardsError } = await supabase
         .from("board_members")
         .select("board_id, boards!inner(id, team_id)")
@@ -29,18 +33,21 @@ export function useAllTeamDemands(
 
       if (boardsError) throw boardsError;
 
-      const boardIds = (userBoards || [])
+      boardIds = (userBoards || [])
         .filter((b: any) => allTeams || b.boards?.team_id === teamId)
         .map((b: any) => b.board_id);
+      }
 
-      if (boardIds.length === 0) return [];
+      const scopes: { column: "board_id" | "id"; ids: string[] }[] = [{ column: "board_id", ids: boardIds }];
+      if (projectScope) scopes.push({ column: "id", ids: projectScope.demandIds });
 
       const pageSize = 1000;
       const boardChunkSize = 50;
       const allDemands: any[] = [];
 
-      for (let i = 0; i < boardIds.length; i += boardChunkSize) {
-        const chunk = boardIds.slice(i, i + boardChunkSize);
+      for (const scope of scopes) {
+      for (let i = 0; i < scope.ids.length; i += boardChunkSize) {
+        const chunk = scope.ids.slice(i, i + boardChunkSize);
         let from = 0;
 
         while (true) {
@@ -59,9 +66,10 @@ export function useAllTeamDemands(
                 profile:profiles(id, full_name, avatar_url)
               )
             `)
-            .in("board_id", chunk)
+            .in(scope.column, chunk)
             .eq("archived", false)
             .order("updated_at", { ascending: false })
+            .order("id")
             .range(from, from + pageSize - 1);
 
           if (error) throw error;
@@ -69,12 +77,13 @@ export function useAllTeamDemands(
           const page = data || [];
           allDemands.push(...page);
 
-          if (page.length < pageSize) break;
-          from += pageSize;
+          if (page.length === 0) break;
+          from += page.length;
         }
       }
+      }
 
-      return allDemands.sort((a: any, b: any) => {
+      return [...new Map(allDemands.map((d) => [d.id, d])).values()].sort((a: any, b: any) => {
         const aTime = a.updated_at ? new Date(a.updated_at).getTime() : 0;
         const bTime = b.updated_at ? new Date(b.updated_at).getTime() : 0;
         return bTime - aTime;

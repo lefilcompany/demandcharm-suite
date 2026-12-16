@@ -24,7 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { FolderShareDialog } from "@/components/FolderShareDialog";
 import { ProjectBoardsDialog, useProjectBoardLinks } from "@/components/projects/ProjectBoardsDialog";
-import { Columns3, Lock } from "lucide-react";
+import { Columns3 } from "lucide-react";
 import { FolderDemandManager } from "@/components/FolderDemandManager";
 import { Wallet } from "lucide-react";
 import {
@@ -44,7 +44,7 @@ export default function FolderDetail() {
   const { folderId } = useParams<{ folderId: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { currentTeamId, selectedBoardId, setSelectedBoardId, boards: myBoards } = useSelectedBoard();
+  const { currentTeamId, selectedBoardId, setSelectedBoardId, boards: accessibleBoards } = useSelectedBoard();
 
   const { data: folders } = useDemandFolders(currentTeamId, user?.id);
   const updateFolder = useUpdateFolder();
@@ -59,7 +59,6 @@ export default function FolderDetail() {
   }, [folder, user?.id]);
 
   const { data: folderDemandIds } = useFolderDemandIds(folderId || null);
-  const { data: allTeamDemands, isLoading } = useAllTeamDemands(currentTeamId);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("table");
@@ -119,17 +118,18 @@ export default function FolderDetail() {
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
     return exclusiveBoardIds(projectBoardLinks as any[], folderId, today);
   }, [projectBoardLinks, folderId]);
-  // Linked boards the user is not a member of: their demands are not visible to this person
   const { data: boardLinksInfo } = useProjectBoardLinks(folderId || null);
-  const hiddenBoardNames = useMemo(() => {
-    if (!myBoards || !boardLinksInfo) return [];
-    const mine = new Set(myBoards.map((b: any) => b.id));
-    return [...new Set(boardLinksInfo.links.filter((l) => linkedBoardIds.includes(l.board_id) && !mine.has(l.board_id)).map((l) => l.board_name))];
-  }, [myBoards, boardLinksInfo, linkedBoardIds]);
+  const { data: allTeamDemands, isLoading, isError, refetch } = useAllTeamDemands(currentTeamId, {
+    enabled: !!folder && !!projectBoardLinks && !!folderDemandIds,
+    projectScope: { id: folderId || "", boardIds: linkedBoardIds, demandIds: folderDemandIds ?? [] },
+  });
   const folderDemands = useMemo(() => {
     if (!allTeamDemands || !folderDemandIds) return [];
-    return projectDemands(allTeamDemands as any[], folderDemandIds, linkedBoardIds);
-  }, [allTeamDemands, folderDemandIds, linkedBoardIds]);
+    const names = new Map(boardLinksInfo?.links.map((l) => [l.board_id, l.board_name]) ?? []);
+    return projectDemands(allTeamDemands as any[], folderDemandIds, linkedBoardIds).map((d) => ({
+      ...d, boards: d.boards ?? { id: d.board_id, name: names.get(d.board_id) ?? "Quadro do projeto" },
+    }));
+  }, [allTeamDemands, folderDemandIds, linkedBoardIds, boardLinksInfo]);
 
   // Get unique board IDs from folder demands
   const folderBoardIds = useMemo(() => {
@@ -207,7 +207,7 @@ export default function FolderDetail() {
   const isBoardOpen = (boardId: string) => openBoards[boardId] ?? true;
 
   const handleDemandClick = (demandId: string, boardId?: string) => {
-    if (boardId && boardId !== selectedBoardId) setSelectedBoardId(boardId);
+    if (boardId && boardId !== selectedBoardId && accessibleBoards?.some((b) => b.id === boardId)) setSelectedBoardId(boardId);
     navigate(`/app/demands/${demandId}`, { state: { from: "folder", folderId } });
   };
 
@@ -490,19 +490,13 @@ export default function FolderDetail() {
       </div>
 
       {/* Calendar View (always flat) */}
-      {hiddenBoardNames.length > 0 && (
-        <p role="status" className="flex items-start gap-2 rounded-xl border border-primary/40 bg-primary/5 px-3 py-2 text-xs">
-          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
-          <span>
-            {hiddenBoardNames.length === 1 ? "O quadro " : "Os quadros "}
-            <span className="font-medium">{hiddenBoardNames.join(", ")}</span>
-            {hiddenBoardNames.length === 1 ? " está vinculado" : " estão vinculados"} a este projeto, mas você não participa {hiddenBoardNames.length === 1 ? "dele" : "deles"}. As demandas {hiddenBoardNames.length === 1 ? "desse quadro" : "desses quadros"} só aparecem para quem participa.
-          </span>
-        </p>
-      )}
-
       {/* Loading state */}
-      {isLoading ? (
+      {isError ? (
+        <div role="alert" className="rounded-xl border p-4 text-sm">
+          Não foi possível carregar as demandas do projeto.
+          <Button variant="outline" className="ml-3" onClick={() => refetch()}>Tentar novamente</Button>
+        </div>
+      ) : isLoading ? (
         <div className="space-y-3">
           <Skeleton className="h-10 w-full rounded-xl" />
           <Skeleton className="h-10 w-full rounded-xl" />

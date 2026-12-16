@@ -254,19 +254,19 @@ export default function DemandDetail() {
   }>(null);
   const { preferences: notifyPrefs } = useNotificationPreferences();
   const { data: boardMembersForApproval } = useBoardMembers(demand?.board_id || null);
-  const { selectedBoardId, setSelectedBoardId } = useSelectedBoard();
+  const { selectedBoardId, setSelectedBoardId, boards: accessibleBoards } = useSelectedBoard();
 
   // Auto-switch board context to match the demand being viewed (only on initial mount)
   const demandBoardId = demand?.board_id;
   const boardSyncedRef = useRef(false);
   useEffect(() => {
-    if (demandBoardId && !boardSyncedRef.current) {
+    if (demandBoardId && accessibleBoards?.some((b) => b.id === demandBoardId) && !boardSyncedRef.current) {
       if (selectedBoardId !== demandBoardId) {
         setSelectedBoardId(demandBoardId);
       }
       boardSyncedRef.current = true;
     }
-  }, [demandBoardId]);
+  }, [demandBoardId, accessibleBoards, selectedBoardId, setSelectedBoardId]);
 
   // Track toast state
   const toastShownRef = useRef<{
@@ -739,7 +739,7 @@ export default function DemandDetail() {
         </Button>
       </div>;
   }
-  // Block access for authenticated users that are NOT members of the board
+  // Board members retain the full operational screen; project readers receive a read-only view.
   if (isLoadingBoardRole || !boardRoleFetched) {
     return <div className="text-center py-12">
         <div className="animate-pulse">
@@ -749,20 +749,38 @@ export default function DemandDetail() {
       </div>;
   }
   if (!isBoardMember) {
-    return <div className="max-w-xl mx-auto text-center py-16 px-4">
-        <AlertTriangle className="h-12 w-12 text-amber-500 mx-auto mb-4" />
-        <h2 className="text-xl font-semibold mb-2">Acesso restrito</h2>
-        <p className="text-muted-foreground mb-1">
-          Você não pertence ao quadro <strong>{currentBoard?.name ?? "desta demanda"}</strong>.
-        </p>
-        <p className="text-muted-foreground mb-6">
-          Para visualizar ou interagir com esta demanda, peça ao responsável pelo quadro para te adicionar como membro.
-        </p>
-        <div className="flex gap-2 justify-center">
-          <Button variant="outline" onClick={() => navigate(-1)}>Voltar</Button>
-          <Button onClick={() => navigate("/app")}>Ir para o início</Button>
-        </div>
-      </div>;
+    // The successful demand query has already passed SELECT RLS. Do not mount
+    // chat, timers, attachments or mutation controls for project-only readers.
+    return <div className="mx-auto max-w-4xl space-y-4">
+      <SEOHead title={demand.title} />
+      <Button variant="outline" onClick={() => navigate(-1)}>Voltar</Button>
+      <Card className="rounded-xl">
+        <CardHeader>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Lock className="h-4 w-4" aria-hidden /> Somente leitura
+            {demand.board_sequence_number && <span>{formatDemandCode(demand.board_sequence_number)}</span>}
+          </div>
+          <h1 className="text-xl font-semibold">{demand.title}</h1>
+          <p className="text-sm text-muted-foreground">Seu acesso ao projeto permite consultar esta demanda. Alterações e conversas continuam restritas aos participantes do quadro.</p>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {demand.demand_statuses?.name && <Badge variant="secondary">{demand.demand_statuses.name}</Badge>}
+            {demand.priority && <Badge variant="outline">{demand.priority}</Badge>}
+            {demand.services?.name && <Badge variant="outline">{demand.services.name}</Badge>}
+          </div>
+          {demand.due_date && <p className="text-sm">Data de expiração: {formatDateOnlyBR(demand.due_date)}</p>}
+          {demand.description && <section>
+            <h2 className="mb-2 text-sm font-semibold">Descrição</h2>
+            <RichTextDisplay content={demand.description} className="text-sm text-muted-foreground" />
+          </section>}
+          {!!assignees?.length && <section>
+            <h2 className="mb-2 text-sm font-semibold">Responsáveis</h2>
+            <p className="text-sm">{assignees.map((a) => a.profile?.full_name).filter(Boolean).join(", ")}</p>
+          </section>}
+        </CardContent>
+      </Card>
+    </div>;
   }
   const formattedAssignees = assignees?.map(a => ({
     user_id: a.user_id,
