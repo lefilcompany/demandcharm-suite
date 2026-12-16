@@ -132,6 +132,9 @@ All colors MUST be HSL.
     --muted: 30 20% 96%;
     --muted-foreground: 0 0% 45%;
 
+    /* Solid row hover: opaque so sticky cells keep covering scrolled content */
+    --row-hover: 33 95% 96%;
+
     /* Accent colors - Yellow Orange #F29F05 */
     --accent: 40 95% 48%;
     --accent-foreground: 0 0% 11%;
@@ -212,6 +215,8 @@ All colors MUST be HSL.
 
     --muted: 0 0% 18%;
     --muted-foreground: 0 0% 65%;
+
+    --row-hover: 33 40% 18%;
 
     --accent: 40 95% 48%;
     --accent-foreground: 0 0% 11%;

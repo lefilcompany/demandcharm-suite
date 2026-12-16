@@ -54,11 +54,11 @@ export function TeamCostsHistory({ teamId, onEditMonth }: { teamId: string; onEd
             {TEAM_COST_TYPES.map((t) => <th scope="col" key={t} className="px-4 py-3 text-right font-semibold">{TEAM_COST_LABEL[t]}</th>)}
             <th scope="col" className="border-l px-4 py-3 text-right font-semibold text-foreground">Total do mês</th>{onEditMonth && <th scope="col" className="px-4 py-3 text-right font-semibold">Ações</th>}</tr></thead>
           <tbody>{h.months.map((m) => (
-            <tr key={m.month} className="group border-t even:bg-muted/40 hover:bg-accent/50 focus-within:bg-accent/50">
-              <th scope="row" className="sticky left-0 z-10 bg-card px-4 py-3 text-left font-semibold group-even:bg-muted group-hover:bg-accent group-focus-within:bg-accent"><span className="whitespace-nowrap">{fmtMonth(m.month)}</span></th>
-              {TEAM_COST_TYPES.map((t) => <td key={t} className={`whitespace-nowrap px-4 py-3 text-right ${m.changed.includes(t) ? "font-semibold text-primary" : "text-foreground"}`}>{formatBRL(m.values[t])}</td>)}
-              <td className="whitespace-nowrap border-l bg-primary/5 px-4 py-3 text-right font-bold">{formatBRL(m.total)}</td>
-              {onEditMonth && <td className="px-4 py-2 text-right"><Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-full bg-card text-xs" aria-label={`Editar custos de ${fmtMonth(m.month)}`} onClick={() => onEditMonth(m.month.substring(0, 7))}><Pencil className="h-3 w-3" />Editar</Button></td>}
+            <tr key={m.month} className="group border-t transition-colors duration-150 motion-reduce:transition-none even:bg-muted/40 hover:bg-row-hover focus-within:bg-row-hover">
+              <th scope="row" className="sticky left-0 z-10 bg-card px-4 py-3 text-left font-semibold transition-[background-color,box-shadow] duration-150 motion-reduce:transition-none group-even:bg-muted group-hover:bg-row-hover group-hover:shadow-[inset_3px_0_0_0_hsl(var(--primary))] group-focus-within:bg-row-hover group-focus-within:shadow-[inset_3px_0_0_0_hsl(var(--primary))]"><span className="whitespace-nowrap">{fmtMonth(m.month)}</span></th>
+              {TEAM_COST_TYPES.map((t) => <td key={t} className={`whitespace-nowrap px-4 py-3 text-right transition-colors duration-150 motion-reduce:transition-none ${m.changed.includes(t) ? "font-semibold text-primary" : "text-foreground"}`}>{formatBRL(m.values[t])}</td>)}
+              <td className="whitespace-nowrap border-l bg-primary/5 px-4 py-3 text-right font-bold transition-colors duration-150 motion-reduce:transition-none group-hover:bg-primary/10 group-focus-within:bg-primary/10">{formatBRL(m.total)}</td>
+              {onEditMonth && <td className="px-4 py-2 text-right"><Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-full bg-card text-xs transition-colors duration-150 motion-reduce:transition-none group-hover:border-primary/50 group-hover:text-primary" aria-label={`Editar custos de ${fmtMonth(m.month)}`} onClick={() => onEditMonth(m.month.substring(0, 7))}><Pencil className="h-3 w-3" />Editar</Button></td>}
             </tr>))}</tbody>
         </table>
       </div>
