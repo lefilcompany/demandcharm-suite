@@ -41,25 +41,24 @@ describe("sliceEntries", () => {
   });
 });
 
-describe("timers ligados por mais de 24 h", () => {
-  it("conta no máximo 8 h por dia útil e nada no fim de semana", () => {
-    // sexta 04/dez 09h até segunda 07/dez 09h: sexta 8 h, sábado e domingo 0, segunda 8 h
+describe("limite de 16 h por dia por timer", () => {
+  it("timer esquecido de sexta 09h a segunda 09h conta 15 + 16 + 16 + 9 h", () => {
     const e = [{ id: "a", userId: "u", start: t("2026-12-04T09:00:00-03:00"), end: t("2026-12-07T09:00:00-03:00") }];
     const s = sliceEntries(e, "2026-12-01");
-    expect(s[0].hours).toBeCloseTo(16);
+    expect(s[0].hours).toBeCloseTo(56);
     expect(s[0].rawHours).toBeCloseTo(72);
   });
-  it("usa a jornada cadastrada da pessoa", () => {
-    const e = [{ id: "a", userId: "u", start: t("2026-12-01T08:00:00-03:00"), end: t("2026-12-03T08:00:00-03:00") }];
-    expect(sliceEntries(e, "2026-12-01", undefined, () => 6)[0].hours).toBeCloseTo(18);
+  it("dia inteiro ligado conta 16 h", () => {
+    const e = [{ id: "a", userId: "u", start: t("2026-12-01T00:00:00-03:00"), end: t("2026-12-02T00:00:00-03:00") }];
+    expect(sliceEntries(e, "2026-12-01")[0].hours).toBeCloseTo(16);
   });
-  it("registro de até 24 h conta inteiro, mesmo acima da jornada", () => {
+  it("12 h no mesmo dia (almoço esquecido + hora extra) contam inteiras", () => {
     const e = [{ id: "a", userId: "u", start: t("2026-12-01T08:00:00-03:00"), end: t("2026-12-01T20:00:00-03:00") }];
     expect(sliceEntries(e, "2026-12-01")[0].hours).toBeCloseTo(12);
   });
-  it("timer esquecido que atravessa o mês limita cada mês pelos seus dias", () => {
-    const e = [{ id: "a", userId: "u", start: t("2026-11-30T09:00:00-03:00"), end: t("2026-12-02T09:00:00-03:00") }];
-    expect(sliceEntries(e, "2026-11-01")[0].hours).toBeCloseTo(8);
+  it("timer que atravessa o mês limita cada mês pelos seus dias", () => {
+    const e = [{ id: "a", userId: "u", start: t("2026-11-30T00:00:00-03:00"), end: t("2026-12-02T00:00:00-03:00") }];
+    expect(sliceEntries(e, "2026-11-01")[0].hours).toBeCloseTo(16);
     expect(sliceEntries(e, "2026-12-01")[0].hours).toBeCloseTo(16);
   });
 });

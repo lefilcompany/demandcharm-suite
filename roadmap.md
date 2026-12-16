@@ -9,7 +9,7 @@
 - [ ] Etapa 6 — Publicar o hub para revisão da Ana. Aguarda confirmar qual projeto é o hub.
 - [x] Extra: performance do projeto editável por dono e gestor financeiro, em Adicionar Participantes, com histórico da troca
 - [x] Extra: campo Cliente (opcional) na criação do projeto; quem cria vincula o primeiro cliente
-- [x] Extra: horas das demandas com uma só regra no Sumário, Previsto × Realizado e financeiro do projeto; timer ligado por mais de 24 h limitado à jornada diária
+- [x] Extra: horas das demandas com uma só regra no Sumário, Previsto × Realizado e financeiro do projeto; cada timer conta no máximo 16 h por dia
 - [ ] 33 quadros da LeFil sem projeto e 13 projetos com financeiro desligado: as horas deles só entram quando alguém vincular/ligar (decisão do gestor)
 
 ## Reorganização da tela de resultado

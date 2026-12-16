@@ -792,6 +792,13 @@
       "when": 1797419365692,
       "tag": "0112_finance_time_slices_daily_cap",
       "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1797419758500,
+      "tag": "0113_finance_time_slices_16h_per_day",
+      "breakpoints": true
     }
   ]
 }

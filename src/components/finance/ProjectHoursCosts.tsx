@@ -210,7 +210,7 @@ export function ProjectHoursCosts({ projectId, canExport, canRemove }: { project
                 </li>
               </ul>
               <p className="mt-2 text-xs text-muted-foreground">
-                Timer ligado por mais de 24 horas seguidas conta no máximo a jornada do dia em cada dia em que ficou ligado (8 h de segunda a sexta para quem não tem horário cadastrado).
+                Cada timer conta no máximo 16 horas por dia. O que passar disso em um timer esquecido ligado fica fora das horas reais.
               </p>
             </div>
             <div className="rounded-lg border p-3 text-sm">
