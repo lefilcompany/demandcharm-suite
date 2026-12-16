@@ -1,9 +1,10 @@
 # Roadmap
 
 ## Horas ao vincular quadros (16/12/2026)
-- [x] Causa: mês sugerido era o do cadastro do projeto, não o início do contrato; quadro desvinculado não podia ser vinculado de novo. Sugestão corrigida, "Alterar início" e novo vínculo liberados; janela conferida com Kélven no CGEE - MONITOR NEWS (sugere 06/2026). Salvar não foi exercitado na tela.
-- [ ] CGEE - MONITOR NEWS: revincular PLATAFORMA: MONITORNEWS desde 06/2026 — aguarda resposta do usuário.
-- [ ] SHOPPING RECIFE: contar horas do quadro desde 04/2026 (hoje 12/2026) — aguarda resposta do usuário.
+- [x] Causa: mês sugerido era o do cadastro do projeto, não o início do contrato; quadro desvinculado não podia ser vinculado de novo. Sugestão corrigida, "Alterar início" e novo vínculo liberados.
+- [x] CGEE - MONITOR NEWS: PLATAFORMA: MONITORNEWS revinculado desde 06/2026 pela tela, com a conta de Kélven; horas de jun–dez passaram a entrar (ex.: 07/2026 14,51 h).
+- [x] SHOPPING RECIFE: início do quadro alterado para 04/2026 pela tela; horas de abr–nov passaram a entrar (ex.: 04/2026 31,21 h). Custo de pessoal inalterado nos dois.
+- [ ] Timer da Lívia Rodrigues ligado desde 31/07 no PLATAFORMA: MONITORNEWS soma ~360–372 h por mês no CGEE (ago–nov) — alguém da equipe precisa parar/corrigir o timer na demanda.
 
 ## Painel geral alinhado aos projetos (16/12/2026)
 - [x] Regras de imposto, pró-bono, despesas diretas e fechamento alinhadas nos caminhos da equipe e por quadro; faturamento mensal antigo passa a usar a consulta por período e imposto consolidado soma cada projeto×mês.
