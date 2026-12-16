@@ -7,7 +7,7 @@ import { OpsLabel } from "@/components/ops/OpsParts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { paginate, reconcileShared, type ReconRow } from "@/lib/finance/sharedStaff";
+import { paginate, reconcileShared, type ReconRow, splitFormula, splitFormulaText } from "@/lib/finance/sharedStaff";
 import { cn } from "@/lib/utils";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -71,6 +71,9 @@ export function SharedStaffReconciliation({ teamId, from, to }: { teamId: string
                         {brl(r.allocated)} de {brl(r.total)} {r.reconciles ? "· fecha" : "· não fecha"}</span>
                     )}
                   </div>
+                  {(() => { const sharedParts = r.parts.filter((_, i) => !row.projects[i].dedicated && Number(row.projects[i].share) > 0);
+                    const f = r.missingCost || sharedParts.length !== r.parts.length ? null : splitFormula(row.monthly_cost, sharedParts.length, Math.min(...sharedParts.map((x) => x.cost)));
+                    return f ? <p className="mt-1 text-xs font-medium tabular-nums text-foreground/80">{splitFormulaText(f, brl, "por projeto")}</p> : null; })()}
                   <div className="mt-2 grid gap-1">
                     {r.parts.map((p, i) => (
                       <div key={p.project_id} className="grid grid-cols-[minmax(0,1fr)_6rem_9rem_7rem] gap-3 text-xs tabular-nums">

@@ -60,3 +60,23 @@ describe("paginate (reconciliação)", () => {
     expect(r.to).toBe(0);
   });
 });
+
+import { splitFormula, splitFormulaText } from "./sharedStaff";
+const brl = (v: number) => `R$ ${v.toFixed(2)}`;
+describe("conta visível do pessoal compartilhado", () => {
+  it("R$ 6.000 em 3 projetos: R$ 6.000 ÷ 3 = R$ 2.000 neste projeto", () => {
+    const f = splitFormula(6000, 3, 2000)!;
+    expect(f).toEqual({ monthly: 6000, projects: 3, part: 2000, residue: false });
+    expect(splitFormulaText(f, brl, "neste projeto")).toBe("R$ 6000.00 ÷ 3 projetos = R$ 2000.00 neste projeto");
+  });
+  it("centavos que não dividem por igual são avisados", () => {
+    const f = splitFormula(14434.5, 7, 2062.07)!;
+    expect(f.residue).toBe(true);
+    expect(splitFormulaText(f, brl, "neste projeto")).toBe("R$ 14434.50 ÷ 7 projetos ≈ R$ 2062.07 neste projeto");
+  });
+  it("sem custo, projeto único ou exclusivo não mostram conta", () => {
+    expect(splitFormula(null, 3, 0)).toBeNull();
+    expect(splitFormula(6000, 1, 6000)).toBeNull();
+    expect(splitFormula(6000, 3, null)).toBeNull();
+  });
+});

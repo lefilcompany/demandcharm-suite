@@ -19,7 +19,7 @@ import { PendingBoardHours, ProjectBoardsDialog, useProjectBoardLinks } from "@/
 import { isOpenLink } from "@/lib/finance/boardLinks";
 import { useProjectFinanceOverview } from "@/components/finance/ProjectFinanceSummary";
 import { projectResult } from "@/lib/finance/projectRollup";
-import { shareLabel } from "@/lib/finance/sharedStaff";
+import { splitFormula, splitFormulaText } from "@/lib/finance/sharedStaff";
 import { fmtHours, hoursCostsCsv, kindLabel, monthExpensesTotal, type HoursCostsReport } from "@/lib/finance/timeSlices";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -91,8 +91,10 @@ function Cell({ label, value, note, warn }: { label: string; value: string; note
   );
 }
 
-export function ProjectHoursCosts({ projectId, canExport, canRemove }: { projectId: string; canExport?: boolean; canRemove?: boolean }) {
+export function ProjectHoursCosts({ projectId, canExport, canRemove, focus }: { projectId: string; canExport?: boolean; canRemove?: boolean; /** Month asked for by another section ("Ver cálculo por pessoa"). */ focus?: { month: string; at: number } | null }) {
   const [month, setMonth] = useState(new Date().toISOString().substring(0, 7));
+  const [seenFocus, setSeenFocus] = useState(focus?.at);
+  if (focus && focus.at !== seenFocus) { setSeenFocus(focus.at); setMonth(focus.month.substring(0, 7)); }
   const competence = `${month}-01`;
   const q = useProjectHoursCosts(projectId, competence);
   const r = q.data;
@@ -331,6 +333,8 @@ function TeamTable({ r, ex, month, roster, onRemove }: { r: HoursCostsReport; ex
         <OpsLabel className="text-muted-foreground">Integrantes do projeto</OpsLabel>
         <span className="text-xs text-muted-foreground tabular-nums">{people.length} pessoa(s) · {brl(totalCost)}</span>
       </header>
+      {people.some((p) => (p.projects_count ?? 0) > 1) && (
+        <p className="border-b px-4 py-2 text-xs text-muted-foreground">Cada pessoa compartilhada entra com o custo mensal dividido pelos projetos em que atua. Soma das partes = custo de pessoal do mês ({brl(totalCost)}).</p>)}
       {(() => { const miss = people.filter((p) => p.missing_cost); const h = miss.reduce((a, p) => a + (Number(p.actual_hours) || 0), 0);
         return miss.length ? (
           <p role="alert" className="flex items-center gap-2 border-b bg-destructive/5 px-4 py-2 text-xs text-destructive">
@@ -368,9 +372,8 @@ function TeamTable({ r, ex, month, roster, onRemove }: { r: HoursCostsReport; ex
                       className="mt-0.5 mr-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-px text-[11px] font-medium text-muted-foreground hover:border-destructive/50 hover:text-destructive">
                       <UserMinus className="h-3 w-3" />Remover do projeto</button>)}
                   {p.missing_cost && <span className="mt-0.5 inline-block rounded-full bg-destructive/10 px-1.5 py-px text-[10px] font-semibold text-destructive">Sem custo cadastrado</span>}
-                  {dedicationLabel(ex, p.user_id, month, planned) === "Compartilhado" && (p.projects_count ?? 0) > 1 && (
-                    <p className="truncate text-[11px] text-muted-foreground" title={`Custo dividido igualmente entre ${p.projects_count} projetos`}>
-                      {shareLabel(p.projects_count!)} do custo — também em {(p.other_projects ?? []).join(", ")}</p>)}
+                  {dedicationLabel(ex, p.user_id, month, planned) === "Exclusivo" && p.cost != null && (
+                    <p className="text-[11px] text-muted-foreground">100% do custo neste projeto</p>)}
                   {ex.get(p.user_id)?.note && <p className="truncate text-[11px] text-muted-foreground">Base: {ex.get(p.user_id)!.note}</p>}
                 </div>
               </div>
@@ -385,6 +388,14 @@ function TeamTable({ r, ex, month, roster, onRemove }: { r: HoursCostsReport; ex
               </div>
               <span className="tabular-nums text-left md:text-right text-muted-foreground" title="Custo atribuído ÷ horas realizadas">{p.cost == null ? "—" : actual > 0 ? `${brl(Number(p.cost) / actual)}/h real` : "sem horas"}</span>
               <span className={cn("tabular-nums text-right font-semibold", p.cost == null && "text-primary")}>{p.cost == null ? "Sem custo" : brl(Number(p.cost))}</span>
+              {dedicationLabel(ex, p.user_id, month, planned) === "Compartilhado" && (p.projects_count ?? 0) > 1 && (() => {
+                const f = splitFormula(p.monthly_cost, p.projects_count, p.cost);
+                const others = (p.other_projects ?? []).join(", ");
+                return (
+                  <p className="col-span-2 md:col-span-4 -mt-1 md:pl-[2.625rem] text-[11px] leading-snug text-muted-foreground">
+                    {f ? <span className="font-medium tabular-nums text-foreground/80">{splitFormulaText(f, brl, "neste projeto")}</span> : `Custo dividido entre ${p.projects_count} projetos`}
+                    {others && <> · também em {others}</>}
+                  </p>); })()}
             </li>
           );
         })}

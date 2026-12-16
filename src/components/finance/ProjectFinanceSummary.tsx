@@ -37,7 +37,7 @@ export function useProjectFinanceOverview(projectId: string, month: string, toMo
   });
 }
 
-export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory, canExport }: { projectId: string; from: string; to: string; onRange: (from: string, to: string) => void; onCategory?: (c: DirectCategory) => void; canExport?: boolean }) {
+export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory, onPeople, canExport }: { projectId: string; from: string; to: string; onRange: (from: string, to: string) => void; onCategory?: (c: DirectCategory) => void; onPeople?: () => void; canExport?: boolean }) {
   const q = useProjectFinanceOverview(projectId, from, to);
   const { user } = useAuth();
   const rh = useRateHistory(projectId);
@@ -126,7 +126,10 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
                         : row.detail ? <details className="min-w-0"><summary className="cursor-pointer">{row.l}</summary><ul className="mt-1 space-y-1 text-xs text-ops-ink-foreground/70">
                             <li>Custos variáveis{dre.values.gross > 0 ? ` · ${formatPct(dre.values.variable / dre.values.gross)} da receita bruta` : ""}: {formatBRL(dre.values.variable)}</li>
                             {([{ label: "Viagens", category: "viagens", value: dre.values.travel }, { label: "Eventos", category: "eventos", value: dre.values.events }, { label: "Materiais", category: "materiais", value: dre.values.materials }, { label: "Demais despesas", category: "outros", value: dre.values.otherDirect }] as const).map((item) => <li key={item.category}>{onCategory ? <Button variant="link" className="h-auto p-0 text-xs text-inherit" onClick={() => onCategory(item.category)}>{item.label}</Button> : item.label}: {formatBRL(item.value)}</li>)}
-                          </ul></details> : <span className="break-words">{row.l}</span>}{hint(row.h)}
+                          </ul></details> : <span className="min-w-0 break-words">{row.l}{row.note && (
+                            <span className="block text-[11px] font-normal leading-snug text-ops-ink-foreground/65">{row.note}
+                              {row.people && onPeople && row.v !== 0 && <> · <button type="button" onClick={onPeople} className="underline decoration-dotted underline-offset-2 hover:text-ops-ink-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">Ver cálculo por pessoa</button></>}
+                            </span>)}</span>}{hint(row.h)}
                     </dt>
                     <dd className={cn("tabular-nums whitespace-nowrap text-right", "margin" in row && "max-w-[45%] whitespace-normal", row.total && resultTone(row.v))}>{"margin" in row ? (proBono ? "Não se aplica · pró-bono" : row.margin == null ? "Indisponível" : formatPct(row.margin)) : (row.restricted ? "Restrito" : formatBRL(row.sign === "−" ? -row.v : row.v))}</dd>
                   </div>

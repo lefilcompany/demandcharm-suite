@@ -1,5 +1,8 @@
 # Roadmap
 
+## Cálculo do pessoal compartilhado evidente (16/12/2026)
+- [x] Regra mantida (custo ÷ projetos); custo cheio por projeto rejeitado. Conta "custo mensal ÷ projetos = parte" em Horas e custos, na conferência da equipe e atalho na linha do Resultado; exportação com custo mensal da pessoa. Conferido com a conta de Kélven em dezembro no MORADA PET e no MAGALU (soma das partes = custo de pessoal). Arquivo exportado não foi aberto.
+
 ## Demandas de desenvolvimento do financeiro (lista de 16/12/2026)
 - [x] 01 — Periodicidade: cálculo já era mensal (conferido jan–dez do MORADA PET e dezembro da equipe contra os lançamentos); formulário de contrato sem duração pré-preenchida, aviso de mês único e valor mensal na lista. Conferido nas telas com a conta de Kélven, sem lançar nada.
 - [ ] NETSHOES - MONITOR NEWS: R$ 60.000 inteiros em 12/2026 — aguarda a Ana confirmar se é valor mensal ou total do contrato.

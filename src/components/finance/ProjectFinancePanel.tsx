@@ -62,6 +62,7 @@ export function ProjectFinancePanel({ projectId, teamId, status, canManageProjec
     if (!sections.some((s) => s.v === active)) setActive("result");
   }, [sections, active]);
   const [costFilter, setCostFilter] = useState<DirectCategory | null>(null);
+  const [hoursFocus, setHoursFocus] = useState<{ month: string; at: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Partial<Record<SectionId, HTMLElement | null>>>({});
   const jumping = useRef<number | null>(null);
@@ -148,11 +149,12 @@ export function ProjectFinancePanel({ projectId, teamId, status, canManageProjec
               <p className="mt-1 pl-8 text-[11px] leading-tight text-muted-foreground">{isProBono && v === "result" ? "Investimento e custos do período" : hint}</p>
             </header>
             {v === "result" && <ProjectFinanceSummary canExport={fin.canAny("finance.export")} projectId={projectId} from={from} to={to} onRange={(f, t) => { setFrom(f); setTo(t); }}
-              onCategory={(c) => { setCostFilter(c); jumpTo("direct"); }} />}
+              onCategory={(c) => { setCostFilter(c); jumpTo("direct"); }}
+              onPeople={sections.some((x) => x.v === "hours") ? () => { setHoursFocus({ month: to, at: Date.now() }); jumpTo("hours"); } : undefined} />}
             {v === "direct" && <ProjectDirectCosts projectId={projectId} teamId={teamId} canManage={!!canManage} from={from} to={to} filter={costFilter} onFilter={setCostFilter} />}
             {v === "planVsActual" && <PlanVsActual teamId={teamId} projectId={projectId} from={from} to={to} />}
             {v === "revenue" && <ProjectRevenue projectId={projectId} teamId={teamId} canManage={!!canManage} />}
-            {v === "hours" && <ProjectHoursCosts projectId={projectId} canExport={!!canManage} canRemove={canRemoveFromProject(status, !!canManageProject)} />}
+            {v === "hours" && <ProjectHoursCosts focus={hoursFocus} projectId={projectId} canExport={!!canManage} canRemove={canRemoveFromProject(status, !!canManageProject)} />}
             {v === "target" && <ProjectMarginTarget projectId={projectId} teamId={teamId} canEdit={!!canManage} />}
             {v === "price" && proposal.data && <ProjectScenarioProposal scenario={proposal.data} />}
           </section>

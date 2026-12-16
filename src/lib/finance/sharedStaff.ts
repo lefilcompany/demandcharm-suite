@@ -31,10 +31,20 @@ export function reconcileShared(row: ReconRow): ReconResult {
   };
 }
 
-/** Label for the person's fraction in a project: "½", "⅓", or "1/N". */
-export function shareLabel(projectsCount: number): string {
-  if (projectsCount <= 1) return "Integral";
-  return ({ 2: "½", 3: "⅓", 4: "¼" } as Record<number, string>)[projectsCount] ?? `1/${projectsCount}`;
+/** The visible arithmetic of a shared person's part: monthly cost ÷ projects = part of one project. */
+export interface SplitFormula { monthly: number; projects: number; part: number; residue: boolean }
+
+/** Null when there is nothing to divide (no cost, a single project or an exclusive person). `residue` flags cents that do not divide evenly. */
+export function splitFormula(monthly: number | null | undefined, projects: number | null | undefined, part: number | null | undefined): SplitFormula | null {
+  const m = Math.round(Number(monthly ?? 0) * 100);
+  const n = Math.floor(Number(projects) || 0);
+  if (!(m > 0) || !(n > 1) || part == null) return null;
+  return { monthly: m / 100, projects: n, part: Math.round(Number(part) * 100) / 100, residue: m % n !== 0 };
+}
+
+/** "R$ 6.000,00 ÷ 3 projetos = R$ 2.000,00 neste projeto" — one wording for every screen; "≈" when the cents do not divide evenly. */
+export function splitFormulaText(f: SplitFormula, brl: (v: number) => string, where: string): string {
+  return `${brl(f.monthly)} ÷ ${f.projects} projetos ${f.residue ? "≈" : "="} ${brl(f.part)} ${where}`;
 }
 
 /** 1-based pagination, clamped to the available range so a stale page never shows an empty list. */

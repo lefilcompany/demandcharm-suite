@@ -6,7 +6,7 @@ import { fmtHours } from "./timeSlices";
 import type { DirectCategory } from "./directCosts";
 import type { ProjectAdjustment } from "./projectRollup";
 
-export type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean; cat?: DirectCategory; margin?: number | null; detail?: boolean; restricted?: boolean };
+export type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean; cat?: DirectCategory; margin?: number | null; detail?: boolean; restricted?: boolean; /** Visible caption under the label. */ note?: string; /** Offers the per-person calculation shortcut. */ people?: boolean };
 
 export const SRC_LABEL = (k: string, since: string | null) =>
   k === "closed" ? "alíquota do fechamento" : k === "missing" ? "sem alíquota definida"
@@ -31,7 +31,7 @@ export function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth
         h: d.staffRestricted ? "Base de uma pessoa só: o valor fica restrito a quem pode ver custos de pessoas. O resultado já o considera." : `Custo das pessoas do projeto. O detalhe por dedicação fica restrito a quem pode ver custos de pessoas. Total de ${fmtHours(hours)} contratadas.` }]
     : [
       { l: `Pessoal dedicado · ${d.peopleDedicated} ${d.peopleDedicated === 1 ? "pessoa" : "pessoas"}`, v: x.staffDedicated, sign: "−", h: "Custo mensal de quem está alocado só neste projeto." },
-      { l: `Pessoal compartilhado · ${d.peopleShared} ${d.peopleShared === 1 ? "pessoa" : "pessoas"}`, v: x.staffShared, sign: "−", h: `Parcela de quem atua em vários projetos (custo dividido igualmente entre eles). Total de ${fmtHours(hours)} contratadas.` },
+      { l: `Pessoal compartilhado · ${d.peopleShared} ${d.peopleShared === 1 ? "pessoa" : "pessoas"}`, v: x.staffShared, sign: "−", note: "Custo de cada pessoa ÷ projetos em que atua", people: true, h: `Parcela de quem atua em vários projetos (custo dividido igualmente entre eles). Total de ${fmtHours(hours)} contratadas.` },
     ];
   return [
     { l: "Receita bruta", v: x.gross, sign: "+", h: `Contratos do projeto distribuídos por mês (${contracts} ${contracts === 1 ? "mês com receita" : "meses com receita"}).` },
