@@ -197,3 +197,8 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] Imposto sempre pela alíquota da equipe em vigor no mês (cópia por projeto aposentada); conferido 21% em todos os meses com faturamento da LeFil.
 - [x] Resultado do projeto e Sumário com Faturamento bruto, Impostos (%) e Receita após impostos; mês, trimestre e ano somam igual.
 - [ ] Troca de alíquota em Configurações Gerais não foi simulada com dados reais (não há equipe com cópia diferente da alíquota da equipe).
+
+## Demanda 03 — custos fixos operacionais (2026-12-16)
+- [x] Cadastro confere: Fixa, Operacional e Administrativa mensais, valendo até serem trocados; sem desenvolvimento (basta o total)
+- [x] Rateio de out–dez/2026 fecha com a origem em todos os projetos
+- [ ] Ana atualizar o valor de Operacional (plataformas, IA, softwares, insumos) e os meses anteriores a dezembro
