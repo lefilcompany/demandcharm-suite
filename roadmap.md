@@ -17,7 +17,7 @@
 - [ ] Ana: cadastrar custos gerais de jan–nov/2026 (hoje sem cadastro ou incompletos) para esses meses receberem rateio.
 - [x] 11 — Validação: 3.840 valores (15 projetos × 32 meses × 8 indicadores) recalculados dos lançamentos e alocações, sem divergência; telas conferidas com Kélven. Novo aviso de pessoal sem custo cadastrado; 312 testes passaram.
 - [ ] Ana: cadastrar custo das pessoas alocadas sem custo vigente (05/2025 a 10/2026).
-- [ ] Duas despesas de teste em 10/2026 (R$ 48.000,00): aguarda o usuário decidir se apaga.
+- [x] Duas despesas de teste em 10/2026 (R$ 48.000,00): apagadas com autorização do usuário; registros ausentes na consulta de confirmação e duas exclusões preservadas no histórico financeiro.
 - [ ] 08 a 10 — uma por vez, na ordem que o usuário pedir.
 
 ## Cliente nos cartões de projetos (16/12/2026)
