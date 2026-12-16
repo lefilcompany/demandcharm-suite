@@ -13,7 +13,9 @@
 - [ ] NETSHOES - MONITOR NEWS: R$ 60.000 inteiros em 12/2026 — aguarda a Ana confirmar se é valor mensal ou total do contrato.
 - [x] 04 — Pró-bono: Missão CMO Mulheres 2026 ativada individualmente com auditoria; receita, impostos e rateio real zerados, resultado anual −R$ 176.634,77 e presença confirmada no projeto, Sumário, Por projeto e Pró-bono. Visão Pró-bono inclui R$ 11.340,42 de rateio informativo. Exemplo de R$ 5.000 testado; 44 testes passaram.
 - [x] 06 — Equipe explícita no financeiro: Missão CMO com Marcos, Samuel, Sinara e Vinicius; herança de participantes dos quadros removida. Internos sem perfil deixam de ser “Sem vínculo”; horas fora da alocação aparecem separadas, sem custo. Missão anual R$ 176.634,77 → R$ 31.464,99; equipe R$ 548.753,20 → R$ 454.854,65. Doze meses reconciliados, painéis conferidos com Kélven e 300 testes passaram.
-- [ ] 05 e 07 a 11 — uma por vez, na ordem que o usuário pedir (05 já entregue antes; 07 parcialmente).
+- [x] 07 — Rateio indireto: regra conferida e mantida; cada projeto e mês informa a situação (rateado, zerado, não configurado, incompleto, não se aplica); avisos e selos no projeto, Sumário, Por projeto, Por performance, Por cliente (nova coluna) e Custos. Conferidos 12 meses × 15 projetos com Kélven, soma = origem; 310 testes passaram. ENXOVAL SOLLUS e RDF - AÇÕES CASA EM DIA seguem desligados por decisão do usuário, apenas sinalizados.
+- [ ] Ana: cadastrar custos gerais de jan–nov/2026 (hoje sem cadastro ou incompletos) para esses meses receberem rateio.
+- [ ] 08 a 11 — uma por vez, na ordem que o usuário pedir.
 
 ## Cliente nos cartões de projetos (16/12/2026)
 - [x] Cliente como subtítulo compacto, com leitura somente de id/nome sob permissões existentes. Conferido com Kélven na LeFil, desktop e celular; nomes longos e indisponíveis com respostas simuladas; 3 testes de projetos passando. Troca de equipe não exercitada: a sessão não retornou outra equipe disponível.

@@ -20,6 +20,12 @@ export interface ProjectMonth {
   hours: number;
   hours_without_cost: number;
   people_without_cost: number;
+  /** Situação do rateio no mês (demanda 07); ausente em fechamentos antigos. */
+  alloc_status?: string | null;
+  alloc_reason?: string | null;
+  alloc_missing_types?: string[] | null;
+  active_days?: number | null;
+  days_in_month?: number | null;
   has_adjustments?: boolean;
   adjustments?: ProjectAdjustment[];
 }

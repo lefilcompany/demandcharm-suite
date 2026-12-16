@@ -17,6 +17,8 @@ import { Tooltip as UiTooltip, TooltipContent, TooltipTrigger } from "@/componen
 import { MarginIndicator } from "@/components/finance/MarginIndicator";
 import { performanceBase, resultPerHead, revenuePerHead, teamBase, type AllocatedMonth } from "@/lib/finance/perHead";
 import { NO_PERFORMANCE } from "@/lib/finance/performanceRollup";
+import { allocNote, allocSummary, allocValueText } from "@/lib/finance/allocStatus";
+import { AllocGapBadge, AllocGapNotice, FinanceOffRevenueNotice } from "@/components/finance/AllocNotices";
 
 const margin = (v: number | null) => v === null ? "Indisponível" : formatPct(v);
 const ml = (v: string) => `${v.substring(5, 7)}/${v.substring(0, 4)}`;
@@ -60,7 +62,9 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
   const summary = executiveSummary(q.data.projects, perfs.data ?? [], q.data.outside);
   const { dre, projectsResult: pr, operation, outside } = summary;
   const d = dre.values;
-  const lines = [
+  const allMonths = q.data.projects.flatMap((p) => p.months);
+  const alloc = allocSummary(allMonths);
+  const lines: { label: string; value: number; subtotal?: boolean; result?: boolean; detail?: boolean; pct?: number | null; text?: string | null; note?: string | null }[] = [
     { label: "Faturamento bruto", value: d.gross },
     { label: `(−) Impostos${d.gross > 0 ? ` (${formatPct(d.tax / d.gross)})` : ""}`, value: d.tax },
     { label: "Receita após impostos", value: d.net, subtotal: true },
@@ -71,7 +75,7 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
     { label: "(−) Outros custos diretos", value: otherDirectCosts(dre), detail: true },
     { label: "Resultado direto", value: d.directResult, subtotal: true, result: true },
     { label: "Margem direta", value: 0, pct: dre.directMargin },
-    { label: "(−) Rateio indireto", value: d.indirect },
+    { label: "(−) Rateio indireto", value: d.indirect, text: allocValueText(alloc), note: allocNote(alloc) },
     { label: "Resultado gerencial dos projetos", value: d.managerialResult, subtotal: true, result: true },
     { label: "Margem gerencial", value: 0, pct: dre.managerialMargin },
   ];
@@ -84,6 +88,7 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
           <p className={cn("mt-2 font-ops-display text-3xl font-semibold tabular-nums break-words", resultTone(operation.result))}>{formatBRL(operation.result)}</p>
           <p className="mt-2 text-sm text-ops-ink-foreground/80">Margem gerencial <strong className="font-ops-display">{margin(operation.margin)}</strong></p>
           <MarginIndicator className="mt-2 bg-background" result={operation.result} margin={operation.margin} target={summary.projectsResult.totals.marginTarget} />
+          <AllocGapBadge months={allMonths} className="mt-2 text-xs" />
           <p className="mt-1 text-xs text-ops-ink-foreground/60">Sobre a receita líquida · {ml(from)}{from !== to && ` a ${ml(to)}`}</p>
           <dl className="mt-6 space-y-3 text-sm">
             <div className="flex flex-wrap justify-between gap-2"><dt>Resultado dos projetos</dt><dd className="tabular-nums font-semibold">{formatBRL(pr.result)}</dd></div>
@@ -96,13 +101,15 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
             {lines.map((line) => <div key={line.label} className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5", line.subtotal && "border-t border-ops-ink-foreground/20 mt-1 py-2 font-semibold")}>
               <dt className="min-w-0 flex-1 text-ops-ink-foreground/80">{line.detail ? <details><summary className="cursor-pointer">{line.label}</summary><dl className="mt-2 space-y-1 text-xs text-ops-ink-foreground/60">
                 {[{ label: "Custos variáveis", value: d.variable }, { label: "Viagens", value: d.travel }, { label: "Eventos", value: d.events }, { label: "Materiais", value: d.materials }, { label: "Demais despesas diretas", value: d.otherDirect }].map((item) => <div key={item.label} className="flex justify-between gap-3"><dt>{item.label}</dt><dd className="tabular-nums">{formatBRL(item.value)}</dd></div>)}
-              </dl></details> : line.label}</dt>
-              <dd className={cn("tabular-nums shrink-0", line.result && resultTone(line.value))}>{"pct" in line ? margin(line.pct ?? null) : formatBRL(line.value)}</dd>
+              </dl></details> : <>{line.label}{line.note && <span className="block text-[11px] font-normal leading-snug text-ops-ink-foreground/60">{line.note}</span>}</>}</dt>
+              <dd className={cn("tabular-nums shrink-0", line.result && resultTone(line.value))}>{"pct" in line ? margin(line.pct ?? null) : line.text ? <span className="text-primary">{line.text}</span> : formatBRL(line.value)}</dd>
             </div>)}
           </dl>
         </div>
       </div>
     </section>
+    <AllocGapNotice months={allMonths} />
+    <FinanceOffRevenueNotice teamId={teamId} from={from} to={to} />
     <PerHeadCard months={heads.data} error={heads.isError} result={operation.result} groups={summary.groups} period={`${ml(from)}${from !== to ? ` a ${ml(to)}` : ""}`} />
     <RevenuePerHeadCard months={heads.data} gross={operation.gross} net={operation.netRevenue} groups={summary.groups} period={`${ml(from)}${from !== to ? ` a ${ml(to)}` : ""}`} />
     {summary.incompleteMonths.length > 0 && <FinanceNotice tone="warn">Fechamentos antigos sem registro dos valores fora dos projetos: {summary.incompleteMonths.map(ml).join(", ")}. O total exibido inclui apenas os valores preservados; esses meses não foram recalculados.</FinanceNotice>}

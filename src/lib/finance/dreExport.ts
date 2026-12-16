@@ -5,8 +5,9 @@ import { computeDre, otherDirectCosts, type Deductions, type Dre, type DreMonth 
 import { fmtHours } from "./timeSlices";
 import type { DirectCategory } from "./directCosts";
 import type { ProjectAdjustment } from "./projectRollup";
+import { allocGapText, allocNote, allocSummary, allocValueText } from "./allocStatus";
 
-export type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean; cat?: DirectCategory; margin?: number | null; detail?: boolean; restricted?: boolean; /** Visible caption under the label. */ note?: string; /** Offers the per-person calculation shortcut. */ people?: boolean };
+export type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean; cat?: DirectCategory; margin?: number | null; detail?: boolean; restricted?: boolean; /** Visible caption under the label. */ note?: string; /** Offers the per-person calculation shortcut. */ people?: boolean; /** Shown instead of the money value (e.g. "Não configurado"). */ valueText?: string };
 
 export const SRC_LABEL = (k: string, since: string | null) =>
   k === "closed" ? "alíquota do fechamento" : k === "missing" ? "sem alíquota definida"
@@ -25,6 +26,7 @@ export const ADJ_LABEL: Record<string, string> = {
 export function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth[]): DreRow[] {
   const x = d.values;
   const contracts = months.reduce((a, m) => a + (Number(m.gross) > 0 ? 1 : 0), 0);
+  const alloc = allocSummary(months);
   const active = months.length ? Number(months[months.length - 1].active_projects ?? 0) : 0;
   const staff: DreRow[] = d.staffMasked
     ? [{ l: "Pessoal", v: x.staffDedicated + x.staffShared, sign: "−", restricted: d.staffRestricted,
@@ -43,7 +45,7 @@ export function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth
     { l: "Outros custos diretos", v: otherDirectCosts(d), sign: "−", detail: true, h: "Custos variáveis, viagens, eventos, materiais e demais despesas diretas. Pessoal, tecnologia e terceiros não entram novamente." },
     { l: "Resultado direto", v: x.directResult, sign: "=", total: true, h: "Receita líquida menos os custos diretos." },
     { l: "Margem direta", v: 0, sign: "=", margin: d.directMargin, h: "Resultado direto dividido pela receita líquida. Indisponível quando a receita líquida é zero ou negativa." },
-    { l: "Rateio indireto", v: x.indirect, sign: "−", h: `Custos fixos, operacionais e administrativos da equipe divididos entre ${active || "os"} projetos ativos.` },
+    { l: "Rateio indireto", v: x.indirect, sign: "−", valueText: allocValueText(alloc) ?? undefined, note: allocNote(alloc) ?? undefined, h: `Custos fixos, operacionais e administrativos da equipe divididos entre ${active || "os"} projetos ativos.` },
     { l: "Resultado gerencial", v: x.managerialResult, sign: "=", total: true, h: "Resultado direto menos o rateio indireto." },
     { l: "Margem gerencial", v: 0, sign: "=", margin: d.managerialMargin, h: "Resultado gerencial dividido pela receita líquida. Indisponível quando a receita líquida é zero ou negativa." },
   ];
@@ -53,6 +55,7 @@ export function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth
 export function rowValue(r: DreRow, proBono = false): string {
   if ("margin" in r && r.margin !== undefined) return proBono ? "Não se aplica · pró-bono" : r.margin == null ? "Indisponível" : formatPct(r.margin);
   if (r.restricted) return "Restrito";
+  if (r.valueText) return r.valueText;
   return formatBRL(r.sign === "−" ? -r.v : r.v);
 }
 
@@ -99,6 +102,8 @@ export function dreCsv(months: DreMonth[], ded: Deductions, hours: number, meta:
   const notes: string[] = [];
   if (d.undetailedMonths > 0) notes.push(`${d.undetailedMonths} ${d.undetailedMonths === 1 ? "mês fechado antes" : "meses fechados antes"} do detalhamento: pessoal aparece todo como dedicado e despesas como outros custos diretos.`);
   if (d.staffMasked) notes.push("Detalhe de pessoal restrito a quem pode ver custos de pessoas.");
+  const gap = allocGapText(allocSummary(months));
+  if (gap) notes.push(`Rateio indireto ${gap}: o resultado e a margem desses meses não incluem todos os custos gerais. Nenhum valor foi estimado.`);
   if (adj.length) notes.push(`Totais incluem ${adj.length} ajuste${adj.length === 1 ? "" : "s"} de mês fechado.`);
   if (notes.length) { out.push("", line(["Avisos"])); notes.forEach((n) => out.push(line([n]))); }
   return "\ufeff" + out.join("\n");

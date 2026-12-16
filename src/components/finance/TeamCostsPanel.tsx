@@ -13,10 +13,12 @@ import { formatBRL } from "@/lib/finance/engine";
 import { TeamCostsHistory } from "./TeamCostsHistory";
 import { ConvertedSharedExpenses } from "./ConvertedSharedExpenses";
 import { useFinanceMutation } from "@/hooks/useFinance";
+import { missingCostLines } from "@/lib/finance/allocStatus";
+import type { CostRow } from "@/lib/finance/costHistory";
 import { TEAM_COST_HINT, TEAM_COST_LABEL, TEAM_COST_TYPES, TeamCostType } from "@/lib/finance/projectShare";
 
 type ShareProject = { id: string; name: string; days: number; weight: number; fixa: number; operacional: number; administrativa: number; total: number };
-type ShareData = { active_projects: number; days_in_month: number; projects: ShareProject[]; pro_bono: { id: string; name: string }[];
+type ShareData = { configured_types?: string[]; active_projects: number; days_in_month: number; projects: ShareProject[]; pro_bono: { id: string; name: string }[];
   unallocated: Record<TeamCostType, number>; fixa: number; operacional: number; administrativa: number };
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -37,6 +39,17 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
       return data as ShareData;
     },
   });
+  // Same key and reader as TeamCostsHistory, so both read one cached list.
+  const history = useQuery({
+    queryKey: ["finance-table", "team-costs-history", teamId, user?.id],
+    enabled: !!teamId && !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("finance_team_costs" as any)
+        .select("cost_type, monthly_amount, valid_from, updated_at").eq("team_id", teamId).order("valid_from");
+      if (error) throw error;
+      return (data ?? []) as unknown as CostRow[];
+    },
+  });
   const [editing, setEditing] = useState<TeamCostType | null>(null);
   const [value, setValue] = useState("");
   const save = useFinanceMutation(async ({ type, amount }: { type: TeamCostType; amount: number }) => {
@@ -55,6 +68,9 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
   const distributed = round2(d.projects.reduce((acc, p) => acc + Number(p.total), 0));
   const unallocated = round2(TEAM_COST_TYPES.reduce((acc, t) => acc + Number(d.unallocated?.[t] ?? 0), 0));
   const diff = round2(total - distributed - unallocated);
+  const registered = (t: TeamCostType) => !d.configured_types || d.configured_types.includes(t);
+  const last12 = Array.from({ length: 12 }, (_, i) => { const x = new Date(Number(month.substring(0, 4)), Number(month.substring(5, 7)) - 12 + i, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`; });
+  const gaps = history.data ? missingCostLines(history.data, last12) : [];
 
   return (
     <div className="space-y-4">
@@ -81,13 +97,21 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
                   </div>
                 </form>
               ) : (
-                <div><OpsLabel>Por mês</OpsLabel><div className="font-ops-display text-2xl font-semibold tabular-nums">{formatBRL(costs[t])}</div></div>
+                <div><OpsLabel>Por mês</OpsLabel><div className={`font-ops-display text-2xl font-semibold tabular-nums ${registered(t) ? "" : "text-primary"}`}>{registered(t) ? formatBRL(costs[t]) : "Não cadastrado"}</div></div>
               )}
               <p className="text-xs text-muted-foreground">Vale todo mês até ser trocado.</p>
             </article>
           );
         })}
       </div>
+
+      {gaps.length > 0 && (
+        <section className="rounded-xl border border-primary/40 bg-primary/5 p-4 text-sm" aria-label="Meses sem cadastro">
+          <h3 className="font-semibold">Meses sem custo cadastrado (últimos 12)</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">Nesses meses os projetos aparecem sem rateio ou com rateio incompleto. Um valor de R$ 0,00 cadastrado conta como cadastrado.</p>
+          <ul className="mt-2 space-y-1 tabular-nums">{gaps.map((g) => <li key={g}>{g}</li>)}</ul>
+        </section>
+      )}
 
       <section className="rounded-xl bg-ops-ink text-ops-ink-foreground p-4 sm:p-5 space-y-4" aria-label="Conferência do rateio">
         <div className="grid gap-4 sm:grid-cols-4">

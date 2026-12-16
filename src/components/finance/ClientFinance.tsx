@@ -13,12 +13,20 @@ import type { ProjectMonth } from "@/lib/finance/projectRollup";
 import { reconcileClients, rollupByClient, type ClientGroup, type ClientProjectInput } from "@/lib/finance/clientRollup";
 import { useFinanceClients } from "@/hooks/useFinanceClients";
 import { MarginIndicator } from "@/components/finance/MarginIndicator";
+import { AllocGapBadge, AllocGapNotice, FinanceOffRevenueNotice } from "@/components/finance/AllocNotices";
+import { allocSummary, allocValueText, type AllocMonthInput } from "@/lib/finance/allocStatus";
 
 const tip = { background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 10, fontSize: 12, padding: "8px 10px" };
 const compact = (v: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v);
 const tone = (v: number) => (v > 0 ? "text-success" : v < 0 ? "text-destructive" : "text-muted-foreground");
 const num = "px-3 py-2.5 text-right tabular-nums whitespace-nowrap";
 const cost = (r: ClientGroup["r"]) => r.totalCost + r.tax;
+const indirect = (r: ClientGroup["r"]) => (Math.round(r.totals.fixed * 100) + Math.round(r.totals.operational * 100) + Math.round(r.totals.admin * 100)) / 100;
+/** Rateio: valor ou a situação quando não há valor (não configurado / não se aplica). */
+function AllocCell({ r, months }: { r: ClientGroup["r"]; months: AllocMonthInput[] }) {
+  const text = allocValueText(allocSummary(months));
+  return text ? <span className={text === "Não configurado" ? "text-primary" : "text-muted-foreground"}>{text}</span> : <>{formatBRL(indirect(r))}</>;
+}
 
 /** Visão por cliente: soma os números projeto×mês (mesma fonte do Sumário); cada projeto conta uma vez. */
 export function ClientFinance({ teamId, from, to, onManage }: { teamId: string | null; from: string; to: string; onManage?: () => void }) {
@@ -63,11 +71,13 @@ export function ClientFinance({ teamId, from, to, onManage }: { teamId: string |
 
   return (
     <div className="space-y-4">
+      <AllocGapNotice months={projects.flatMap((p) => p.months)} />
+      <FinanceOffRevenueNotice teamId={teamId} from={from} to={to} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
           { l: "Clientes com projetos", v: String(named.length), s: `${projects.length} projeto${projects.length === 1 ? "" : "s"} no período` },
           { l: "Receita bruta", v: formatBRL(rec.total.gross), s: `Líquida ${formatBRL(rec.total.netRevenue)}` },
-          { l: "Custos", v: formatBRL(teamCost), s: "Impostos, pessoal, diretos e rateio" },
+          { l: "Custos", v: formatBRL(teamCost), s: `Impostos, pessoal, diretos e rateio (${formatBRL(indirect(rec.team))})` },
           { l: "Resultado gerencial", v: formatBRL(rec.total.result), s: rec.team.margin === null ? "Margem indisponível" : `Margem ${formatPct(rec.team.margin)}`, t: tone(rec.total.result) },
         ].map((c) => (
           <div key={c.l} className="rounded-xl border bg-card p-4">
@@ -101,6 +111,7 @@ export function ClientFinance({ teamId, from, to, onManage }: { teamId: string |
                 <th className="px-4 py-2 text-left font-medium">Cliente</th>
                 <th className="px-3 py-2 text-right font-medium">Receita bruta</th>
                 <th className="px-3 py-2 text-right font-medium">Receita líquida</th>
+                <th className="px-3 py-2 text-right font-medium">Rateio indireto</th>
                 <th className="px-3 py-2 text-right font-medium">Custos</th>
                 <th className="px-3 py-2 text-right font-medium">Resultado gerencial</th>
                 <th className="px-3 py-2 text-right font-medium">Margem</th>
@@ -113,6 +124,7 @@ export function ClientFinance({ teamId, from, to, onManage }: { teamId: string |
                 <td className="px-4 py-2.5">Total da equipe</td>
                 <td className={num}>{formatBRL(rec.total.gross)}</td>
                 <td className={num}>{formatBRL(rec.total.netRevenue)}</td>
+                <td className={num}><AllocCell r={rec.team} months={projects.flatMap((p) => p.months)} /></td>
                 <td className={num}>{formatBRL(teamCost)}</td>
                 <td className={cn(num, tone(rec.total.result))}>{formatBRL(rec.total.result)}</td>
                 <td className={num}>{rec.team.margin === null ? "Indisponível" : formatPct(rec.team.margin)}</td>
@@ -153,8 +165,9 @@ function Row({ g, open, onToggle }: { g: ClientGroup; open: boolean; onToggle: (
         </td>
         <td className={num}>{formatBRL(g.r.gross)}</td>
         <td className={num}>{formatBRL(g.r.netRevenue)}</td>
+        <td className={num}><AllocCell r={g.r} months={g.projects.flatMap((p) => p.months)} /></td>
         <td className={num}>{formatBRL(cost(g.r))}</td>
-        <td className={cn(num, "font-semibold", tone(g.r.result))}>{formatBRL(g.r.result)}</td>
+        <td className={cn(num, "font-semibold", tone(g.r.result))}>{formatBRL(g.r.result)}<AllocGapBadge months={g.projects.flatMap((p) => p.months)} /></td>
         <td className={num}><MarginIndicator result={g.r.result} margin={g.r.margin} target={g.r.totals.marginTarget} proBono={allProBono} /></td>
         <td className="px-4 py-2.5 text-right tabular-nums text-xs text-muted-foreground whitespace-nowrap">{g.activeCount}/{g.projectCount}</td>
       </tr>
@@ -163,8 +176,9 @@ function Row({ g, open, onToggle }: { g: ClientGroup; open: boolean; onToggle: (
           <td className="py-2 pl-9 pr-4"><Link to={`/app/projects/${p.project_id}/finance`} className="hover:underline">{p.name}</Link>{!p.active && <span className="ml-1.5 text-muted-foreground">(inativo)</span>}</td>
           <td className={num}>{formatBRL(p.r.gross)}</td>
           <td className={num}>{formatBRL(p.r.netRevenue)}</td>
+          <td className={num}><AllocCell r={p.r} months={p.months} /></td>
           <td className={num}>{formatBRL(cost(p.r))}</td>
-          <td className={cn(num, "font-medium", tone(p.r.result))}>{formatBRL(p.r.result)}</td>
+          <td className={cn(num, "font-medium", tone(p.r.result))}>{formatBRL(p.r.result)}<AllocGapBadge months={p.months} /></td>
           <td className={num}><MarginIndicator result={p.r.result} margin={p.r.margin} target={p.r.totals.marginTarget} proBono={p.proBono} /></td>
           <td className="px-4 py-2 text-right text-muted-foreground">—</td>
         </tr>

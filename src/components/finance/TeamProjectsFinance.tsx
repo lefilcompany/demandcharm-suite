@@ -12,6 +12,8 @@ import { ProfitabilityTable } from "./ProfitabilityTable";
 import { useProBonoProjects } from "@/hooks/useProBonoProjects";
 import { MarginIndicator } from "@/components/finance/MarginIndicator";
 import { DeviationTag, MarginRuler } from "./MarginRuler";
+import { AllocGapBadge, AllocGapNotice, FinanceOffRevenueNotice } from "./AllocNotices";
+import { allocSummary, allocValueText } from "@/lib/finance/allocStatus";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ReferenceLine, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 
 interface TeamProject { project_id: string; name: string; months: ProjectMonth[] }
@@ -61,6 +63,8 @@ export function TeamProjectsFinance({ teamId, from, to, limit }: { teamId: strin
 
   return (
     <div className="space-y-5">
+      <AllocGapNotice months={rows.flatMap((p) => p.months)} />
+      <FinanceOffRevenueNotice teamId={teamId} from={from} to={to} />
       <ProfitabilityTable items={rows.map((p) => ({ id: p.project_id, name: p.name, gross: p.r.gross, netRevenue: p.r.netRevenue, totalCost: p.r.totalCost, hours: p.r.totals.hours, result: p.r.result, hoursWithoutCost: p.r.totals.hoursWithoutCost, proBono: p.proBono }))} />
       {rows.length > 1 && (
         <section className="rounded-xl border bg-card p-4">
@@ -116,6 +120,7 @@ function SeriesLegend({ payload }: { payload?: { value?: string; color?: string 
 
 function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProject & { r: ReturnType<typeof projectResult>; closed: boolean; incomplete: boolean; proBono?: boolean }) {
   const t = r.totals;
+  const allocText = allocValueText(allocSummary(months));
   const taxes = Math.max(0, t.gross - r.netRevenue);
   const parts = [
     { k: "Impostos", v: taxes, cls: "bg-muted-foreground/40" },
@@ -141,6 +146,7 @@ function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProje
         <div className="text-right">
           <p className={cn("text-2xl font-semibold tabular-nums leading-none", resultTone(r.result))}>{formatBRL(r.result)}</p>
           <p className="mt-1 text-xs text-muted-foreground">{proBono ? "investimento · margem não se aplica" : <>resultado · margem {formatPct(r.margin)} <DeviationTag margin={r.margin} target={t.marginTarget} /></>}</p>
+          <AllocGapBadge months={months} className="mt-1" />
         </div>
       </header>
 
@@ -161,7 +167,7 @@ function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProje
             <li key={x.k} className="flex items-center gap-1.5 min-w-0">
               <span className={cn("h-2 w-2 shrink-0 rounded-full", x.cls)} />
               <span className="truncate text-muted-foreground">{x.k}</span>
-              <span className="ml-auto tabular-nums">{compact(x.v)}</span>
+              <span className={cn("ml-auto tabular-nums", x.k === "Rateio" && allocText === "Não configurado" && "text-primary")}>{x.k === "Rateio" && allocText ? allocText.toLowerCase() : compact(x.v)}</span>
             </li>
           ))}
         </ul>

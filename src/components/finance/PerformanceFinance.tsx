@@ -16,6 +16,7 @@ import { useTeamPerformances } from "@/hooks/useTeamPositions";
 import { useModuleAccess } from "@/hooks/useModuleAccess";
 import { canUseModule } from "@/lib/access/profiles";
 import { AssignLegacyPerformanceDialog } from "./AssignLegacyPerformanceDialog";
+import { AllocGapBadge, AllocGapNotice } from "./AllocNotices";
 
 const tip = { background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 10, fontSize: 12, padding: "8px 10px" };
 const compact = (v: number) => new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 }).format(v);
@@ -68,6 +69,7 @@ export function PerformanceFinance({ teamId, from, to }: { teamId: string | null
 
   return (
     <div className="space-y-4">
+      <AllocGapNotice months={projects.flatMap((p) => p.months)} />
       {legacy && (
         <section className="rounded-xl border border-primary/40 bg-primary/5 p-4" aria-label="Projetos sem performance">
           <div className="flex flex-wrap items-start gap-3">
@@ -170,7 +172,7 @@ function PerfRow({ g, open, onToggle }: { g: PerfGroup; open: boolean; onToggle:
           <>
             <td className={num}>{formatBRL(g.r.gross)}</td>
             <td className={num}>{formatBRL(g.r.netRevenue)}</td>
-            <td className={cn(num, "font-semibold", tone(g.r.result))}>{formatBRL(g.r.result)}</td>
+            <td className={cn(num, "font-semibold", tone(g.r.result))}>{formatBRL(g.r.result)}<AllocGapBadge months={g.projects.flatMap((p) => p.months)} /></td>
             <td className={num}><MarginIndicator result={g.r.result} margin={g.r.margin} target={g.r.totals.marginTarget} proBono={allProBono} /></td>
           </>
         )}
@@ -181,7 +183,7 @@ function PerfRow({ g, open, onToggle }: { g: PerfGroup; open: boolean; onToggle:
           <td className="py-2 pl-9 pr-4"><Link to={`/app/projects/${p.project_id}/finance`} className="hover:underline">{p.name}</Link>{!p.active && <span className="ml-1.5 text-muted-foreground">(inativo)</span>}</td>
           <td className={num}>{formatBRL(p.r.gross)}</td>
           <td className={num}>{formatBRL(p.r.netRevenue)}</td>
-          <td className={cn(num, "font-medium", tone(p.r.result))}>{formatBRL(p.r.result)}</td>
+          <td className={cn(num, "font-medium", tone(p.r.result))}>{formatBRL(p.r.result)}<AllocGapBadge months={p.months} /></td>
           <td className={num}><MarginIndicator result={p.r.result} margin={p.r.margin} target={p.r.totals.marginTarget} proBono={p.proBono} /></td>
           <td className="px-4 py-2 text-right text-muted-foreground whitespace-nowrap">Custo {formatBRL(p.r.totalCost + p.r.tax)}</td>
         </tr>

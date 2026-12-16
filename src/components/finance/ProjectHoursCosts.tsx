@@ -21,6 +21,7 @@ import { isOpenLink } from "@/lib/finance/boardLinks";
 import { useProjectFinanceOverview } from "@/components/finance/ProjectFinanceSummary";
 import { projectResult } from "@/lib/finance/projectRollup";
 import { splitFormula, splitFormulaText } from "@/lib/finance/sharedStaff";
+import { allocNote, allocSummary } from "@/lib/finance/allocStatus";
 import { fmtHours, hoursCostsCsv, kindLabel, monthExpensesTotal, type HoursCostsReport } from "@/lib/finance/timeSlices";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -244,6 +245,9 @@ export function ProjectHoursCosts({ projectId, teamId, canExport, canRemove, foc
                   <span className="tabular-nums font-medium">{fin.isLoading ? "…" : brl(tax)}</span>
                 </li>
               </ul>
+              {allocNote(allocSummary(fin.data ?? [])) && (
+                <p className="mt-2 rounded-md bg-muted px-2 py-1.5 text-xs text-muted-foreground">Rateio: {allocNote(allocSummary(fin.data ?? []))}.</p>
+              )}
               {Number(r.expenses.team_unallocated) > 0 && (
                 <p className="mt-2 flex items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1.5 text-xs text-primary">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />

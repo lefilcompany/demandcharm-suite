@@ -22,6 +22,7 @@ import { computeDre, resolveRateSource, revenueDeductions, type DreMonth, type R
 import { ADJ_LABEL, dreRows, dreCsv } from "@/lib/finance/dreExport";
 import { ExportReportButton } from "@/components/finance/ExportReportButton";
 import { downloadFinancePdf } from "@/lib/finance/pdfExport";
+import { AllocGapBadge, AllocGapNotice } from "@/components/finance/AllocNotices";
 
 export function useProjectFinanceOverview(projectId: string, month: string, toMonth: string = month) {
   const { user } = useAuth();
@@ -103,6 +104,7 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
                   {hint(proBono ? "Projeto pró-bono: sem receita comercial, então não há margem. Custos e horas continuam contando." : "Resultado gerencial ÷ receita líquida. Indisponível quando não há receita líquida.")}
                 </div>
                 <MarginIndicator className="mt-2 bg-background" result={dre.values.managerialResult} margin={dre.managerialMargin ?? null} target={r.totals.marginTarget} proBono={proBono} />
+                <AllocGapBadge months={q.data ?? []} className="mt-2 text-xs" />
               </div>
               <div className="border-t border-ops-ink-foreground/10 pt-3">
                 <OpsLabel>Resultado direto</OpsLabel>
@@ -118,7 +120,7 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
                 {dreRows(dre, ded, r.totals.hours, (q.data ?? []) as DreMonth[]).map((row) => (
                   <div key={row.l} className={cn("flex items-center gap-2 py-1",
                     row.total && "border-t border-ops-ink-foreground/15 mt-1 pt-1.5 font-semibold",
-                    !row.total && row.v === 0 && !("margin" in row) && "text-ops-ink-foreground/40")}>
+                    !row.total && row.v === 0 && !("margin" in row) && !row.valueText && "text-ops-ink-foreground/40")}>
                     <dt className="flex min-w-0 flex-1 items-center gap-1.5">
                       <span className="w-4 shrink-0 text-ops-ink-foreground/50 tabular-nums">{row.sign}</span>
                       {row.cat && onCategory
@@ -131,7 +133,7 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
                               {row.people && onPeople && row.v !== 0 && <> · <button type="button" onClick={onPeople} className="underline decoration-dotted underline-offset-2 hover:text-ops-ink-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">Ver cálculo por pessoa</button></>}
                             </span>)}</span>}{hint(row.h)}
                     </dt>
-                    <dd className={cn("tabular-nums whitespace-nowrap text-right", "margin" in row && "max-w-[45%] whitespace-normal", row.total && resultTone(row.v))}>{"margin" in row ? (proBono ? "Não se aplica · pró-bono" : row.margin == null ? "Indisponível" : formatPct(row.margin)) : (row.restricted ? "Restrito" : formatBRL(row.sign === "−" ? -row.v : row.v))}</dd>
+                    <dd className={cn("tabular-nums whitespace-nowrap text-right", "margin" in row && "max-w-[45%] whitespace-normal", row.total && resultTone(row.v))}>{"margin" in row ? (proBono ? "Não se aplica · pró-bono" : row.margin == null ? "Indisponível" : formatPct(row.margin)) : (row.restricted ? "Restrito" : row.valueText ? <span className="text-primary">{row.valueText}</span> : formatBRL(row.sign === "−" ? -row.v : row.v))}</dd>
                   </div>
                 ))}
               </dl>
@@ -144,6 +146,7 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
           {(q.data ?? []).every((m) => m.board_ids.length === 0) && <p className="px-4 pb-3 text-xs text-ops-ink-foreground/70">Nenhum quadro vinculado no período.</p>}
         </section>
       )}
+      {!q.isError && <AllocGapNotice months={q.data ?? []} scope="project" />}
       {ded.missing.length > 0 && (
         <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">
           <AlertTriangle className="h-4 w-4 shrink-0" />
