@@ -3,6 +3,13 @@
 /** Externos do cliente (ex.: solicitantes do cliente) ficam fora do financeiro; continuam na equipe e nos quadros. Espelha `get_finance_people`. */
 export const showsInFinance = (memberKind: string | null | undefined) => (memberKind ?? "internal") !== "client_external";
 
+/**
+ * Quem entra no custo de pessoal de um projeto: pessoa interna da equipe sem perfil financeiro de outro tipo no mês.
+ * O papel na equipe (inclusive "solicitante") não importa — externo é definido só pelo tipo. Espelha `_finance_project_staffing`.
+ */
+export const countsInProjectCost = (memberKind: string | null | undefined, financeProfileKind?: string | null) =>
+  memberKind === "internal" && (financeProfileKind ?? "internal") === "internal";
+
 /** Só projeto inativo (encerrado) permite retirar pessoas com data de saída; espelha `finance_remove_project_member`. */
 export const canRemoveFromProject = (status: string | null | undefined, canManage: boolean) => canManage && status === "inactive";
 

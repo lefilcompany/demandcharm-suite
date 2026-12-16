@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { showsInFinance, canRemoveFromProject, exitDateError, countsInMonth } from "./financePeople";
+import { showsInFinance, canRemoveFromProject, exitDateError, countsInMonth, countsInProjectCost } from "./financePeople";
 
 describe("pessoas no financeiro", () => {
   it("externos do cliente saem do financeiro; internos e prestadores ficam", () => {
@@ -7,6 +7,13 @@ describe("pessoas no financeiro", () => {
     expect(showsInFinance("internal")).toBe(true);
     expect(showsInFinance("contractor")).toBe(true);
     expect(showsInFinance(null)).toBe(true);
+  });
+  it("interno conta no custo de pessoal do projeto, seja qual for o papel na equipe; externo do cliente não", () => {
+    expect(countsInProjectCost("internal")).toBe(true);
+    expect(countsInProjectCost("internal", "internal")).toBe(true);
+    expect(countsInProjectCost("client_external")).toBe(false);
+    expect(countsInProjectCost("internal", "client_external")).toBe(false);
+    expect(countsInProjectCost("internal", "contractor")).toBe(false);
   });
   it("só quem gerencia o projeto remove pessoas, e só de projeto encerrado", () => {
     expect(canRemoveFromProject("inactive", true)).toBe(true);

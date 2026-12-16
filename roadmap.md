@@ -179,3 +179,7 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] Rateio dos custos gerais proporcional aos dias ativos do mês (pró-bono fora, resíduo na maior parte, mês sem elegível = não distribuído).
 - [x] Marcação pró-bono na criação e na tela do projeto, com auditoria; quadro de conferência na aba Custos.
 - [x] Testes do rateio (8) e conferência na tela com dados reais (origem = distribuído, diferença R$ 0,00).
+
+## Custo de pessoal faltando nos projetos (2026-12-16)
+- [x] Internos com papel "solicitante" na equipe contam no custo de pessoal; Horas e custos mostra o mesmo rateio do quadro de resultado.
+- [ ] Aguardando o usuário: Rafaela Lopes marcada como externa do cliente no financeiro (não conta em nenhum projeto); meses anteriores à criação dos projetos sem pessoal nem rateio.
