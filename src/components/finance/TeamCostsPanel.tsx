@@ -106,7 +106,7 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
             <article key={t} className="rounded-xl border bg-card p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary"><Icon className="h-4 w-4" /></span>
-                  <div><h3 className="text-sm font-semibold">{TEAM_COST_LABEL[t]}</h3><p className="text-xs text-muted-foreground">{TEAM_COST_HINT[t]}</p></div></div>
+                  <div><h3 className="text-sm font-semibold">{TEAM_COST_LABEL[t]}</h3><p className="min-h-8 text-xs text-muted-foreground line-clamp-2">{TEAM_COST_HINT[t]}</p></div></div>
                 {canEdit && !on && <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Editar ${TEAM_COST_LABEL[t]}`} onClick={() => { setEditing(t); setValue(String(costs[t] || "")); }}><Pencil className="h-3.5 w-3.5" /></Button>}
               </div>
               {on ? (
