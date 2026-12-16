@@ -47,14 +47,6 @@ export function restartError(month: string, validFrom: string, lastClosed: strin
   return null;
 }
 
-export type UnlinkError = "BEFORE_START" | "FUTURE" | "EMPTY" | null;
-export function unlinkDateError(date: string, validFrom: string, todayISO: string): UnlinkError {
-  if (!date) return "EMPTY";
-  if (date < validFrom.substring(0, 10)) return "BEFORE_START";
-  if (date > todayISO.substring(0, 10)) return "FUTURE";
-  return null;
-}
-
 export const REASON_LABEL: Record<PendingDemand["reason"], string> = {
   MULTIPLE_PROJECTS: "Quadro em mais de um projeto",
   NO_PROJECT: "Nenhum projeto com financeiro ligado",
@@ -65,12 +57,9 @@ const MESSAGES: Record<string, string> = {
   PERIOD_CLOSED: "Este mês já está fechado. Escolha um mês em aberto.",
   ALREADY_LINKED: "Este quadro já está vinculado ao projeto nesse período.",
   PROJECT_BOARD_OVERLAP: "Este quadro já está vinculado ao projeto nesse período.",
-  INVALID_DATE: "A data precisa ficar entre o início do vínculo e hoje.",
   NOT_LINKED: "Este quadro não está mais vinculado ao projeto.",
   BOARD_NOT_LINKED: "O quadro desta demanda não está vinculado a esse projeto no mês.",
   INVALID_PROJECT: "O projeto escolhido está com o financeiro desligado.",
-  BEFORE_START: "A data não pode ser anterior ao início do vínculo.",
-  FUTURE: "A data não pode ser futura.",
   EMPTY: "Informe a data.",
   NOT_EARLIER: "Escolha um mês anterior ao início atual do vínculo.",
   NO_BOARD: "Escolha um quadro.",

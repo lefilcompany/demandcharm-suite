@@ -5,7 +5,6 @@ import { AlertTriangle, CalendarClock, Columns3, Link2, Link2Off, RotateCw } fro
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -13,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { MonthField } from "@/components/ops/MonthField";
 import { cn } from "@/lib/utils";
 import {
-  REASON_LABEL, boardLinkMessage, groupPending, isOpenLink, linkError, restartError, startsAfterProject, suggestedStart, unlinkDateError,
+  REASON_LABEL, boardLinkMessage, groupPending, isOpenLink, linkError, restartError, startsAfterProject, suggestedStart,
   type BoardLink, type BoardLinksInfo, type PendingDemand,
 } from "@/lib/finance/boardLinks";
 
@@ -142,7 +141,7 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
   const info = q.data;
   const [board, setBoard] = useState("");
   const [month, setMonth] = useState("");
-  const [ending, setEnding] = useState<{ link: BoardLink; date: string } | null>(null);
+  const [ending, setEnding] = useState<BoardLink | null>(null);
   const [restart, setRestart] = useState<{ link: BoardLink; month: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const t = today();
@@ -151,9 +150,7 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
   useEffect(() => { if (!open) { setBoard(""); setMonth(""); setEnding(null); setRestart(null); } }, [open]);
 
   const active = (info?.links ?? []).filter((l) => isOpenLink(l, t));
-  const past = (info?.links ?? []).filter((l) => !isOpenLink(l, t));
   const err = info && board ? linkError(board, month, info) : null;
-  const endErr = ending ? unlinkDateError(ending.date, ending.link.valid_from, t) : null;
   const restartErr = restart && info ? restartError(restart.month, restart.link.valid_from, info.last_closed) : null;
   const projectFrom = info ? suggestedStart(info.project_start, info.last_closed, t) : "";
 
@@ -178,12 +175,12 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
     invalidate();
   };
   const unlink = async () => {
-    if (!ending || endErr) return;
+    if (!ending) return;
     setBusy(true);
-    const { error } = await rpc("unlink_project_board", { _project_id: projectId, _board_id: ending.link.board_id, _valid_to: ending.date });
+    const { error } = await rpc("unlink_project_board", { _project_id: projectId, _board_id: ending.board_id });
     setBusy(false);
     if (error) { toast.error(boardLinkMessage(error.message)); return; }
-    toast.success("Quadro desvinculado", { description: `${ending.link.board_name} conta até ${brDate(ending.date)}.` });
+    toast.success("Quadro desvinculado", { description: `${ending.board_name} não faz mais parte deste projeto.` });
     setEnding(null);
     invalidate();
   };
@@ -232,12 +229,12 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
                         <Columns3 className="h-4 w-4 text-muted-foreground" aria-hidden />
                         <span className="text-sm font-medium">{l.board_name}</span>
                         <span className="text-xs text-muted-foreground">desde {mmyy(l.valid_from)}{l.valid_to ? ` · até ${brDate(l.valid_to)}` : ""}</span>
-                        {info.can_manage && !l.valid_to && ending?.link.id !== l.id && restart?.link.id !== l.id && (
+                        {info.can_manage && !l.valid_to && ending?.id !== l.id && restart?.link.id !== l.id && (
                           <div className="ml-auto flex items-center gap-1">
                             <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground" onClick={() => { setEnding(null); setRestart({ link: l, month: projectFrom < l.valid_from.substring(0, 7) ? projectFrom : "" }); }}>
                               <CalendarClock className="h-3.5 w-3.5" />Alterar início
                             </Button>
-                            <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground" onClick={() => { setRestart(null); setEnding({ link: l, date: t }); }}>
+                            <Button size="sm" variant="ghost" className="h-7 gap-1 px-2 text-xs text-muted-foreground" onClick={() => { setRestart(null); setEnding(l); }}>
                               <Link2Off className="h-3.5 w-3.5" />Desvincular
                             </Button>
                           </div>
@@ -267,15 +264,11 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
                           Também em {l.other_projects.join(", ")}. As horas deste quadro ficam aguardando destino até alguém escolher o projeto de cada demanda.
                         </p>
                       )}
-                      {ending?.link.id === l.id && (
-                        <div className="mt-2 flex flex-wrap items-end gap-2 rounded-lg bg-muted/50 p-2.5">
-                          <div className="space-y-1">
-                            <Label htmlFor="unlink-date" className="text-xs">Conta até</Label>
-                            <Input id="unlink-date" type="date" className="h-8 w-40" min={l.valid_from.substring(0, 10)} max={t} value={ending.date} onChange={(e) => setEnding({ link: l, date: e.target.value })} />
-                          </div>
-                          <Button size="sm" variant="destructive" className="h-8" disabled={busy || !!endErr} onClick={unlink}>Confirmar desvínculo</Button>
+                      {ending?.id === l.id && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 p-2.5">
+                          <Button size="sm" variant="destructive" className="h-8" disabled={busy} onClick={unlink}>Confirmar desvínculo</Button>
                           <Button size="sm" variant="ghost" className="h-8" onClick={() => setEnding(null)}>Cancelar</Button>
-                          <p className="w-full text-xs text-muted-foreground">{endErr ? boardLinkMessage(endErr) : "O histórico até essa data fica preservado; meses fechados não mudam."}</p>
+                          <p className="w-full text-xs text-muted-foreground">O vínculo é removido por completo: as horas e demandas deste quadro deixam de aparecer no projeto. Meses fechados não mudam.</p>
                         </div>
                       )}
                     </li>
@@ -310,15 +303,6 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
             )}
 
             <PendingBoardHours projectId={projectId} month={t.substring(0, 7)} />
-
-            {past.length > 0 && (
-              <section aria-label="Vínculos encerrados">
-                <h4 className="text-xs font-medium text-muted-foreground">Vínculos encerrados</h4>
-                <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                  {past.map((l) => <li key={l.id}>{l.board_name} · {mmyy(l.valid_from)} a {brDate(l.valid_to!)}</li>)}
-                </ul>
-              </section>
-            )}
           </div>
         )}
       </DialogContent>

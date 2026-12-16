@@ -230,3 +230,4 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] Cadastro confere: Fixa, Operacional e Administrativa mensais, valendo até serem trocados; sem desenvolvimento (basta o total)
 - [x] Rateio de out–dez/2026 fecha com a origem em todos os projetos
 - [ ] Ana atualizar o valor de Operacional (plataformas, IA, softwares, insumos) e os meses anteriores a dezembro
+- [x] Desvincular quadro remove o vínculo por completo (sem histórico) e atualiza cartão, Quadros, demandas e horas; vínculos encerrados de VARZEA e CGEE removidos.

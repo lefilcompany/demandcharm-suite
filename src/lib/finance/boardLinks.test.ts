@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boardLinkMessage, groupPending, isOpenLink, linkError, restartError, startsAfterProject, suggestedStart, unlinkDateError, type PendingDemand } from "./boardLinks";
+import { boardLinkMessage, groupPending, isOpenLink, linkError, restartError, startsAfterProject, suggestedStart, type PendingDemand } from "./boardLinks";
 
 const info = { last_closed: "2026-03-01", links: [{ id: "1", board_id: "b1", board_name: "B1", valid_from: "2026-05-01", valid_to: null, other_projects: [] }] };
 
@@ -36,12 +36,6 @@ describe("vínculo quadro ↔ projeto", () => {
     expect(startsAfterProject({ valid_from: "2026-01-01" }, "2026-06-01", null, "2026-12-16")).toBe(false);
     // mês fechado: não cobra um início que não pode mais ser escolhido
     expect(startsAfterProject({ valid_from: "2026-08-01" }, "2026-06-01", "2026-07-01", "2026-12-16")).toBe(false);
-  });
-  it("a data de desvínculo fica entre o início e hoje", () => {
-    expect(unlinkDateError("2026-04-30", "2026-05-01", "2026-12-16")).toBe("BEFORE_START");
-    expect(unlinkDateError("2026-12-17", "2026-05-01", "2026-12-16")).toBe("FUTURE");
-    expect(unlinkDateError("2026-12-16", "2026-05-01", "2026-12-16")).toBeNull();
-    expect(unlinkDateError("", "2026-05-01", "2026-12-16")).toBe("EMPTY");
   });
   it("vínculo com fim passado não está em vigor", () => {
     expect(isOpenLink({ valid_to: null }, "2026-12-16")).toBe(true);

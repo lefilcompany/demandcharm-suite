@@ -7294,7 +7294,7 @@ export type Database = {
         Returns: undefined
       }
       unlink_project_board: {
-        Args: { _board_id: string; _project_id: string; _valid_to: string }
+        Args: { _board_id: string; _project_id: string }
         Returns: undefined
       }
       update_trial_coupon: {
