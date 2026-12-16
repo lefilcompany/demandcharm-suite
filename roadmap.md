@@ -241,4 +241,5 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] 01 (Ana) — informar as datas reais das parcelas da GAVEA ANGELS (hoje vêm da divisão por dias)
 - [x] 04 — Impostos e consolidados conferidos contra os lançamentos (3.840 valores, 300 projeto×mês de horas, 14 clientes, sem divergência); telas separam dado ausente de valor zero e Por projeto ganhou a conferência das notas com o resultado
 - [ ] 04 (Ana) — CALENDÁRIO 2027 - CASA EM DIA sem nenhuma nota; decidir se o faturamento da RDF (hoje no projeto desligado RDF - AÇÕES CASA EM DIA) deve entrar no resultado
+- [ ] Por cliente em telas de notebook (1280 px): a tabela ainda rola na horizontal (~320 px) por causa do selo de margem largo; avaliar selo de margem compacto e nome do cliente fixo ao rolar
 - [ ] P1 da reunião das 11h43 (05 rótulos de faturamento — em boa parte entregue na 01; 06 meta de 40% só no perfil geral; 07 custos em dólar) — aguardam o pedido do usuário

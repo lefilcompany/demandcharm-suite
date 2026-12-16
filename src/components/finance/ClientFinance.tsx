@@ -157,7 +157,7 @@ function Row({ g, open, onToggle }: { g: ClientGroup; open: boolean; onToggle: (
   return (
     <Fragment>
       <tr className={cn("border-b last:border-b-0 cursor-pointer hover:bg-muted/40", g.none && "bg-primary/5")} onClick={onToggle} aria-expanded={open}>
-        <td className="px-4 py-2.5">
+        <td className="max-w-[16rem] px-4 py-2.5" title={g.name}>
           <span className="flex items-center gap-2 min-w-0">
             <span className={cn("truncate font-medium", g.none && "text-primary")}>{g.name}</span>
             <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform shrink-0", open && "rotate-180")} />
@@ -173,7 +173,7 @@ function Row({ g, open, onToggle }: { g: ClientGroup; open: boolean; onToggle: (
       </tr>
       {open && g.projects.map((p) => (
         <tr key={p.project_id} className="border-b bg-muted/20 text-xs">
-          <td className="py-2 pl-9 pr-4"><Link to={`/app/projects/${p.project_id}/finance`} className="hover:underline">{p.name}</Link>{!p.active && <span className="ml-1.5 text-muted-foreground">(inativo)</span>}</td>
+          <td className="max-w-[16rem] py-2 pl-9 pr-4" title={p.name}><span className="flex min-w-0 items-center"><Link to={`/app/projects/${p.project_id}/finance`} className="truncate hover:underline">{p.name}</Link>{!p.active && <span className="ml-1.5 shrink-0 text-muted-foreground">(inativo)</span>}</span></td>
           <td className={num}><RevenueValue months={p.months} value={p.r.gross} /></td>
           <td className={num}><RevenueValue dependent months={p.months} value={p.r.netRevenue} /></td>
           <td className={num}><AllocCell r={p.r} months={p.months} /></td>

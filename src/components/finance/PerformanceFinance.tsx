@@ -180,7 +180,7 @@ function PerfRow({ g, open, onToggle }: { g: PerfGroup; open: boolean; onToggle:
       </tr>
       {open && g.projects.map((p) => (
         <tr key={p.project_id} className="border-b bg-muted/20 text-xs">
-          <td className="py-2 pl-9 pr-4"><Link to={`/app/projects/${p.project_id}/finance`} className="hover:underline">{p.name}</Link>{!p.active && <span className="ml-1.5 text-muted-foreground">(inativo)</span>}</td>
+          <td className="max-w-[16rem] py-2 pl-9 pr-4" title={p.name}><span className="flex min-w-0 items-center"><Link to={`/app/projects/${p.project_id}/finance`} className="truncate hover:underline">{p.name}</Link>{!p.active && <span className="ml-1.5 shrink-0 text-muted-foreground">(inativo)</span>}</span></td>
           <td className={num}><RevenueValue months={p.months} value={p.r.gross} /></td>
           <td className={num}><RevenueValue dependent months={p.months} value={p.r.netRevenue} /></td>
           <td className={cn(num, "font-medium", tone(p.r.result))}>{formatBRL(p.r.result)}<AllocGapBadge compact months={p.months} /></td>
