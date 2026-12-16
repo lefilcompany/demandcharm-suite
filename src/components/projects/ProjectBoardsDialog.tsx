@@ -41,7 +41,8 @@ export function useProjectBoardLinks(projectId: string | null, enabled = true) {
 export function useInvalidateBoardLinks() {
   const qc = useQueryClient();
   return () => ["project-board-links", "project-pending-hours", "project-boards", "team-projects-setup", "team-projects-hours", "team-projects-finance",
-    "project-hours-costs", "project-finance-overview", "plan-vs-actual", "finance-pending-demands", "demand-folders"]
+    "project-hours-costs", "project-finance-overview", "plan-vs-actual", "finance-pending-demands", "demand-folders",
+    "project-linked-board-demands", "project-demand-board-links", "all-team-demands", "folder-demand-ids"]
     .forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 }
 

@@ -22,6 +22,7 @@ import { Power } from "lucide-react";
 import { ProBonoBadge, ProjectStatusBadge, useProjectStatusToggle } from "@/components/projects/ProjectStatusControl";
 import { supabase } from "@/integrations/supabase/client";
 import { exclusiveBoardIds } from "@/lib/projectDemands";
+import type { BoardLinksInfo } from "@/lib/finance/boardLinks";
 import { CreateFolderDialog, type ProjectStaff } from "@/components/CreateFolderDialog";
 import { FolderShareDialog } from "@/components/FolderShareDialog";
 import { useTeamPerformances } from "@/hooks/useTeamPositions";
@@ -145,17 +146,39 @@ export default function Projects() {
     return m;
   }, [linkedBoardsByProject, linkedBoardDemands, demandBoardLinks]);
 
+  // Project readers may not belong to its boards. Reuse the authorized project
+  // catalog for their names instead of treating missing board membership as no link.
+  const missingNameProjects = [...new Set((boardLinks as any[])
+    .filter((l) => !boardNameById.has(l.board_id) && projects.some((p) => p.id === l.project_id))
+    .map((l) => l.project_id as string))].sort();
+  const { data: linkedBoardNames = new Map<string, string>() } = useQuery({
+    queryKey: ["project-board-links", "card-names", selectedTeamId, user?.id, missingNameProjects.join(",")],
+    enabled: !!user && !!selectedTeamId && missingNameProjects.length > 0,
+    queryFn: async () => {
+      const names = new Map<string, string>();
+      for (let offset = 0; offset < missingNameProjects.length; offset += 4) {
+        const results = await Promise.all(missingNameProjects.slice(offset, offset + 4).map(async (id) => {
+          const { data, error } = await (supabase.rpc as any)("get_project_board_links", { _project_id: id });
+          if (error) throw error;
+          return data as BoardLinksInfo;
+        }));
+        for (const info of results) for (const link of info?.links ?? []) names.set(link.board_id, link.board_name);
+      }
+      return names;
+    },
+  });
+
   const boardsByProject = useMemo(() => {
     const m = new Map<string, string[]>();
     [...(boardLinks as any[]), ...(demandBoardLinks as any[])].forEach((l) => {
-      const name = boardNameById.get(l.board_id);
+      const name = boardNameById.get(l.board_id) ?? linkedBoardNames.get(l.board_id);
       if (!name) return;
       const arr = m.get(l.project_id) || [];
       if (!arr.includes(name)) arr.push(name);
       m.set(l.project_id, arr);
     });
     return m;
-  }, [boardLinks, demandBoardLinks, projectBoards]);
+  }, [boardLinks, demandBoardLinks, projectBoards, linkedBoardNames]);
 
   const { data: teamMembers = [] } = useTeamMembers(selectedTeamId);
   const createMutation = useCreateFolder();

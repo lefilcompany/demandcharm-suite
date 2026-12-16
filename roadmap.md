@@ -1,5 +1,10 @@
 # Roadmap
 
+## Vínculo único em Horas e custos e Projetos
+- [x] Vínculo salvo pela janela já usa o registro único do projeto; atualizar também as demandas e contagens armazenadas.
+- [x] Cartão lê os nomes dos quadros vinculados mesmo quando o usuário não participa deles, pela consulta autorizada existente.
+- [x] Conferido no navegador com vínculo simulado: um único salvamento em Horas e custos atualiza Quadros (1), o nome no cartão e a janela Quadros do projeto; nenhum vínculo real alterado. 30 testes passaram.
+
 ## Demandas dos quadros nos projetos (16/12/2026)
 - [x] Projeto lista as demandas adicionadas mais todas as dos quadros vinculados só a ele; quadro em vários projetos mostra só as adicionadas (decisão do usuário). Cartões de projeto contam do mesmo jeito. Aviso quando a pessoa não participa de um quadro vinculado.
 - [x] Leitura ampliada por autorização do usuário: quem vê o projeto lê suas demandas mesmo sem participar do quadro; quadros compartilhados só trazem demandas adicionadas. Alterações e conversas privadas mantêm as permissões existentes.
