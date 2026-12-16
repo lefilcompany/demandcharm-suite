@@ -71,7 +71,7 @@ export function ClientFinance({ teamId, from, to, onManage }: { teamId: string |
 
   return (
     <div className="space-y-4">
-      <AllocGapNotice months={projects.flatMap((p) => p.months)} />
+      <AllocGapNotice months={projects.flatMap((p) => p.months)} teamId={teamId} />
       <FinanceOffRevenueNotice teamId={teamId} from={from} to={to} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[

@@ -110,7 +110,7 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
         </div>
       </div>
     </section>
-    <AllocGapNotice months={allMonths} />
+    <AllocGapNotice months={allMonths} teamId={teamId} />
     <FinanceOffRevenueNotice teamId={teamId} from={from} to={to} />
     <PerHeadCard months={heads.data} error={heads.isError} result={operation.result} groups={summary.groups} period={`${ml(from)}${from !== to ? ` a ${ml(to)}` : ""}`} />
     <RevenuePerHeadCard months={heads.data} gross={operation.gross} net={operation.netRevenue} groups={summary.groups} period={`${ml(from)}${from !== to ? ` a ${ml(to)}` : ""}`} />

@@ -52,7 +52,7 @@ export function TeamProjectsFinance({ teamId, from, to, limit }: { teamId: strin
 
   return (
     <div className="space-y-5">
-      <AllocGapNotice months={rows.flatMap((p) => p.months)} />
+      <AllocGapNotice months={rows.flatMap((p) => p.months)} teamId={teamId} />
       <FinanceOffRevenueNotice teamId={teamId} from={from} to={to} />
       <ProfitabilityTable items={rows.map((p) => ({ id: p.project_id, name: p.name, gross: p.r.gross, netRevenue: p.r.netRevenue, totalCost: p.r.totalCost, hours: p.r.totals.hours, result: p.r.result, hoursWithoutCost: p.r.totals.hoursWithoutCost, proBono: p.proBono,
         noRevenue: revenuePresence(p.months, p.proBono) === "missing", noStaff: staffPresence(p.months) === "missing" }))} />

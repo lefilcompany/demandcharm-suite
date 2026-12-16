@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { AlertTriangle } from "lucide-react";
+import { AttentionProjectsDialog } from "./AttentionProjectsDialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -45,7 +46,7 @@ export function AllocGapBadge({ months, className, compact }: { months: GapMonth
 }
 
 /** Warning for a period whose results do not carry the full indirect cost. Values are never estimated. */
-export function AllocGapNotice({ months, scope = "team", className, onRevenue, onPeople }: { months: GapMonth[]; scope?: "team" | "project"; className?: string; /** project scope: opens the billing tab */ onRevenue?: () => void; /** project scope: opens the people of the project */ onPeople?: () => void }) {
+export function AllocGapNotice({ months, teamId = null, scope = "team", className, onRevenue, onPeople }: { months: GapMonth[]; teamId?: string | null; scope?: "team" | "project"; className?: string; /** project scope: opens the billing tab */ onRevenue?: () => void; /** project scope: opens the people of the project */ onPeople?: () => void }) {
   const text = allocGapText(allocSummary(months));
   const staff = staffGapText(months);
   const presence = presenceSummary(months);
@@ -60,7 +61,7 @@ export function AllocGapNotice({ months, scope = "team", className, onRevenue, o
       </FinanceNotice>
     ) : (
       <FinanceNotice tone="warn" className={className}
-        action={<Button asChild size="sm" variant="outline" className="h-8 shrink-0"><Link to="/app/finance?aba=byProject">Ver projetos</Link></Button>}>
+        action={<AttentionProjectsDialog projects={noRevenue} teamId={teamId} />}>
         <strong>{n(noRevenue, "projeto sem faturamento lançado", "projetos sem faturamento lançado")} no período.</strong> O resultado {noRevenue.length === 1 ? "dele" : "deles"} mostra só os custos. É dado ausente, não faturamento de R$ 0,00: {projectNames(noRevenue)}.
       </FinanceNotice>
     ))}
@@ -119,7 +120,7 @@ export function FinanceOffRevenueNotice({ teamId, from, to, className }: { teamI
   if (!off.length) return null;
   return (
     <FinanceNotice tone="warn" className={className}
-      action={<Button asChild size="sm" variant="outline" className="h-8 shrink-0"><Link to="/app/finance?aba=byProject">Ver projetos</Link></Button>}>
+      action={<AttentionProjectsDialog projects={off.map((p) => ({ id: p.project_id, name: p.name, financeOff: true, clientName: p.client_name }))} teamId={teamId} />}>
       <strong>{off.length} {off.length === 1 ? "projeto com faturamento está" : "projetos com faturamento estão"} com o controle financeiro desligado.</strong>{" "}
       {off.length === 1 ? "Ele não recebe" : "Eles não recebem"} rateio nem {off.length === 1 ? "entra" : "entram"} nestes números:
       <ul className="mt-1 space-y-0.5">

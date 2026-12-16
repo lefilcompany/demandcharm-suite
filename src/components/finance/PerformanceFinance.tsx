@@ -69,7 +69,7 @@ export function PerformanceFinance({ teamId, from, to }: { teamId: string | null
 
   return (
     <div className="space-y-4">
-      <AllocGapNotice months={projects.flatMap((p) => p.months)} />
+      <AllocGapNotice months={projects.flatMap((p) => p.months)} teamId={teamId} />
       {legacy && (
         <section className="rounded-xl border border-primary/40 bg-primary/5 p-4" aria-label="Projetos sem performance">
           <div className="flex flex-wrap items-start gap-3">
