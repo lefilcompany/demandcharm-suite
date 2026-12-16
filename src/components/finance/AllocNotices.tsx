@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { AlertTriangle } from "lucide-react";
 import { AttentionProjectsDialog } from "./AttentionProjectsDialog";
+import { AttentionPeopleDialog } from "./AttentionPeopleDialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -78,7 +79,7 @@ export function AllocGapNotice({ months, teamId = null, scope = "team", classNam
     ))}
     {staff && (
       <FinanceNotice tone="warn" className={className}
-        action={<Button asChild size="sm" variant="outline" className="h-8 shrink-0"><Link to="/app/finance/pessoas">Abrir Pessoas</Link></Button>}>
+        action={teamId ? <AttentionPeopleDialog months={months} teamId={teamId} /> : <Button asChild size="sm" variant="outline" className="h-8 shrink-0"><Link to="/app/finance/pessoas">Abrir Pessoas</Link></Button>}>
         <strong>Custo de pessoal incompleto em {staff}.</strong> Há pessoas alocadas {scope === "project" ? "neste projeto" : "nos projetos"} sem custo cadastrado nesses meses: o custo delas entra como zero e o resultado parece melhor do que é. Nenhum valor foi estimado.
       </FinanceNotice>
     )}
