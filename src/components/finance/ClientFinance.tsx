@@ -13,7 +13,7 @@ import type { ProjectMonth } from "@/lib/finance/projectRollup";
 import { reconcileClients, rollupByClient, type ClientGroup, type ClientProjectInput } from "@/lib/finance/clientRollup";
 import { useFinanceClients } from "@/hooks/useFinanceClients";
 import { MarginIndicator } from "@/components/finance/MarginIndicator";
-import { AllocGapBadge, AllocGapNotice, FinanceOffRevenueNotice } from "@/components/finance/AllocNotices";
+import { AllocGapBadge, AllocGapNotice, FinanceOffRevenueNotice, RevenueValue } from "@/components/finance/AllocNotices";
 import { allocSummary, allocValueText, type AllocMonthInput } from "@/lib/finance/allocStatus";
 
 const tip = { background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 10, fontSize: 12, padding: "8px 10px" };
@@ -100,7 +100,7 @@ export function ClientFinance({ teamId, from, to, onManage }: { teamId: string |
         <header className="flex flex-wrap items-end justify-between gap-2 px-4 pt-4 pb-3">
           <div>
             <h3 className="text-sm font-semibold">Placar por cliente</h3>
-            <p className="text-xs text-muted-foreground">Soma dos projetos de cada cliente; cada projeto conta uma vez. Clique numa linha para ver os projetos.</p>
+            <p className="text-xs text-muted-foreground">Soma dos projetos de cada cliente; cada projeto conta uma vez. “Sem lançamento” é dado ausente, não valor zero. Clique numa linha para ver os projetos.</p>
           </div>
           {!rec.ok && <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive"><AlertTriangle className="h-3.5 w-3.5" />Diferença de {formatBRL(rec.diff.result)} no resultado</span>}
         </header>
@@ -163,22 +163,22 @@ function Row({ g, open, onToggle }: { g: ClientGroup; open: boolean; onToggle: (
             <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform shrink-0", open && "rotate-180")} />
           </span>
         </td>
-        <td className={num}>{formatBRL(g.r.gross)}</td>
-        <td className={num}>{formatBRL(g.r.netRevenue)}</td>
+        <td className={num}><RevenueValue months={g.projects.flatMap((p) => p.months)} value={g.r.gross} /></td>
+        <td className={num}><RevenueValue dependent months={g.projects.flatMap((p) => p.months)} value={g.r.netRevenue} /></td>
         <td className={num}><AllocCell r={g.r} months={g.projects.flatMap((p) => p.months)} /></td>
         <td className={num}>{formatBRL(cost(g.r))}</td>
-        <td className={cn(num, "font-semibold", tone(g.r.result))}>{formatBRL(g.r.result)}<AllocGapBadge months={g.projects.flatMap((p) => p.months)} /></td>
+        <td className={cn(num, "font-semibold", tone(g.r.result))}>{formatBRL(g.r.result)}<AllocGapBadge compact months={g.projects.flatMap((p) => p.months)} /></td>
         <td className={num}><MarginIndicator result={g.r.result} margin={g.r.margin} target={g.r.totals.marginTarget} proBono={allProBono} /></td>
         <td className="px-4 py-2.5 text-right tabular-nums text-xs text-muted-foreground whitespace-nowrap">{g.activeCount}/{g.projectCount}</td>
       </tr>
       {open && g.projects.map((p) => (
         <tr key={p.project_id} className="border-b bg-muted/20 text-xs">
           <td className="py-2 pl-9 pr-4"><Link to={`/app/projects/${p.project_id}/finance`} className="hover:underline">{p.name}</Link>{!p.active && <span className="ml-1.5 text-muted-foreground">(inativo)</span>}</td>
-          <td className={num}>{formatBRL(p.r.gross)}</td>
-          <td className={num}>{formatBRL(p.r.netRevenue)}</td>
+          <td className={num}><RevenueValue months={p.months} value={p.r.gross} /></td>
+          <td className={num}><RevenueValue dependent months={p.months} value={p.r.netRevenue} /></td>
           <td className={num}><AllocCell r={p.r} months={p.months} /></td>
           <td className={num}>{formatBRL(cost(p.r))}</td>
-          <td className={cn(num, "font-medium", tone(p.r.result))}>{formatBRL(p.r.result)}<AllocGapBadge months={p.months} /></td>
+          <td className={cn(num, "font-medium", tone(p.r.result))}>{formatBRL(p.r.result)}<AllocGapBadge compact months={p.months} /></td>
           <td className={num}><MarginIndicator result={p.r.result} margin={p.r.margin} target={p.r.totals.marginTarget} proBono={p.proBono} /></td>
           <td className="px-4 py-2 text-right text-muted-foreground">—</td>
         </tr>

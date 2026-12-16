@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { AlertTriangle } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -9,22 +11,70 @@ import { formatBRL } from "@/lib/finance/engine";
 import { allocGapBadge, allocGapText, allocSummary, type AllocMonthInput } from "@/lib/finance/allocStatus";
 import type { ProjectSetupRow } from "@/lib/finance/projectSetup";
 import { staffGapBadge, staffGapText, type StaffGapInput } from "@/lib/finance/staffGap";
+import { NOT_APPLICABLE, groupRevenueText, presenceBadge, presenceSummary, projectNames, type PresenceMonth } from "@/lib/finance/dataPresence";
 
-type GapMonth = AllocMonthInput & StaffGapInput;
+type GapMonth = AllocMonthInput & StaffGapInput & PresenceMonth;
+
+/** Revenue amount of a project or group; says "Sem lançamento" / "Não se aplica" instead of an unexplained R$ 0,00. */
+export function RevenueValue({ months, value, dependent }: { months: PresenceMonth[]; value: number; /** a figure derived from the revenue (e.g. net revenue): shows a dash when there is no billing */ dependent?: boolean }) {
+  const text = groupRevenueText(months);
+  if (!text) return <>{formatBRL(value)}</>;
+  if (dependent) return <span className="text-muted-foreground" aria-label={text}>—</span>;
+  return <span className={cn("font-normal", text === NOT_APPLICABLE ? "text-muted-foreground" : "text-primary")}>{text}</span>;
+}
 
 /** Small flag beside a result or margin whose period has months without (complete) indirect cost. */
-export function AllocGapBadge({ months, className }: { months: GapMonth[]; className?: string }) {
-  const text = [allocGapBadge(allocSummary(months)), staffGapBadge(months)].filter(Boolean).join(" · ");
+export function AllocGapBadge({ months, className, compact }: { months: GapMonth[]; className?: string; /** table cells: one small pill with the count; the list opens on hover or focus */ compact?: boolean }) {
+  const text = [presenceBadge(presenceSummary(months)), allocGapBadge(allocSummary(months)), staffGapBadge(months)].filter(Boolean).join(" · ");
   if (!text) return null;
+  if (compact) {
+    const items = text.split(" · ");
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span tabIndex={0} aria-label={`Avisos: ${text}`} onClick={(e) => e.stopPropagation()}
+            className={cn("ml-auto mt-1 flex w-fit cursor-help items-center gap-1 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-none text-primary whitespace-nowrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring", className)}>
+            <AlertTriangle className="h-2.5 w-2.5" aria-hidden />{items.length} {items.length === 1 ? "aviso" : "avisos"}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-xs text-xs"><ul className="space-y-0.5">{items.map((t) => <li key={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</li>)}</ul></TooltipContent>
+      </Tooltip>
+    );
+  }
   return <span className={cn("block text-[11px] font-normal leading-tight text-primary whitespace-normal", className)}>{text}</span>;
 }
 
 /** Warning for a period whose results do not carry the full indirect cost. Values are never estimated. */
-export function AllocGapNotice({ months, scope = "team", className }: { months: GapMonth[]; scope?: "team" | "project"; className?: string }) {
+export function AllocGapNotice({ months, scope = "team", className, onRevenue, onPeople }: { months: GapMonth[]; scope?: "team" | "project"; className?: string; /** project scope: opens the billing tab */ onRevenue?: () => void; /** project scope: opens the people of the project */ onPeople?: () => void }) {
   const text = allocGapText(allocSummary(months));
   const staff = staffGapText(months);
-  if (!text && !staff) return null;
+  const presence = presenceSummary(months);
+  const noRevenue = presence.noRevenue, noStaff = presence.noStaff;
+  if (!text && !staff && !noRevenue.length && !noStaff.length) return null;
+  const n = (list: unknown[], one: string, many: string) => `${list.length} ${list.length === 1 ? one : many}`;
   return (<>
+    {noRevenue.length > 0 && (scope === "project" ? (
+      <FinanceNotice tone="warn" className={className}
+        action={onRevenue ? <Button size="sm" variant="outline" className="h-8 shrink-0" onClick={onRevenue}>Abrir Faturamento</Button> : undefined}>
+        <strong>Nenhum faturamento lançado neste período.</strong> O resultado mostra só os custos. É um dado ausente, não um faturamento de R$ 0,00: lance o contrato ou escolha um período com notas.
+      </FinanceNotice>
+    ) : (
+      <FinanceNotice tone="warn" className={className}
+        action={<Button asChild size="sm" variant="outline" className="h-8 shrink-0"><Link to="/app/finance?aba=byProject">Ver projetos</Link></Button>}>
+        <strong>{n(noRevenue, "projeto sem faturamento lançado", "projetos sem faturamento lançado")} no período.</strong> O resultado {noRevenue.length === 1 ? "dele" : "deles"} mostra só os custos. É dado ausente, não faturamento de R$ 0,00: {projectNames(noRevenue)}.
+      </FinanceNotice>
+    ))}
+    {noStaff.length > 0 && (scope === "project" ? (
+      <FinanceNotice tone="warn" className={className}
+        action={onPeople ? <Button size="sm" variant="outline" className="h-8 shrink-0" onClick={onPeople}>Ver Horas e custos</Button> : undefined}>
+        <strong>Nenhuma pessoa alocada neste projeto no período.</strong> O custo de pessoal aparece zerado por falta de alocação, não por custo zero. Adicione os integrantes em Adicionar Participantes.
+      </FinanceNotice>
+    ) : (
+      <FinanceNotice tone="warn" className={className}
+        action={<Button asChild size="sm" variant="outline" className="h-8 shrink-0"><Link to="/app/projects">Abrir Projetos</Link></Button>}>
+        <strong>{n(noStaff, "projeto sem equipe alocada", "projetos sem equipe alocada")} no período.</strong> O custo de pessoal {noStaff.length === 1 ? "dele" : "deles"} aparece zerado por falta de alocação, não por custo zero: {projectNames(noStaff)}.
+      </FinanceNotice>
+    ))}
     {staff && (
       <FinanceNotice tone="warn" className={className}
         action={<Button asChild size="sm" variant="outline" className="h-8 shrink-0"><Link to="/app/finance/pessoas">Abrir Pessoas</Link></Button>}>

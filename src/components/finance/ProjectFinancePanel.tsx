@@ -159,7 +159,8 @@ export function ProjectFinancePanel({ projectId, teamId, status, canManageProjec
             {v === "result" && <ProjectFinanceSummary canExport={fin.canAny("finance.export")} projectId={projectId} from={from} to={to} onRange={(f, t) => { setRangeTouched(true); setFrom(f); setTo(t); }}
               billing={isProBono ? null : billing} wholeRange={isProBono ? null : whole} onWholeProject={whole ? () => { setRangeTouched(true); setFrom(whole.from); setTo(whole.to); } : undefined}
               onCategory={(c) => { setCostFilter(c); jumpTo("direct"); }}
-              onPeople={sections.some((x) => x.v === "hours") ? () => { setHoursFocus({ month: to, at: Date.now() }); jumpTo("hours"); } : undefined} />}
+              onPeople={sections.some((x) => x.v === "hours") ? () => { setHoursFocus({ month: to, at: Date.now() }); jumpTo("hours"); } : undefined}
+              onRevenue={sections.some((x) => x.v === "revenue") ? () => jumpTo("revenue") : undefined} />}
             {v === "direct" && <ProjectDirectCosts projectId={projectId} teamId={teamId} canManage={!!canManage} from={from} to={to} filter={costFilter} onFilter={setCostFilter} />}
             {v === "planVsActual" && <PlanVsActual teamId={teamId} projectId={projectId} from={from} to={to} />}
             {v === "revenue" && <ProjectRevenue projectId={projectId} teamId={teamId} canManage={!!canManage} />}

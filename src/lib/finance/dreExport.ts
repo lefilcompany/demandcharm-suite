@@ -6,8 +6,9 @@ import { fmtHours } from "./timeSlices";
 import type { DirectCategory } from "./directCosts";
 import type { ProjectAdjustment } from "./projectRollup";
 import { allocGapText, allocNote, allocSummary, allocValueText } from "./allocStatus";
+import { directValueText, revenuePresence, revenueValueText, staffValueText } from "./dataPresence";
 
-export type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean; cat?: DirectCategory; margin?: number | null; detail?: boolean; restricted?: boolean; /** Visible caption under the label. */ note?: string; /** Offers the per-person calculation shortcut. */ people?: boolean; /** Shown instead of the money value (e.g. "Não configurado"). */ valueText?: string };
+export type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean; cat?: DirectCategory; margin?: number | null; detail?: boolean; restricted?: boolean; /** Visible caption under the label. */ note?: string; /** Offers the per-person calculation shortcut. */ people?: boolean; /** Shown instead of the money value (e.g. "Não configurado"). */ valueText?: string; /** `valueText` that needs no attention (e.g. no direct cost launched): shown muted. */ quiet?: boolean };
 
 export const SRC_LABEL = (k: string, since: string | null) =>
   k === "closed" ? "alíquota do fechamento" : k === "missing" ? "sem alíquota definida"
@@ -28,21 +29,28 @@ export function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth
   const contracts = months.reduce((a, m) => a + (Number(m.gross) > 0 ? 1 : 0), 0);
   const alloc = allocSummary(months);
   const active = months.length ? Number(months[months.length - 1].active_projects ?? 0) : 0;
+  // Dado ausente × valor zerado (demanda 04): sem lançamento/alocação a linha diz isso em vez de "R$ 0,00".
+  const revenue = revenuePresence(months);
+  const noStaff = staffValueText(months) ?? undefined;
+  const noDirect = directValueText(months) ?? undefined;
+  const absent = (v: number): Pick<DreRow, "valueText" | "quiet"> => (noDirect && v === 0 ? { valueText: noDirect, quiet: true } : {});
   const staff: DreRow[] = d.staffMasked
-    ? [{ l: "Pessoal", v: x.staffDedicated + x.staffShared, sign: "−", restricted: d.staffRestricted,
+    ? [{ l: "Pessoal", v: x.staffDedicated + x.staffShared, sign: "−", restricted: d.staffRestricted, valueText: noStaff,
         h: d.staffRestricted ? "Base de uma pessoa só: o valor fica restrito a quem pode ver custos de pessoas. O resultado já o considera." : `Custo das pessoas do projeto. O detalhe por dedicação fica restrito a quem pode ver custos de pessoas. Total de ${fmtHours(hours)} contratadas.` }]
     : [
-      { l: `Pessoal dedicado · ${d.peopleDedicated} ${d.peopleDedicated === 1 ? "pessoa" : "pessoas"}`, v: x.staffDedicated, sign: "−", h: "Custo mensal de quem está alocado só neste projeto." },
-      { l: `Pessoal compartilhado · ${d.peopleShared} ${d.peopleShared === 1 ? "pessoa" : "pessoas"}`, v: x.staffShared, sign: "−", note: "Custo de cada pessoa ÷ projetos em que atua", people: true, h: `Parcela de quem atua em vários projetos (custo dividido igualmente entre eles). Total de ${fmtHours(hours)} contratadas.` },
+      { l: `Pessoal dedicado · ${d.peopleDedicated} ${d.peopleDedicated === 1 ? "pessoa" : "pessoas"}`, v: x.staffDedicated, sign: "−", valueText: noStaff, h: "Custo mensal de quem está alocado só neste projeto." },
+      { l: `Pessoal compartilhado · ${d.peopleShared} ${d.peopleShared === 1 ? "pessoa" : "pessoas"}`, v: x.staffShared, sign: "−", valueText: noStaff, note: noStaff ? "Ninguém alocado no período: o zero é falta de alocação, não custo zero" : "Custo de cada pessoa ÷ projetos em que atua", people: true, h: `Parcela de quem atua em vários projetos (custo dividido igualmente entre eles). Total de ${fmtHours(hours)} contratadas.` },
     ];
   return [
-    { l: "Faturamento bruto", v: x.gross, sign: "+", h: `Contratos do projeto distribuídos por mês (${contracts} ${contracts === 1 ? "mês com receita" : "meses com receita"}).` },
+    { l: "Faturamento bruto", v: x.gross, sign: "+", valueText: revenueValueText(months) ?? undefined, quiet: revenue === "not_applicable",
+      note: revenue === "missing" ? "Nenhuma nota lançada no período: dado ausente, não faturamento zero" : revenue === "zero" ? "Lançado com valor R$ 0,00" : undefined,
+      h: `Contratos do projeto distribuídos por mês (${contracts} ${contracts === 1 ? "mês com receita" : "meses com receita"}).` },
     { l: `Impostos (${ded.weightedRate == null ? "—" : formatPct(ded.weightedRate)}${ded.distinctRates > 1 ? ", média" : ""})`, v: x.tax, sign: "−", h: deductionHint(ded) },
     { l: "Receita após impostos", v: x.net, sign: "=", total: true, h: "Faturamento bruto do período menos os impostos. É a receita líquida, base de todas as margens." },
     ...staff,
-    { l: "Tecnologia", v: x.tech, sign: "−", cat: "tecnologia", h: "APIs, infraestrutura e licenças. Desenvolvimento da equipe já está no pessoal." },
-    { l: "Terceiros", v: x.third, sign: "−", cat: "terceiros", h: "Fornecedores externos contratados para o projeto." },
-    { l: "Outros custos diretos", v: otherDirectCosts(d), sign: "−", detail: true, h: "Custos variáveis, viagens, eventos, materiais e demais despesas diretas. Pessoal, tecnologia e terceiros não entram novamente." },
+    { l: "Tecnologia", v: x.tech, sign: "−", cat: "tecnologia", ...absent(x.tech), h: "APIs, infraestrutura e licenças. Desenvolvimento da equipe já está no pessoal." },
+    { l: "Terceiros", v: x.third, sign: "−", cat: "terceiros", ...absent(x.third), h: "Fornecedores externos contratados para o projeto." },
+    { l: "Outros custos diretos", v: otherDirectCosts(d), sign: "−", detail: true, ...absent(otherDirectCosts(d)), h: "Custos variáveis, viagens, eventos, materiais e demais despesas diretas. Pessoal, tecnologia e terceiros não entram novamente." },
     { l: "Resultado direto", v: x.directResult, sign: "=", total: true, h: "Receita líquida menos os custos diretos." },
     { l: "Margem direta", v: 0, sign: "=", margin: d.directMargin, h: "Resultado direto dividido pela receita líquida. Indisponível quando a receita líquida é zero ou negativa." },
     { l: "Rateio indireto", v: x.indirect, sign: "−", valueText: allocValueText(alloc) ?? undefined, note: allocNote(alloc) ?? undefined, h: `Custos fixos, operacionais e administrativos da equipe divididos entre ${active || "os"} projetos ativos.` },
@@ -59,6 +67,7 @@ export function rowValue(r: DreRow, proBono = false): string {
   return formatBRL(r.sign === "−" ? -r.v : r.v);
 }
 
+const noStaffNote = (months: DreMonth[]) => staffValueText(months) !== null;
 const STATUS = (m: DreMonth) => m.period_status === "open" ? "Aberto" : m.has_adjustments || (m.adjustments?.length ?? 0) > 0 ? "Fechado + ajustes" : "Fechado";
 const br = (iso: string) => iso.substring(0, 10).split("-").reverse().join("/");
 const mm = (iso: string) => `${iso.substring(5, 7)}/${iso.substring(0, 4)}`;
@@ -102,6 +111,8 @@ export function dreCsv(months: DreMonth[], ded: Deductions, hours: number, meta:
   const notes: string[] = [];
   if (d.undetailedMonths > 0) notes.push(`${d.undetailedMonths} ${d.undetailedMonths === 1 ? "mês fechado antes" : "meses fechados antes"} do detalhamento: pessoal aparece todo como dedicado e despesas como outros custos diretos.`);
   if (d.staffMasked) notes.push("Detalhe de pessoal restrito a quem pode ver custos de pessoas.");
+  if (revenuePresence(months, meta.proBono) === "missing") notes.push("Nenhum faturamento lançado no período: o resultado mostra só os custos. É dado ausente, não faturamento zero.");
+  if (noStaffNote(months)) notes.push("Nenhuma pessoa alocada no projeto no período: o custo de pessoal aparece zerado por falta de alocação, não por custo zero.");
   const gap = allocGapText(allocSummary(months));
   if (gap) notes.push(`Rateio indireto ${gap}: o resultado e a margem desses meses não incluem todos os custos gerais. Nenhum valor foi estimado.`);
   if (adj.length) notes.push(`Totais incluem ${adj.length} ajuste${adj.length === 1 ? "" : "s"} de mês fechado.`);

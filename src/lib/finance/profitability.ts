@@ -1,5 +1,5 @@
 // Project profitability table: per-project and team totals, from projectResult outputs.
-export interface ProfitInput { id: string; name: string; gross: number; netRevenue: number; totalCost: number; hours: number; result: number; hoursWithoutCost: number; proBono?: boolean }
+export interface ProfitInput { id: string; name: string; gross: number; netRevenue: number; totalCost: number; hours: number; result: number; hoursWithoutCost: number; proBono?: boolean; /** no billing launched in the period (absent data, not zero) */ noRevenue?: boolean; /** nobody allocated in the period */ noStaff?: boolean }
 export interface ProfitRow extends ProfitInput {
   margin: number | null;        // resultado ÷ receita líquida (1.0-09)
   roi: number | null;           // resultado ÷ custo total (rentabilidade sobre o custo)

@@ -26,6 +26,12 @@ export interface ProjectMonth {
   alloc_missing_types?: string[] | null;
   active_days?: number | null;
   days_in_month?: number | null;
+  /** Presença dos dados (demanda 04): quantos lançamentos e pessoas existem; ausente em fechamentos antigos. */
+  project_name?: string | null;
+  revenue_entries?: number | null;
+  direct_entries?: number | null;
+  people_allocated?: number | null;
+  is_pro_bono?: boolean | null;
   has_adjustments?: boolean;
   adjustments?: ProjectAdjustment[];
 }

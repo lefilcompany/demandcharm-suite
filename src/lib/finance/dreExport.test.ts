@@ -35,6 +35,31 @@ describe("dre export", () => {
     expect(csv).not.toContain(formatBRL(-8000));
     expect(csv).not.toContain(formatBRL(-4000));
   });
+  it("sem nota, sem equipe e sem custo direto: as linhas dizem que o dado está ausente em vez de R$ 0,00", () => {
+    const empty = [base({ gross: 0, tax: 0, team_cost: 0, team_cost_dedicated: 0, people_dedicated: 0, direct_expenses: 0, direct_tech: 0, direct_third: 0, hours: 0,
+      revenue_entries: 0, direct_entries: 0, people_allocated: 0, is_pro_bono: false })];
+    const rows = dreRows(computeDre(empty), revenueDeductions(empty), 0, empty);
+    const text = (l: string) => rows.find((r) => r.l.startsWith(l))?.valueText;
+    expect(text("Faturamento bruto")).toBe("Sem lançamento");
+    expect(text("Pessoal dedicado")).toBe("Sem equipe alocada");
+    expect(text("Pessoal compartilhado")).toBe("Sem equipe alocada");
+    expect(text("Tecnologia")).toBe("Sem lançamento");
+    expect(rows.find((r) => r.l === "Tecnologia")?.quiet).toBe(true);
+    const csv = dreCsv(empty, revenueDeductions(empty), 0, meta);
+    expect(csv).toContain("Nenhum faturamento lançado no período");
+    expect(csv).toContain("Nenhuma pessoa alocada no projeto no período");
+  });
+  it("nota lançada com valor zero e mês sem contagens (fechamento antigo) continuam mostrando o valor", () => {
+    const zero = [base({ gross: 0, tax: 0, revenue_entries: 1, direct_entries: 2, people_allocated: 1 })];
+    expect(dreRows(computeDre(zero), revenueDeductions(zero), 0, zero).find((r) => r.l === "Faturamento bruto")?.valueText).toBeUndefined();
+    const old = [base({ gross: 0, tax: 0, team_cost: 0, direct_expenses: 0, direct_tech: 0, direct_third: 0 })];
+    expect(dreRows(computeDre(old), revenueDeductions(old), 0, old).every((r) => r.valueText === undefined || r.l === "Rateio indireto")).toBe(true);
+  });
+  it("pró-bono mostra faturamento como não se aplica, sem alarme", () => {
+    const pb = [base({ gross: 0, tax: 0, revenue_entries: 1, is_pro_bono: true, direct_entries: 1, people_allocated: 1 })];
+    const row = dreRows(computeDre(pb), revenueDeductions(pb), 0, pb).find((r) => r.l === "Faturamento bruto");
+    expect([row?.valueText, row?.quiet]).toEqual(["Não se aplica", true]);
+  });
   it("managerial result is the same masked or not", () => {
     expect(computeDre(months.map(masked)).values.managerialResult).toBe(computeDre(months).values.managerialResult);
   });

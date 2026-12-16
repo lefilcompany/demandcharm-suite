@@ -1,37 +1,26 @@
-import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Lock, RotateCw } from "lucide-react";
 import { Link } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/lib/auth";
+import { useTeamProjectsFinance, type TeamProjectFinance } from "@/hooks/useTeamProjectsFinance";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatBRL, formatPct, resultLegendTones, resultTone, STATUS_LABEL } from "@/lib/finance/engine";
-import { projectResult, type ProjectMonth } from "@/lib/finance/projectRollup";
+import { projectResult } from "@/lib/finance/projectRollup";
 import { ProfitabilityTable } from "./ProfitabilityTable";
 import { useProBonoProjects } from "@/hooks/useProBonoProjects";
 import { MarginIndicator } from "@/components/finance/MarginIndicator";
 import { DeviationTag, MarginRuler } from "./MarginRuler";
 import { AllocGapBadge, AllocGapNotice, FinanceOffRevenueNotice } from "./AllocNotices";
 import { allocSummary, allocValueText } from "@/lib/finance/allocStatus";
+import { revenuePresence, staffPresence } from "@/lib/finance/dataPresence";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, ReferenceLine, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
 
-interface TeamProject { project_id: string; name: string; months: ProjectMonth[] }
+type TeamProject = TeamProjectFinance;
 
 export interface BoardAgg { boardId: string; name: string; gross: number; result: number; margin: number | null; target: number; hoursRealized: number }
 
 export function TeamProjectsFinance({ teamId, from, to, limit }: { teamId: string | null; from: string; to: string; limit?: number; boards?: BoardAgg[]; boardsLoading?: boolean; onBoard?: (id: string) => void }) {
-  const { user } = useAuth();
-  const q = useQuery({
-    queryKey: ["team-projects-finance", teamId, from, to, user?.id],
-    enabled: !!user && !!teamId && from <= to,
-    retry: (n, e: any) => !String(e?.message).includes("FORBIDDEN") && n < 2,
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("get_team_projects_finance", { _team_id: teamId!, _from: `${from}-01`, _to: `${to}-01` });
-      if (error) throw error;
-      return (data ?? []) as unknown as TeamProject[];
-    },
-  });
+  const q = useTeamProjectsFinance(teamId, from, to);
 
   const proBonoQ = useProBonoProjects(teamId);
   const proBonoIds = proBonoQ.data;
@@ -65,7 +54,8 @@ export function TeamProjectsFinance({ teamId, from, to, limit }: { teamId: strin
     <div className="space-y-5">
       <AllocGapNotice months={rows.flatMap((p) => p.months)} />
       <FinanceOffRevenueNotice teamId={teamId} from={from} to={to} />
-      <ProfitabilityTable items={rows.map((p) => ({ id: p.project_id, name: p.name, gross: p.r.gross, netRevenue: p.r.netRevenue, totalCost: p.r.totalCost, hours: p.r.totals.hours, result: p.r.result, hoursWithoutCost: p.r.totals.hoursWithoutCost, proBono: p.proBono }))} />
+      <ProfitabilityTable items={rows.map((p) => ({ id: p.project_id, name: p.name, gross: p.r.gross, netRevenue: p.r.netRevenue, totalCost: p.r.totalCost, hours: p.r.totals.hours, result: p.r.result, hoursWithoutCost: p.r.totals.hoursWithoutCost, proBono: p.proBono,
+        noRevenue: revenuePresence(p.months, p.proBono) === "missing", noStaff: staffPresence(p.months) === "missing" }))} />
       {rows.length > 1 && (
         <section className="rounded-xl border bg-card p-4">
           <h3 className="text-sm font-semibold">Receita líquida × custo por projeto</h3>
@@ -131,6 +121,7 @@ function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProje
   ];
   const scale = Math.max(t.gross, taxes + r.totalCost, 1);
   const empty = t.gross === 0 && r.totalCost === 0;
+  const noRevenue = revenuePresence(months, proBono) === "missing";
   const monthly = months.map((m) => {
     const x = projectResult([m]);
     return { mes: m.competence.substring(5, 7) + "/" + m.competence.substring(2, 4), Resultado: x.result };
@@ -151,7 +142,7 @@ function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProje
       </header>
 
       <div className="space-y-2">
-        <div className="flex justify-between text-xs text-muted-foreground"><span>{proBono ? "Composição do investimento" : "Para onde vai o faturamento"}</span><span className="tabular-nums">{proBono ? "Sem receita comercial" : `Bruto ${formatBRL(t.gross)}`}</span></div>
+        <div className="flex justify-between text-xs text-muted-foreground"><span>{proBono ? "Composição do investimento" : "Para onde vai o faturamento"}</span><span className={cn("tabular-nums", noRevenue && "text-primary")}>{proBono ? "Sem receita comercial" : noRevenue ? "Sem faturamento lançado" : `Bruto ${formatBRL(t.gross)}`}</span></div>
         {empty ? (
           <div className="h-3 rounded-full bg-muted" aria-label="Sem lançamentos no período" />
         ) : (
@@ -161,6 +152,7 @@ function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProje
         )}
         {r.result < 0 && (proBono
           ? <p className="text-xs text-muted-foreground">Investimento de {formatBRL(-r.result)} neste período.</p>
+          : noRevenue ? <p className="text-xs text-muted-foreground">Só há custos no período ({formatBRL(-r.result)}): o faturamento ainda não foi lançado.</p>
           : <p className="text-xs text-destructive">Os custos passaram o faturamento em {formatBRL(-r.result)}.</p>)}
         <ul className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
           {parts.slice(0, 4).map((x) => (
@@ -200,7 +192,7 @@ function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProje
         </div>
       )}
 
-      {empty && <p className="text-xs text-muted-foreground">{proBono ? "Ainda não há custos neste período." : "Ainda não há faturamento nem custos neste período."}</p>}
+      {empty && <p className="text-xs text-muted-foreground">{proBono ? "Ainda não há custos lançados neste período." : "Nada lançado neste período: sem faturamento, equipe alocada ou custos."}</p>}
       {incomplete && <p className="text-xs text-primary">Custo incompleto: {t.hoursWithoutCost.toLocaleString("pt-BR")} h sem custo/hora cadastrado.</p>}
     </article>
   );

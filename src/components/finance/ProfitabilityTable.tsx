@@ -38,7 +38,7 @@ export function ProfitabilityTable({ items }: { items: ProfitInput[] }) {
           <thead className="border-y bg-muted/40">
             <tr>
               <Head right={false}>Projeto</Head>
-              <Head hint="Faturamento menos impostos.">Receita líquida</Head>
+              <Head hint="Faturamento menos impostos. “Sem lançamento” = nenhuma nota no período (dado ausente, não zero).">Receita líquida</Head>
               <Head hint="Horas × custo/hora + despesas + parte dos custos da equipe.">Custo total</Head>
               <Head hint="Horas contratadas dos integrantes do projeto.">Horas</Head>
               <Head>Resultado</Head>
@@ -52,11 +52,14 @@ export function ProfitabilityTable({ items }: { items: ProfitInput[] }) {
               <tr key={r.id}>
                 <td className="px-3 py-2 min-w-[180px]">
                   <div className="font-medium flex items-center gap-1.5">{r.name}{r.proBono && <span className="rounded bg-muted px-1.5 text-[10px] font-normal text-muted-foreground">Pró-bono</span>}</div>
-                  {!r.complete && <div className="text-[11px] text-muted-foreground">{revenueAlert(r) ? `${revenueAlert(r)} no período` : r.proBono && r.gross <= 0 ? "Projeto pró-bono · margem não se aplica" : r.hours <= 0 ? "Sem integrantes com horas contratadas" : r.hoursWithoutCost > 0 ? "Há horas sem custo cadastrado" : "Sem custos no período"}</div>}
+                  {!r.complete && <div className="text-[11px] text-muted-foreground">{[
+                    r.noRevenue ? "Sem faturamento lançado no período" : revenueAlert(r) ? "Faturamento lançado soma R$ 0,00 no período" : r.proBono && r.gross <= 0 ? "Projeto pró-bono · margem não se aplica" : null,
+                    r.noStaff ? "Sem equipe alocada" : r.hours <= 0 ? "Sem integrantes com horas contratadas" : r.hoursWithoutCost > 0 ? "Há horas sem custo cadastrado" : null,
+                  ].filter(Boolean).join(" · ") || "Sem custos no período"}</div>}
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{formatBRL(r.netRevenue)}</td>
+                <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{r.noRevenue ? <span className="text-primary">Sem lançamento</span> : r.proBono ? <span className="text-muted-foreground">Não se aplica</span> : formatBRL(r.netRevenue)}</td>
                 <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{formatBRL(r.totalCost)}</td>
-                <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{hrs(r.hours)}</td>
+                <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{r.noStaff ? <span className="text-primary">Sem equipe</span> : hrs(r.hours)}</td>
                 <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap font-medium", resultTone(r.result))}>{formatBRL(r.result)}</td>
                 <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap font-semibold", r.margin != null && resultTone(r.margin))}>{r.proBono ? "Não se aplica" : pct(r.margin)}</td>
                 <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap", r.roi != null && resultTone(r.roi))}>{r.proBono ? "Não se aplica" : pct(r.roi)}</td>
