@@ -61,9 +61,9 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
   const { dre, projectsResult: pr, operation, outside } = summary;
   const d = dre.values;
   const lines = [
-    { label: "Receita bruta", value: d.gross },
-    { label: "(−) Deduções sobre a receita", value: d.tax },
-    { label: "Receita líquida", value: d.net, subtotal: true },
+    { label: "Faturamento bruto", value: d.gross },
+    { label: `(−) Impostos${d.gross > 0 ? ` (${formatPct(d.tax / d.gross)})` : ""}`, value: d.tax },
+    { label: "Receita após impostos", value: d.net, subtotal: true },
     { label: "(−) Pessoal dedicado", value: d.staffDedicated },
     { label: "(−) Pessoal compartilhado", value: d.staffShared },
     { label: "(−) Tecnologia", value: d.tech },

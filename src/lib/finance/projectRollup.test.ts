@@ -47,3 +47,18 @@ describe("demanda 01 — o resultado respeita o período", () => {
     expect(r.totals.tax).toBe(25200);
   });
 });
+
+describe("demanda 02 — imposto sobre o faturamento do mês", () => {
+  const months = splitContract(120000, "2026-01-01", 12, "months").map((p) => m({ competence: p.competence, gross: p.amount, tax: p.amount * 0.21 }));
+  it("trimestre e ano são a soma dos meses, nunca 21% do valor global em um mês", () => {
+    const one = projectResult([months[0]]);
+    const quarter = projectResult(months.slice(0, 3));
+    expect(quarter.totals.tax).toBe(one.totals.tax * 3);
+    expect(quarter.netRevenue).toBe(23700);
+    expect(projectResult(months).netRevenue).toBe(94800);
+  });
+  it("margem usa a receita após impostos como base", () => {
+    const r = projectResult([m({ gross: 10000, tax: 2100, team_cost: 3950 })]);
+    expect(r.margin).toBeCloseTo(0.5);
+  });
+});

@@ -10,12 +10,12 @@ export type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "=";
 
 export const SRC_LABEL = (k: string, since: string | null) =>
   k === "closed" ? "alíquota do fechamento" : k === "missing" ? "sem alíquota definida"
-  : `${k === "preset" ? "perfil do projeto" : "valores da equipe"}${since ? ` desde ${since.split("-").reverse().join("/")}` : ""}`;
+  : `alíquota da equipe${since ? ` desde ${since.split("-").reverse().join("/")}` : ""}`;
 
 export function deductionHint(d: Deductions): string {
   const lines = d.months.filter((m) => m.gross > 0).map((m) =>
     `${m.competence.split("-").reverse().join("/")}: ${m.rate == null ? "—" : formatPct(m.rate)} (${SRC_LABEL(m.source.kind, m.source.since)}) → ${formatBRL(m.tax)}`);
-  return `Receita bruta × alíquota gerencial vigente em cada mês. Tributos sobre o lucro não entram aqui.${d.distinctRates > 1 ? " Alíquotas diferentes no período: a % mostrada é a média ponderada." : ""}\n${lines.join("\n")}`;
+  return `Faturamento de cada mês × alíquota da equipe em vigor naquele mês, nunca o valor total do contrato. Tributos sobre o lucro não entram aqui.${d.distinctRates > 1 ? " Alíquotas diferentes no período: a % mostrada é a média ponderada." : ""}\n${lines.join("\n")}`;
 }
 
 export const ADJ_LABEL: Record<string, string> = {
@@ -34,9 +34,9 @@ export function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth
       { l: `Pessoal compartilhado · ${d.peopleShared} ${d.peopleShared === 1 ? "pessoa" : "pessoas"}`, v: x.staffShared, sign: "−", note: "Custo de cada pessoa ÷ projetos em que atua", people: true, h: `Parcela de quem atua em vários projetos (custo dividido igualmente entre eles). Total de ${fmtHours(hours)} contratadas.` },
     ];
   return [
-    { l: "Receita bruta", v: x.gross, sign: "+", h: `Contratos do projeto distribuídos por mês (${contracts} ${contracts === 1 ? "mês com receita" : "meses com receita"}).` },
-    { l: `Deduções sobre a receita · ${ded.weightedRate == null ? "—" : formatPct(ded.weightedRate)}${ded.distinctRates > 1 ? " (média)" : ""}`, v: x.tax, sign: "−", h: deductionHint(ded) },
-    { l: "Receita líquida", v: x.net, sign: "=", total: true, h: "Receita bruta menos deduções." },
+    { l: "Faturamento bruto", v: x.gross, sign: "+", h: `Contratos do projeto distribuídos por mês (${contracts} ${contracts === 1 ? "mês com receita" : "meses com receita"}).` },
+    { l: `Impostos (${ded.weightedRate == null ? "—" : formatPct(ded.weightedRate)}${ded.distinctRates > 1 ? ", média" : ""})`, v: x.tax, sign: "−", h: deductionHint(ded) },
+    { l: "Receita após impostos", v: x.net, sign: "=", total: true, h: "Faturamento bruto do período menos os impostos. É a receita líquida, base de todas as margens." },
     ...staff,
     { l: "Tecnologia", v: x.tech, sign: "−", cat: "tecnologia", h: "APIs, infraestrutura e licenças. Desenvolvimento da equipe já está no pessoal." },
     { l: "Terceiros", v: x.third, sign: "−", cat: "terceiros", h: "Fornecedores externos contratados para o projeto." },

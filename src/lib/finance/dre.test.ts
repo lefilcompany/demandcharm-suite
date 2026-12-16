@@ -70,16 +70,16 @@ describe("revenueDeductions (1.0-02)", () => {
   });
   it("vigência: usa o padrão da equipe válido no mês; mês fechado usa o fechamento", () => {
     const team = [{ valid_from: "2026-01-01", tax_rate: 0.1 }, { valid_from: "2026-06-01", tax_rate: 0.15 }];
-    expect(resolveRateSource("2026-03-01", false, null, team)).toEqual({ kind: "team", since: "2026-01" });
-    expect(resolveRateSource("2026-07-01", false, null, team)).toEqual({ kind: "team", since: "2026-06" });
-    expect(resolveRateSource("2025-12-01", false, null, team).kind).toBe("missing");
-    expect(resolveRateSource("2026-07-01", true, null, team).kind).toBe("closed");
+    expect(resolveRateSource("2026-03-01", false, team)).toEqual({ kind: "team", since: "2026-01" });
+    expect(resolveRateSource("2026-07-01", false, team)).toEqual({ kind: "team", since: "2026-06" });
+    expect(resolveRateSource("2025-12-01", false, team).kind).toBe("missing");
+    expect(resolveRateSource("2026-07-01", true, team).kind).toBe("closed");
   });
-  it("precedência: valor copiado do perfil ao projeto vence o padrão da equipe; mês fechado vence ambos", () => {
-    const team = [{ valid_from: "2026-01-01", tax_rate: 0.1 }];
-    const preset = [{ valid_from: "2026-02-01", tax_rate: 0.08 }];
-    expect(resolveRateSource("2026-05-01", false, preset, team)).toEqual({ kind: "preset", since: "2026-02" });
-    expect(resolveRateSource("2026-05-01", false, null, team)).toEqual({ kind: "team", since: "2026-01" });
-    expect(resolveRateSource("2026-05-01", true, preset, team).kind).toBe("closed");
+  it("imposto é um só, da equipe: sem linha em vigor mas com imposto cobrado, vale o padrão da equipe", () => {
+    const team = [{ valid_from: "2026-01-01", tax_rate: 0.21 }];
+    expect(resolveRateSource("2026-05-01", false, team, 0.21)).toEqual({ kind: "team", since: "2026-01" });
+    expect(resolveRateSource("2025-05-01", false, team, 0.21)).toEqual({ kind: "team", since: null });
+    expect(resolveRateSource("2025-05-01", false, team, 0).kind).toBe("missing");
+    expect(resolveRateSource("2026-05-01", true, team, 0.21).kind).toBe("closed");
   });
 });

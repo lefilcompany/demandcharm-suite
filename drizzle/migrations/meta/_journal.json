@@ -841,6 +841,13 @@
       "when": 1797427641445,
       "tag": "0119_hours_costs_person_monthly_cost",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1797428187400,
+      "tag": "0120_tax_rate_always_from_team",
+      "breakpoints": true
     }
   ]
 }

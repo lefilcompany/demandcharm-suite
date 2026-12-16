@@ -192,3 +192,8 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] Internos com papel "solicitante" na equipe contam no custo de pessoal; Horas e custos mostra o mesmo rateio do quadro de resultado.
 - [x] Contratos retroativos recebem pessoal e rateio desde o início do primeiro contrato (não só do cadastro); conferido na LeFil jan–dez/2026 (rateio soma a origem: out R$ 90.000, dez R$ 32.800).
 - [ ] Aguardando o usuário: Rafaela Lopes marcada como externa do cliente no financeiro (não conta em nenhum projeto); custos gerais sem valor antes de out/2026 e zerados em nov/2026; pessoas sem custo cadastrado antes de jul/2026.
+
+## Demanda 02 — cálculo dos impostos (2026-12-16)
+- [x] Imposto sempre pela alíquota da equipe em vigor no mês (cópia por projeto aposentada); conferido 21% em todos os meses com faturamento da LeFil.
+- [x] Resultado do projeto e Sumário com Faturamento bruto, Impostos (%) e Receita após impostos; mês, trimestre e ano somam igual.
+- [ ] Troca de alíquota em Configurações Gerais não foi simulada com dados reais (não há equipe com cópia diferente da alíquota da equipe).

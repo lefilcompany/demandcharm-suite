@@ -84,23 +84,20 @@ export function computeDre(months: DreMonth[]): Dre {
 
 // ---- 1.0-02: deduções sobre a receita por competência ----
 export type RateRow = { valid_from: string; tax_rate: number | null };
-export type RateSource = { kind: "closed" | "preset" | "team" | "missing"; since: string | null };
+export type RateSource = { kind: "closed" | "team" | "missing"; since: string | null };
 
-/** Espelha _finance_project_rates: perfil do projeto (vigente ≤ mês, senão o mais antigo), senão padrão da equipe ≤ mês. */
-export function resolveRateSource(comp: string, closed: boolean, preset: RateRow[] | null, team: RateRow[]): RateSource {
+/**
+ * Where a month's tax rate comes from. Tax is one team-wide rate (Configurações Gerais): the copy kept in each
+ * project is never used. `appliedRate` is the rate the server charged; when it is above zero and no team row is
+ * in force yet (months before the first one), the server default applied, so the month is not "missing".
+ */
+export function resolveRateSource(comp: string, closed: boolean, team: RateRow[], appliedRate?: number | null): RateSource {
   if (closed) return { kind: "closed", since: null };
   const m = comp.substring(0, 7);
-  const pick = (rows: RateRow[]) => {
-    const s = rows.filter((r) => r.tax_rate != null).sort((a, b) => a.valid_from.localeCompare(b.valid_from));
-    return s.filter((r) => r.valid_from.substring(0, 7) <= m).pop() ?? null;
-  };
-  if (preset && preset.length) {
-    const s = [...preset].filter((r) => r.tax_rate != null).sort((a, b) => a.valid_from.localeCompare(b.valid_from));
-    const p = s.filter((r) => r.valid_from.substring(0, 7) <= m).pop() ?? s[0];
-    if (p) return { kind: "preset", since: p.valid_from.substring(0, 7) };
-  }
-  const t = pick(team);
-  return t ? { kind: "team", since: t.valid_from.substring(0, 7) } : { kind: "missing", since: null };
+  const t = team.filter((r) => r.tax_rate != null).sort((x, y) => x.valid_from.localeCompare(y.valid_from))
+    .filter((r) => r.valid_from.substring(0, 7) <= m).pop() ?? null;
+  if (t) return { kind: "team", since: t.valid_from.substring(0, 7) };
+  return Number(appliedRate ?? 0) > 0 ? { kind: "team", since: null } : { kind: "missing", since: null };
 }
 
 export interface DeductionMonth { competence: string; gross: number; rate: number | null; tax: number; net: number; source: RateSource }

@@ -58,7 +58,7 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
   const single = from === to;
   const closedCount = (q.data ?? []).filter((m) => m.period_status !== "open").length;
   const ded = revenueDeductions(((q.data ?? []) as DreMonth[]).map((m) => ({
-    ...m, source: rh.data ? resolveRateSource(m.competence, m.period_status !== "open", rh.data.preset, rh.data.team) : undefined,
+    ...m, source: rh.data ? resolveRateSource(m.competence, m.period_status !== "open", rh.data.team, Number(m.tax_rate)) : undefined,
   })));
   const dre = q.data && q.data.length ? computeDre(q.data as DreMonth[]) : null;
   const adjustments = (q.data ?? []).flatMap((m) => m.adjustments ?? []);
@@ -178,14 +178,11 @@ function useRateHistory(projectId: string) {
     queryKey: ["project-rate-history", projectId, user?.id],
     enabled: !!user && !!projectId,
     queryFn: async () => {
-      const { data: p, error } = await supabase.from("projects").select("team_id, finance_preset_id").eq("id", projectId).single();
+      const { data: p, error } = await supabase.from("projects").select("team_id").eq("id", projectId).single();
       if (error) throw error;
-      const [team, preset] = await Promise.all([
-        supabase.from("finance_team_defaults").select("valid_from, tax_rate").eq("team_id", p.team_id),
-        p.finance_preset_id ? supabase.from("finance_project_settings").select("valid_from, tax_rate").eq("project_id", projectId) : Promise.resolve({ data: null, error: null }),
-      ]);
+      const team = await supabase.from("finance_team_defaults").select("valid_from, tax_rate").eq("team_id", p.team_id);
       if (team.error) throw team.error;
-      return { team: (team.data ?? []) as RateRow[], preset: (preset.data ?? null) as RateRow[] | null };
+      return { team: (team.data ?? []) as RateRow[] };
     },
   });
 }
