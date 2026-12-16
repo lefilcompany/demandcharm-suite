@@ -106,6 +106,10 @@ export function useInvalidateFinance() {
     qc.invalidateQueries({ queryKey: ["project-hours-costs"] });
     qc.invalidateQueries({ queryKey: ["project-finance-overview"] });
     qc.invalidateQueries({ queryKey: ["team-projects-finance"] });
+    // The notes check compares these two with the project months above: refresh them together or it reports a false difference.
+    qc.invalidateQueries({ queryKey: ["team-revenue-summary"] });
+    qc.invalidateQueries({ queryKey: ["finance-off-revenue"] });
+    qc.invalidateQueries({ queryKey: ["client-finance"] });
     qc.invalidateQueries({ queryKey: ["executive-summary"] });
     qc.invalidateQueries({ queryKey: ["performance-finance"] });
     qc.invalidateQueries({ queryKey: ["plan-vs-actual"] });
