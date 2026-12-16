@@ -1,19 +1,23 @@
 import { describe, it, expect } from "vitest";
 import { resolveAttribution, type BoardLink } from "./attribution";
 
-const link = (p: string, b: string, from = "2026-01-01", to: string | null = null, on = true): BoardLink => ({ projectId: p, boardId: b, validFrom: from, validTo: to, financeEnabled: on });
+const link = (p: string, b: string): BoardLink => ({ projectId: p, boardId: b });
 
-describe("resolveAttribution", () => {
-  it("assigns automatically when the board is in exactly one active project", () => {
-    expect(resolveAttribution([link("P1", "B1")], "B1", "2026-11-15")).toEqual({ status: "auto", projectId: "P1", reason: null });
+describe("destino das horas de uma demanda", () => {
+  it("vai sozinho para o projeto quando o quadro está em um único projeto", () => {
+    expect(resolveAttribution([link("P1", "B1")], "B1")).toEqual({ status: "auto", projectId: "P1", reason: null });
   });
-  it("is pending when the board is in two projects", () => {
-    expect(resolveAttribution([link("P1", "B1"), link("P2", "B1")], "B1", "2026-11-01").reason).toBe("MULTIPLE_PROJECTS");
+  it("aguarda escolha quando o quadro está em dois projetos", () => {
+    expect(resolveAttribution([link("P1", "B1"), link("P2", "B1")], "B1").reason).toBe("MULTIPLE_PROJECTS");
   });
-  it("is pending when the board has no project", () => {
-    expect(resolveAttribution([link("P1", "B2")], "B1", "2026-11-01").reason).toBe("NO_PROJECT");
+  it("fica sem projeto quando o quadro não está vinculado", () => {
+    expect(resolveAttribution([link("P1", "B2")], "B1").reason).toBe("NO_PROJECT");
   });
-  it("ignores links that ended before the month or projects without finance", () => {
-    expect(resolveAttribution([link("P1", "B1", "2026-01-01", "2026-10-31"), link("P2", "B1", "2026-01-01", null, false)], "B1", "2026-11-01").status).toBe("pending");
+  it("demanda adicionada a um projeto vence o vínculo do quadro", () => {
+    expect(resolveAttribution([link("P1", "B1"), link("P2", "B1")], "B1", ["P2"])).toEqual({ status: "auto", projectId: "P2", reason: null });
+    expect(resolveAttribution([link("P1", "B1")], "B1", ["P3"]).projectId).toBe("P3");
+  });
+  it("demanda adicionada a dois projetos aguarda escolha", () => {
+    expect(resolveAttribution([link("P1", "B1")], "B1", ["P2", "P3"]).reason).toBe("MULTIPLE_PROJECTS");
   });
 });

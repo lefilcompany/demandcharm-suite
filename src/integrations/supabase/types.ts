@@ -6285,6 +6285,7 @@ export type Database = {
       _finance_time_slices: {
         Args: { _competence: string; _team_id: string }
         Returns: {
+          capped_hours: number
           demand_id: string
           entry_id: string
           hours: number
@@ -6809,6 +6810,10 @@ export type Database = {
         Args: { _competence: string; _project_id: string }
         Returns: Json
       }
+      get_project_hours_diagnostics: {
+        Args: { _project_id: string }
+        Returns: Json
+      }
       get_project_margin_target: {
         Args: { _comp: string; _project_id: string }
         Returns: Json
@@ -6903,6 +6908,7 @@ export type Database = {
         Args: { _competence: string; _team_id: string }
         Returns: Json
       }
+      get_team_hours_diagnostics: { Args: { _team_id: string }; Returns: Json }
       get_team_performance_staff: {
         Args: { _team_id: string }
         Returns: {
@@ -7127,7 +7133,7 @@ export type Database = {
       join_board_via_share_token: { Args: { p_token: string }; Returns: Json }
       join_team_with_code: { Args: { p_code: string }; Returns: string }
       link_project_board: {
-        Args: { _board_id: string; _project_id: string; _valid_from: string }
+        Args: { _board_id: string; _project_id: string; _valid_from?: string }
         Returns: string
       }
       list_project_client_options: {
@@ -7303,7 +7309,7 @@ export type Database = {
         Returns: undefined
       }
       unlink_project_board: {
-        Args: { _board_id: string; _project_id: string }
+        Args: { _board_id: string; _project_id: string; _valid_to?: string }
         Returns: undefined
       }
       update_trial_coupon: {

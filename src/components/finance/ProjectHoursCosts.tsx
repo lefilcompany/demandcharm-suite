@@ -22,6 +22,7 @@ import { useProjectFinanceOverview } from "@/components/finance/ProjectFinanceSu
 import { projectResult } from "@/lib/finance/projectRollup";
 import { splitFormula, splitFormulaText } from "@/lib/finance/sharedStaff";
 import { allocNote, allocSummary } from "@/lib/finance/allocStatus";
+import { ProjectHoursCheck } from "@/components/finance/ProjectHoursCheck";
 import { fmtHours, hoursCostsCsv, kindLabel, monthExpensesTotal, type HoursCostsReport } from "@/lib/finance/timeSlices";
 
 const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -158,11 +159,12 @@ export function ProjectHoursCosts({ projectId, teamId, canExport, canRemove, foc
           {links && linked.length === 0 && (
             <p className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-xs">
               <AlertTriangle className="h-3.5 w-3.5 text-primary" />
-              Nenhum quadro vinculado a este projeto: as horas registradas no SoMA ainda não entram aqui.
+              Nenhum quadro vinculado a este projeto: as horas registradas no SoMA ainda não entram aqui. O zero de horas é dado ausente, não trabalho que não aconteceu.
               <button type="button" className="font-medium underline underline-offset-2" onClick={() => setBoardsOpen(true)}>{links.can_manage ? "Vincular quadro" : "Ver quadros"}</button>
             </p>
           )}
-          <PendingBoardHours projectId={projectId} month={month} />
+          <ProjectHoursCheck projectId={projectId} onOpenBoards={() => setBoardsOpen(true)} />
+          <PendingBoardHours projectId={projectId} />
 
           {canRemove && (
             <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
@@ -210,7 +212,7 @@ export function ProjectHoursCosts({ projectId, teamId, canExport, canRemove, foc
                   <Timer className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                   <div className="flex-1">
                     <p className="font-medium leading-tight">Timers em andamento</p>
-                    <p className="text-xs text-muted-foreground">Ainda rodando; entram no custo quando forem parados</p>
+                    <p className="text-xs text-muted-foreground">Ainda rodando; contam até agora, no máximo 16 h por dia</p>
                   </div>
                   <span className={cn("text-right tabular-nums", r.audit.running_entries > 0 ? "font-semibold text-primary" : "text-muted-foreground")}>
                     {r.audit.running_entries === 0 ? "Nenhum" : r.audit.running_entries}
@@ -218,7 +220,7 @@ export function ProjectHoursCosts({ projectId, teamId, canExport, canRemove, foc
                 </li>
               </ul>
               <p className="mt-2 text-xs text-muted-foreground">
-                Cada timer conta no máximo 16 horas por dia. O que passar disso em um timer esquecido ligado fica fora das horas reais.
+                Cada timer e cada pessoa contam no máximo 16 horas por dia. O que passar disso em timers esquecidos ligados fica fora das horas reais.
               </p>
             </div>
             <div className="rounded-lg border p-3 text-sm">

@@ -918,6 +918,13 @@
       "when": 1797437217915,
       "tag": "0130_project_manager_can_delete_project",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1797438362931,
+      "tag": "0131_board_links_full_history_and_hours_capture",
+      "breakpoints": true
     }
   ]
 }

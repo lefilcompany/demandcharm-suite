@@ -27,6 +27,7 @@ import { PricingSimulator } from "@/components/finance/PricingSimulator";
 import { MonthlyClosing } from "@/components/finance/MonthlyClosing";
 import { TeamProjectsFinance } from "@/components/finance/TeamProjectsFinance";
 import { ProjectsDirectory } from "@/components/finance/ProjectsDirectory";
+import { TeamBoardsCheck } from "@/components/finance/TeamBoardsCheck";
 import { ProjectsPortfolioSummary } from "@/components/finance/ProjectsPortfolioSummary";
 import { TeamRevenueTotal } from "@/components/finance/TeamRevenueTotal";
 import { ExportReportButton } from "@/components/finance/ExportReportButton";
@@ -330,6 +331,7 @@ export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: 
         return (
           <div className="space-y-4">
             <ProjectsDirectory teamId={selectedTeamId} canEdit={fin.can("finance.manage_settings")} />
+            <TeamBoardsCheck teamId={selectedTeamId} />
             <TeamRevenueTotal teamId={selectedTeamId} from={from} to={to} />
             <TeamProjectsFinance teamId={selectedTeamId} from={from} to={to} limit={2} />
           </div>

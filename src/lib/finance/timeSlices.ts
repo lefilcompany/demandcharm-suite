@@ -1,25 +1,21 @@
 // Pure mirror of SQL `_finance_time_slices` + display helpers for project hours/costs.
 // Rules: hours belong to the month they were worked (America/Sao_Paulo); overlapping
 // timers of the same person count once (shared equally between entries). A timer counts at most
-// 16 h per day it was on.
+// 16 h per day it was on, and so does a person: several timers left on never add up to more than
+// 16 h in one day. An end in the future counts only until now (nobody works in the future).
 
 export interface RawEntry { id: string; userId: string; start: number; end: number | null }
-export interface Slice { id: string; userId: string; hours: number; rawHours: number; split: boolean; running: boolean; overlapped: boolean }
+export interface Slice { id: string; userId: string; hours: number; rawHours: number; split: boolean; running: boolean; overlapped: boolean; cappedHours: number }
 
 const H = 3_600_000;
+const DAY = 24 * H;
 const SP = 3 * H; // São Paulo = UTC-3, no DST
 
-/** A timer counts at most this many hours per São Paulo day (lunch left on + overtime still fit). */
+/** A timer — and a person — counts at most this many hours per São Paulo day (lunch left on + overtime still fit). */
 export const MAX_HOURS_PER_DAY = 16;
 
-/** Cap (ms) of a clipped interval: per São Paulo day, at most MAX_HOURS_PER_DAY. */
-function dailyCap(s: number, f: number): number {
-  let total = 0;
-  for (let d = Math.floor((s - SP) / (24 * H)) * 24 * H + SP; d < f; d += 24 * H) {
-    total += Math.min(Math.max(0, Math.min(f, d + 24 * H) - Math.max(s, d)), MAX_HOURS_PER_DAY * H);
-  }
-  return total;
-}
+/** Start (UTC ms) of the São Paulo day that contains `t`. */
+const dayStart = (t: number) => Math.floor((t - SP) / DAY) * DAY + SP;
 
 /** Month bounds in UTC ms for a competence "YYYY-MM-01" in São Paulo (UTC-3, no DST). */
 export function monthBounds(competence: string): [number, number] {
@@ -31,29 +27,46 @@ export function sliceEntries(entries: RawEntry[], competence: string, now = Date
   const [ms, me] = monthBounds(competence);
   const clipped = entries
     .map((e) => {
-      const end = e.end ?? now;
+      const end = Math.min(e.end ?? now, now);
       return { ...e, s: Math.max(e.start, ms), f: Math.min(end, me), split: e.start < ms || end > me, running: e.end === null };
     })
     .filter((e) => e.f > e.s);
-  const share = new Map<string, number>();
+  const dedup = new Map<string, number>();
+  const counted = new Map<string, number>();
   const over = new Set<string>();
-  const users = new Set(clipped.map((e) => e.userId));
-  for (const u of users) {
+  const cap = MAX_HOURS_PER_DAY * H;
+  for (const u of new Set(clipped.map((e) => e.userId))) {
     const mine = clipped.filter((e) => e.userId === u);
-    const pts = [...new Set(mine.flatMap((e) => [e.s, e.f]))].sort((a, b) => a - b);
+    const lo = Math.min(...mine.map((e) => e.s)), hi = Math.max(...mine.map((e) => e.f));
+    const cuts = new Set(mine.flatMap((e) => [e.s, e.f]));
+    for (let d = dayStart(lo) + DAY; d < hi; d += DAY) cuts.add(d); // every stretch stays inside one day
+    const pts = [...cuts].sort((a, b) => a - b);
+    const perDay = new Map<number, Map<string, number>>();
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i], z = pts[i + 1];
       const cov = mine.filter((e) => e.s <= a && e.f >= z);
+      if (!cov.length) continue;
+      const day = perDay.get(dayStart(a)) ?? new Map<string, number>();
       for (const e of cov) {
-        share.set(e.id, (share.get(e.id) ?? 0) + (z - a) / cov.length);
+        day.set(e.id, (day.get(e.id) ?? 0) + (z - a) / cov.length);
         if (cov.length > 1) over.add(e.id);
+      }
+      perDay.set(dayStart(a), day);
+    }
+    for (const day of perDay.values()) {
+      const total = [...day.values()].reduce((sum, v) => sum + Math.min(v, cap), 0);
+      const factor = total > cap ? cap / total : 1;
+      for (const [id, v] of day) {
+        dedup.set(id, (dedup.get(id) ?? 0) + v);
+        counted.set(id, (counted.get(id) ?? 0) + Math.min(v, cap) * factor);
       }
     }
   }
   return clipped.map((e) => ({
     id: e.id, userId: e.userId,
-    hours: Math.min(share.get(e.id) ?? 0, dailyCap(e.s, e.f)) / H, rawHours: (e.f - e.s) / H,
+    hours: (counted.get(e.id) ?? 0) / H, rawHours: (e.f - e.s) / H,
     split: e.split, running: e.running, overlapped: over.has(e.id),
+    cappedHours: Math.max(0, (dedup.get(e.id) ?? 0) - (counted.get(e.id) ?? 0)) / H,
   }));
 }
 

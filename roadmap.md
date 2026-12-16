@@ -232,3 +232,10 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] Ana atualizar o valor de Operacional (plataformas, IA, softwares, insumos) e os meses anteriores a dezembro
 - [x] Desvincular quadro remove o vínculo por completo (sem histórico) e atualiza cartão, Quadros, demandas e horas; vínculos encerrados de VARZEA e CGEE removidos.
 - [x] Exclusão de projeto por criador, dono da equipe, gestor financeiro e gestor de projetos; faturamento sai junto, mês fechado bloqueia.
+
+## P0 da reunião de 16/12/2026 às 11h43
+- [x] 02 — Vincular quadro sem escolher mês: histórico completo; vínculos existentes ajustados; conferido na tela (NETSHOES desde 04/2026)
+- [x] 03 — Captura de horas e vínculos: destino por demanda, fim no futuro, limite por pessoa, Conferência das horas e Quadros e horas; casos Gávea Angels, Magalu, Monitor News e CGEE conferidos
+- [ ] 03 (equipe) — parar/corrigir os timers sinalizados, vincular os 20 quadros sem projeto e escolher o destino das demandas dos quadros compartilhados
+- [ ] 01 — Faturamento mensal × global (sazonal mantém valor global; mensal mantém referência mensal; parcelas sem duplicidade)
+- [ ] 04 — Validar impostos (21% sobre notas emitidas) e resultados consolidados por projeto e cliente

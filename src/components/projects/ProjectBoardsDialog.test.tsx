@@ -15,6 +15,9 @@ describe("one board link across project views", () => {
       ["folder-demand-ids", "project"],
       ["project-hours-costs", "project", "2026-12-01"],
       ["project-boards", "team"],
+      ["project-hours-check", "project", "reader"],
+      ["team-hours-check", "team", "reader"],
+      ["project-pending-hours", "project", "all", "reader"],
       ["demand-folders", "team"],
     ];
     for (const key of keys) client.setQueryData(key, { linked: false });
