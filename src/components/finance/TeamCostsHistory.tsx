@@ -13,7 +13,7 @@ const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "
 const fmtMonth = (iso: string) => `${MONTHS[Number(iso.substring(5, 7)) - 1]}/${iso.substring(0, 4)}`;
 
 /** Month-by-month view of team costs across the year. */
-export function TeamCostsHistory({ teamId }: { teamId: string }) {
+export function TeamCostsHistory({ teamId, onEditMonth }: { teamId: string; onEditMonth?: (month: string) => void }) {
   const { user } = useAuth();
   const [year, setYear] = useState(new Date().getFullYear());
   const q = useQuery({
@@ -50,13 +50,14 @@ export function TeamCostsHistory({ teamId }: { teamId: string }) {
         <table className="w-full min-w-[640px] text-xs tabular-nums">
           <thead><tr className="text-left text-muted-foreground"><th className="py-1.5 font-medium">Mês</th>
             {TEAM_COST_TYPES.map((t) => <th key={t} className="py-1.5 text-right font-medium">{TEAM_COST_LABEL[t]}</th>)}
-            <th className="py-1.5 text-right font-medium">Total</th><th className="w-32 py-1.5" /></tr></thead>
+            <th className="py-1.5 text-right font-medium">Total</th><th className="w-32 py-1.5" />{onEditMonth && <th className="py-1.5 text-right font-medium">Editar</th>}</tr></thead>
           <tbody>{h.months.map((m) => (
             <tr key={m.month} className="border-t">
               <td className="py-1.5 font-medium">{fmtMonth(m.month)}</td>
               {TEAM_COST_TYPES.map((t) => <td key={t} className={`py-1.5 text-right ${m.changed.includes(t) ? "font-semibold text-primary" : ""}`}>{formatBRL(m.values[t])}</td>)}
               <td className="py-1.5 text-right font-semibold">{formatBRL(m.total)}</td>
               <td className="py-1.5 pl-3"><div className="h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-primary" style={{ width: `${(m.total / max) * 100}%` }} /></div></td>
+              {onEditMonth && <td className="py-1.5 pl-3 text-right"><Button size="sm" variant="ghost" aria-label={`Editar custos de ${fmtMonth(m.month)}`} onClick={() => onEditMonth(m.month.substring(0, 7))}>Editar</Button></td>}
             </tr>))}</tbody>
         </table>
         <p className="mt-1 text-[11px] text-muted-foreground">Valores em laranja mudaram naquele mês.</p>

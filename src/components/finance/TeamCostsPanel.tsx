@@ -1,11 +1,13 @@
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Info, Pencil, Wrench, Briefcase, Eye } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OpsLabel } from "@/components/ops/OpsParts";
 import { formatBRL } from "@/lib/finance/engine";
@@ -34,7 +36,14 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
   const { user } = useAuth();
   const { toast } = useToast();
   const qc = useQueryClient();
-  const month = new Date().toISOString().substring(0, 7);
+  const [params, setParams] = useSearchParams();
+  const requestedMonth = params.get("mesCustos") ?? "";
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth) ? requestedMonth : new Date().toISOString().substring(0, 7);
+  const selectMonth = (next: string) => {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(next) || save.isPending) return;
+    setEditing(null);
+    setParams((prev) => { const p = new URLSearchParams(prev); p.set("mesCustos", next); return p; }, { replace: true });
+  };
   const share = useQuery({
     queryKey: ["finance-table", "team-cost-share", teamId, month, user?.id],
     enabled: !!teamId && !!user,
@@ -76,10 +85,17 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
   const registered = (t: TeamCostType) => !d.configured_types || d.configured_types.includes(t);
   const last12 = Array.from({ length: 12 }, (_, i) => { const x = new Date(Number(month.substring(0, 4)), Number(month.substring(5, 7)) - 12 + i, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`; });
   const gaps = history.data ? missingCostLines(history.data, last12) : [];
-  const lastUpdated = history.data ? lastUpdatedByCostType(history.data) : {};
+  const lastUpdated = history.data ? lastUpdatedByCostType(history.data.filter((r) => r.valid_from.substring(0, 7) <= month)) : {};
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4">
+        <div className="space-y-1">
+          <label htmlFor="team-cost-month" className="text-sm font-semibold">Mês dos custos</label>
+          <Input id="team-cost-month" type="month" className="w-44" value={month} disabled={save.isPending} onChange={(e) => selectMonth(e.target.value)} />
+        </div>
+        <p className="max-w-xl text-xs text-muted-foreground">Escolha inclusive meses anteriores. Ao salvar, o valor vale a partir do mês escolhido até a próxima alteração cadastrada. Meses fechados permanecem protegidos.</p>
+      </div>
       {!canEdit && <p className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs text-muted-foreground"><Eye className="h-3.5 w-3.5" />Somente leitura — só o dono e o gestor financeiro alteram os custos.</p>}
       <div className="grid gap-3 md:grid-cols-3">
         {TEAM_COST_TYPES.map((t) => {
@@ -98,8 +114,9 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
                   onSuccess: () => { toast({ title: `${TEAM_COST_LABEL[t]} atualizado` }); setEditing(null); share.refetch(); qc.invalidateQueries({ queryKey: ["finance-table", "team-costs-history"] }); },
                   onError: (e: any) => toast({ title: String(e?.message ?? "").includes("PERIOD_CLOSED") ? "Mês fechado: crie a nova vigência a partir de um mês aberto." : "Não foi possível salvar.", variant: "destructive" }) }); }}>
                   <CurrencyInput autoFocus value={value} onValueChange={setValue} aria-label={`Valor mensal de ${TEAM_COST_LABEL[t]}`} />
+                  <p className="text-xs text-muted-foreground">Vigência a partir de {month.substring(5, 7)}/{month.substring(0, 4)}, até a próxima alteração cadastrada.</p>
                   <div className="flex justify-end gap-2">
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancelar</Button>
+                    <Button type="button" size="sm" variant="ghost" disabled={save.isPending} onClick={() => setEditing(null)}>Cancelar</Button>
                     <Button type="submit" size="sm" disabled={save.isPending}>Salvar</Button>
                   </div>
                 </form>
@@ -150,7 +167,11 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
         )}
       </section>
 
-      <TeamCostsHistory teamId={teamId} />
+      <TeamCostsHistory teamId={teamId} onEditMonth={canEdit && !save.isPending ? (next) => {
+        selectMonth(next);
+        const main = document.querySelector("main");
+        if (main) main.scrollTop = 0;
+      } : undefined} />
 
       <p className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
         O custo das pessoas (RH) entra pelas horas gastas em cada projeto, usando a hora/homem. Marketing e comercial não entram nos custos dos projetos. Cada projeto recebe pelos dias em que esteve ativo no mês; projetos pró-bono ficam fora. Meses fechados não mudam.</p>
