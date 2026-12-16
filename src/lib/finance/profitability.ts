@@ -15,8 +15,8 @@ export function profitability(items: ProfitInput[]) {
   const totalCost = sum("totalCost");
   const rows: ProfitRow[] = items.map((i) => ({
     ...i,
-    margin: ratio(i.result, i.netRevenue),
-    roi: ratio(i.result, i.totalCost),
+    margin: i.proBono ? null : ratio(i.result, i.netRevenue),
+    roi: i.proBono ? null : ratio(i.result, i.totalCost),
     resultPerHour: ratio(i.result, i.hours),
     costShare: ratio(i.totalCost, totalCost),
     complete: (i.gross > 0 || !!i.proBono) && i.totalCost > 0 && i.hours > 0 && i.hoursWithoutCost === 0,

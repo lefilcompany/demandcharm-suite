@@ -140,12 +140,12 @@ function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProje
         </div>
         <div className="text-right">
           <p className={cn("text-2xl font-semibold tabular-nums leading-none", resultTone(r.result))}>{formatBRL(r.result)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">resultado · margem {formatPct(r.margin)} <DeviationTag margin={r.margin} target={t.marginTarget} /></p>
+          <p className="mt-1 text-xs text-muted-foreground">{proBono ? "investimento · margem não se aplica" : <>resultado · margem {formatPct(r.margin)} <DeviationTag margin={r.margin} target={t.marginTarget} /></>}</p>
         </div>
       </header>
 
       <div className="space-y-2">
-        <div className="flex justify-between text-xs text-muted-foreground"><span>Para onde vai o faturamento</span><span className="tabular-nums">Bruto {formatBRL(t.gross)}</span></div>
+        <div className="flex justify-between text-xs text-muted-foreground"><span>{proBono ? "Composição do investimento" : "Para onde vai o faturamento"}</span><span className="tabular-nums">{proBono ? "Sem receita comercial" : `Bruto ${formatBRL(t.gross)}`}</span></div>
         {empty ? (
           <div className="h-3 rounded-full bg-muted" aria-label="Sem lançamentos no período" />
         ) : (
@@ -153,7 +153,9 @@ function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProje
             {parts.filter((x) => x.v > 0).map((x) => <div key={x.k} className={x.cls} style={{ width: `${(x.v / scale) * 100}%` }} title={`${x.k}: ${formatBRL(x.v)}`} />)}
           </div>
         )}
-        {r.result < 0 && <p className="text-xs text-destructive">Os custos passaram o faturamento em {formatBRL(-r.result)}.</p>}
+        {r.result < 0 && (proBono
+          ? <p className="text-xs text-muted-foreground">Investimento de {formatBRL(-r.result)} neste período.</p>
+          : <p className="text-xs text-destructive">Os custos passaram o faturamento em {formatBRL(-r.result)}.</p>)}
         <ul className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
           {parts.slice(0, 4).map((x) => (
             <li key={x.k} className="flex items-center gap-1.5 min-w-0">
@@ -165,7 +167,7 @@ function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProje
         </ul>
       </div>
 
-      <MarginRuler margin={r.margin} target={t.marginTarget} />
+      {!proBono && <MarginRuler margin={r.margin} target={t.marginTarget} />}
 
       {monthly.length > 1 && monthly.some((m) => m.Resultado !== 0) && (
         <div>
@@ -192,7 +194,7 @@ function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProje
         </div>
       )}
 
-      {empty && <p className="text-xs text-muted-foreground">Ainda não há faturamento nem custos neste período.</p>}
+      {empty && <p className="text-xs text-muted-foreground">{proBono ? "Ainda não há custos neste período." : "Ainda não há faturamento nem custos neste período."}</p>}
       {incomplete && <p className="text-xs text-primary">Custo incompleto: {t.hoursWithoutCost.toLocaleString("pt-BR")} h sem custo/hora cadastrado.</p>}
     </article>
   );

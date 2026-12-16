@@ -183,7 +183,11 @@ export function ProjectProBonoButton({ project }: { project: { id: string; name:
     }
     toast({ title: !proBono ? "Projeto deixou de ser pró-bono" : on ? "Dados do pró-bono salvos" : "Projeto marcado como pró-bono" });
     setOpen(false);
-    for (const k of ["demand-folders", "finance-table", "project-finance", "project-finance-config", "project-pro-bono", "pro-bono-projects"]) qc.invalidateQueries({ queryKey: [k] });
+    for (const k of [
+      "demand-folders", "finance-table", "project-finance", "project-finance-config", "project-finance-overview",
+      "project-pro-bono", "project-hours-costs", "pro-bono-projects", "pro-bono-investment", "team-projects-finance", "team-projects-setup",
+      "executive-summary", "performance-finance", "client-finance", "team-revenue-summary", "plan-vs-actual",
+    ]) qc.invalidateQueries({ queryKey: [k] });
   };
   return (
     <>
@@ -197,7 +201,7 @@ export function ProjectProBonoButton({ project }: { project: { id: string; name:
           <DialogHeader>
             <DialogTitle>{on ? `Pró-bono · ${project.name}` : `Marcar "${project.name}" como pró-bono?`}</DialogTitle>
             <DialogDescription>
-              Projeto sem receita comercial: horas e custos continuam contando, a margem não se aplica e ele fica fora da divisão dos custos gerais. Meses já fechados não mudam.
+              Projeto sem receita comercial: horas e custos continuam contando, a margem não se aplica e ele fica fora da divisão dos custos gerais. Contratos, parcelas e meses fechados continuam guardados.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">

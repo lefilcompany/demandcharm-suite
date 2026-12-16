@@ -40,6 +40,9 @@ export function useProjectFinanceOverview(projectId: string, month: string, toMo
 export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory, canExport }: { projectId: string; from: string; to: string; onRange: (from: string, to: string) => void; onCategory?: (c: DirectCategory) => void; canExport?: boolean }) {
   const q = useProjectFinanceOverview(projectId, from, to);
   const { user } = useAuth();
+  const rh = useRateHistory(projectId);
+  const pb = useProjectProBono(projectId);
+  const proBono = !!pb.data?.is_pro_bono;
   const info = useQuery({
     queryKey: ["project-export-info", projectId, user?.id],
     enabled: !!user && !!canExport,
@@ -50,13 +53,10 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
   });
   if (q.isError && String((q.error as any)?.message).includes("FORBIDDEN"))
     return <p className="text-sm text-muted-foreground">Você ainda não tem acesso aos números deste projeto. O dono da equipe pode liberar em Configurações da equipe.</p>;
-  const r = q.data && q.data.length ? projectResult(q.data) : null;
+  const r = q.data && q.data.length ? projectResult(q.data, { proBono }) : null;
   const m0 = q.data?.[0];
   const single = from === to;
   const closedCount = (q.data ?? []).filter((m) => m.period_status !== "open").length;
-  const rh = useRateHistory(projectId);
-  const pb = useProjectProBono(projectId);
-  const proBono = !!pb.data?.is_pro_bono;
   const ded = revenueDeductions(((q.data ?? []) as DreMonth[]).map((m) => ({
     ...m, source: rh.data ? resolveRateSource(m.competence, m.period_status !== "open", rh.data.preset, rh.data.team) : undefined,
   })));
@@ -66,7 +66,7 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-medium flex-1">Resultado do projeto</h3>
+        <h3 className="text-sm font-medium flex-1">{proBono ? "Investimento e custos do projeto" : "Resultado do projeto"}</h3>
         {closedCount > 0 && <span className="flex items-center gap-1 text-xs text-muted-foreground"><Lock className="h-3 w-3" />{single ? (m0?.has_adjustments ? "Fechado + ajustes" : "Mês fechado") : `${closedCount} ${closedCount === 1 ? "mês fechado" : "meses fechados"}`}</span>}
         <MonthRangeField from={from} to={to} onChange={onRange} />
         {canExport && <ExportReportButton className="h-9" disabled={!q.data?.length || !r} onExport={(f) => {
@@ -78,7 +78,10 @@ export function ProjectFinanceSummary({ projectId, from, to, onRange, onCategory
           else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = `${base}.csv`; a.click(); URL.revokeObjectURL(a.href); }
         }} />}
       </div>
-      {r && pb.data?.is_pro_bono && <ProBonoBudgetCard info={pb.data} cost={r.totalCost} />}
+      {r && pb.data?.is_pro_bono && <>
+        <ProBonoBudgetCard info={pb.data} cost={r.totalCost} />
+        <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">Sem faturamento comercial. O custo considera as pessoas alocadas e os custos diretos lançados; margem e meta não se aplicam.</p>
+      </>}
       {q.isError ? (
         <div className="flex items-center gap-2 rounded-lg border border-destructive/40 p-3 text-sm text-destructive">
           <AlertTriangle className="h-4 w-4" />Não foi possível carregar o resultado.

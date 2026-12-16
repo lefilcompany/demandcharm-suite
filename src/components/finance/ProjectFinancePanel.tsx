@@ -16,6 +16,7 @@ import type { Scenario } from "@/lib/finance/simulator";
 import { ProjectFinanceSummary } from "./ProjectFinanceSummary";
 import { ProjectDirectCosts } from "./ProjectDirectCosts";
 import type { DirectCategory } from "@/lib/finance/directCosts";
+import { useProjectProBono } from "@/hooks/useProBonoProjects";
 
 const SECTIONS = [
   { v: "result", label: "Resultado", hint: "Lucro e margem do período", icon: LineChart },
@@ -48,10 +49,18 @@ export function ProjectFinancePanel({ projectId, teamId, status, canManageProjec
       return { ...s, gross: n("gross"), tax_rate: n("tax_rate"), variable_rate: n("variable_rate"), margin_target: n("margin_target"), team_cost: n("team_cost"), planned_hours: n("planned_hours"), direct_expenses: n("direct_expenses"), shared_costs: n("shared_costs") } as Scenario;
     },
   });
-  const sections = SECTIONS.filter((s) => s.v !== "price" || !!proposal.data);
+  const proBono = useProjectProBono(projectId);
+  const isProBono = !!proBono.data?.is_pro_bono;
+  const sections = SECTIONS.filter((s) =>
+    (s.v !== "price" || !!proposal.data) &&
+    (!isProBono || !["planVsActual", "revenue", "target"].includes(s.v))
+  );
   const [from, setFrom] = useState(competence.substring(0, 7));
   const [to, setTo] = useState(competence.substring(0, 7));
   const [active, setActive] = useState<SectionId>("result");
+  useEffect(() => {
+    if (!sections.some((s) => s.v === active)) setActive("result");
+  }, [sections, active]);
   const [costFilter, setCostFilter] = useState<DirectCategory | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Partial<Record<SectionId, HTMLElement | null>>>({});
@@ -122,7 +131,7 @@ export function ProjectFinancePanel({ projectId, teamId, status, canManageProjec
               <span className={cn("grid h-7 w-7 shrink-0 place-items-center rounded-md border bg-background", on && "border-primary/40 text-primary")}><Icon className="h-3.5 w-3.5" /></span>
               <span className="min-w-0">
                 <span className="block text-sm font-semibold leading-tight">{label}</span>
-                <span className="hidden text-[11px] leading-tight text-muted-foreground lg:block">{hint}</span>
+                <span className="hidden text-[11px] leading-tight text-muted-foreground lg:block">{isProBono && v === "result" ? "Investimento e custos do período" : hint}</span>
               </span>
             </button>
           );
@@ -136,7 +145,7 @@ export function ProjectFinancePanel({ projectId, teamId, status, canManageProjec
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border bg-muted/50 text-primary"><Icon className="h-3.5 w-3.5" /></span>
                 {label}
               </h2>
-              <p className="mt-1 pl-8 text-[11px] leading-tight text-muted-foreground">{hint}</p>
+              <p className="mt-1 pl-8 text-[11px] leading-tight text-muted-foreground">{isProBono && v === "result" ? "Investimento e custos do período" : hint}</p>
             </header>
             {v === "result" && <ProjectFinanceSummary canExport={fin.canAny("finance.export")} projectId={projectId} from={from} to={to} onRange={(f, t) => { setFrom(f); setTo(t); }}
               onCategory={(c) => { setCostFilter(c); jumpTo("direct"); }} />}

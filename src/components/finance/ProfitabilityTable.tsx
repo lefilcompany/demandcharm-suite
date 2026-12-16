@@ -58,8 +58,8 @@ export function ProfitabilityTable({ items }: { items: ProfitInput[] }) {
                 <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{formatBRL(r.totalCost)}</td>
                 <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{hrs(r.hours)}</td>
                 <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap font-medium", resultTone(r.result))}>{formatBRL(r.result)}</td>
-                <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap font-semibold", r.margin != null && resultTone(r.margin))}>{pct(r.margin)}</td>
-                <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap", r.roi != null && resultTone(r.roi))}>{pct(r.roi)}</td>
+                <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap font-semibold", r.margin != null && resultTone(r.margin))}>{r.proBono ? "Não se aplica" : pct(r.margin)}</td>
+                <td className={cn("px-3 py-2 text-right tabular-nums whitespace-nowrap", r.roi != null && resultTone(r.roi))}>{r.proBono ? "Não se aplica" : pct(r.roi)}</td>
                 <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{r.resultPerHour == null ? "—" : formatBRL(r.resultPerHour)}</td>
               </tr>
             ))}

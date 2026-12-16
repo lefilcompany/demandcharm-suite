@@ -11,6 +11,14 @@ describe("profitability", () => {
     const r = profitability([a, b]);
     expect(r.rows[1].margin).toBeNull(); expect(r.coverage).toBe(0.5);
   });
+  it("pró-bono é investimento: margem e rentabilidade comercial não se aplicam", () => {
+    const r = profitability([{ ...b, proBono: true }]).rows[0];
+    expect(r.margin).toBeNull();
+    expect(r.roi).toBeNull();
+    expect(r.totalCost).toBe(2000);
+    expect(r.result).toBe(-2000);
+    expect(r.complete).toBe(true);
+  });
   it("total da equipe é calculado sobre as somas", () => {
     const t = profitability([a, b]).total;
     expect(t.result).toBe(2000); expect(t.margin).toBe(0.25); expect(t.roi).toBeCloseTo(2000 / 6000);
