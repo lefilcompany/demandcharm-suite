@@ -103,8 +103,8 @@ const SECTIONS = [
   { v: "settings", label: "Configurações Gerais", hint: "Imposto aplicado a todos os projetos", icon: SlidersHorizontal },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["v"];
-/** Abas ocultas temporariamente (reunião de 15/12/2026: simulador fica fora até alinhar as regras de precificação). */
-const HIDDEN_SECTIONS: SectionId[] = ["simulator"];
+/** Temporarily hidden for presentation; keep their data and calculations intact. */
+const HIDDEN_SECTIONS: SectionId[] = ["simulator", "planVsActual"];
 
 export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: { teamId?: string | null; teamName?: string; boardScope?: string[] } = {}) {
   const ctx = useSelectedTeam();
