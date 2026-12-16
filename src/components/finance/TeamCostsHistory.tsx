@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, History } from "lucide-react";
+import { ChevronLeft, ChevronRight, History, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -30,38 +30,39 @@ export function TeamCostsHistory({ teamId, onEditMonth }: { teamId: string; onEd
 
   if (q.isLoading) return <Skeleton className="h-64 w-full" />;
   if (q.isError) return <div className="rounded-xl border p-4 text-sm">Não foi possível carregar o histórico. <Button size="sm" variant="outline" onClick={() => q.refetch()}>Tentar de novo</Button></div>;
-  const max = Math.max(1, ...h.months.map((m) => m.total));
-
   return (
-    <section className="rounded-xl border bg-card p-4 sm:p-5 space-y-5">
+    <section aria-label="Histórico dos custos" className="rounded-xl border bg-card p-4 sm:p-5 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2"><span className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary"><History className="h-4 w-4" /></span>
           <div><h3 className="text-sm font-semibold">Histórico dos custos</h3><p className="text-xs text-muted-foreground">Quanto a equipe gastou por mês ao longo do ano.</p></div></div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 rounded-full border bg-muted/40 px-1 py-0.5">
           <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Ano anterior" onClick={() => setYear(year - 1)}><ChevronLeft className="h-4 w-4" /></Button>
           <span className="w-12 text-center text-sm font-semibold tabular-nums">{year}</span>
           <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Próximo ano" onClick={() => setYear(year + 1)}><ChevronRight className="h-4 w-4" /></Button>
         </div>
       </div>
 
-      <div><p className="text-xs text-muted-foreground">Total no ano</p><p className="font-ops-display text-2xl font-semibold tabular-nums">{formatBRL(h.yearTotal)}</p></div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
+        <div><p className="text-xs font-medium text-muted-foreground">Total no ano · {year}</p><p className="font-ops-display text-2xl font-semibold tabular-nums">{formatBRL(h.yearTotal)}</p></div>
+        <p className="flex items-center gap-2 text-xs text-muted-foreground"><span aria-hidden="true" className="h-2 w-2 rounded-full bg-primary" />Laranja indica nova vigência do custo.</p>
+      </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-xs tabular-nums">
-          <thead><tr className="text-left text-muted-foreground"><th className="py-1.5 font-medium">Mês</th>
-            {TEAM_COST_TYPES.map((t) => <th key={t} className="py-1.5 text-right font-medium">{TEAM_COST_LABEL[t]}</th>)}
-            <th className="py-1.5 text-right font-medium">Total</th><th className="w-32 py-1.5" />{onEditMonth && <th className="py-1.5 text-right font-medium">Editar</th>}</tr></thead>
+      <div className="overflow-x-auto rounded-xl border">
+        <table className="w-full min-w-[760px] text-sm tabular-nums">
+          <caption className="sr-only">Custos mensais da equipe em {year}</caption>
+          <thead><tr className="border-b bg-muted text-left text-xs text-muted-foreground"><th scope="col" className="sticky left-0 z-10 bg-muted px-4 py-3 font-semibold">Mês</th>
+            {TEAM_COST_TYPES.map((t) => <th scope="col" key={t} className="px-4 py-3 text-right font-semibold">{TEAM_COST_LABEL[t]}</th>)}
+            <th scope="col" className="border-l px-4 py-3 text-right font-semibold text-foreground">Total do mês</th>{onEditMonth && <th scope="col" className="px-4 py-3 text-right font-semibold">Ações</th>}</tr></thead>
           <tbody>{h.months.map((m) => (
-            <tr key={m.month} className="border-t">
-              <td className="py-1.5 font-medium">{fmtMonth(m.month)}</td>
-              {TEAM_COST_TYPES.map((t) => <td key={t} className={`py-1.5 text-right ${m.changed.includes(t) ? "font-semibold text-primary" : ""}`}>{formatBRL(m.values[t])}</td>)}
-              <td className="py-1.5 text-right font-semibold">{formatBRL(m.total)}</td>
-              <td className="py-1.5 pl-3"><div className="h-1.5 rounded-full bg-muted"><div className="h-1.5 rounded-full bg-primary" style={{ width: `${(m.total / max) * 100}%` }} /></div></td>
-              {onEditMonth && <td className="py-1.5 pl-3 text-right"><Button size="sm" variant="ghost" aria-label={`Editar custos de ${fmtMonth(m.month)}`} onClick={() => onEditMonth(m.month.substring(0, 7))}>Editar</Button></td>}
+            <tr key={m.month} className="group border-t even:bg-muted/40 hover:bg-accent/50 focus-within:bg-accent/50">
+              <th scope="row" className="sticky left-0 z-10 bg-card px-4 py-3 text-left font-semibold group-even:bg-muted group-hover:bg-accent group-focus-within:bg-accent"><span className="whitespace-nowrap">{fmtMonth(m.month)}</span></th>
+              {TEAM_COST_TYPES.map((t) => <td key={t} className={`whitespace-nowrap px-4 py-3 text-right ${m.changed.includes(t) ? "font-semibold text-primary" : "text-foreground"}`}>{formatBRL(m.values[t])}</td>)}
+              <td className="whitespace-nowrap border-l bg-primary/5 px-4 py-3 text-right font-bold">{formatBRL(m.total)}</td>
+              {onEditMonth && <td className="px-4 py-2 text-right"><Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-full bg-card text-xs" aria-label={`Editar custos de ${fmtMonth(m.month)}`} onClick={() => onEditMonth(m.month.substring(0, 7))}><Pencil className="h-3 w-3" />Editar</Button></td>}
             </tr>))}</tbody>
         </table>
-        <p className="mt-1 text-[11px] text-muted-foreground">Valores em laranja mudaram naquele mês.</p>
       </div>
+      <p className="text-xs text-muted-foreground">Os valores seguem a vigência cadastrada. {onEditMonth ? "Use Editar para configurar os custos a partir do mês escolhido." : "Selecione o ano para consultar outros períodos."}</p>
     </section>
   );
 }
