@@ -6193,6 +6193,10 @@ export type Database = {
           productive_hours: number
         }[]
       }
+      _finance_member_kind: {
+        Args: { _comp: string; _team_id: string; _user_id: string }
+        Returns: string
+      }
       _finance_operation_outside_live: {
         Args: { _comp: string; _team: string }
         Returns: Json

@@ -108,6 +108,11 @@ export function useInvalidateFinance() {
     qc.invalidateQueries({ queryKey: ["team-projects-finance"] });
     qc.invalidateQueries({ queryKey: ["executive-summary"] });
     qc.invalidateQueries({ queryKey: ["performance-finance"] });
+    qc.invalidateQueries({ queryKey: ["plan-vs-actual"] });
+    qc.invalidateQueries({ queryKey: ["team-projects-setup"] });
+    qc.invalidateQueries({ queryKey: ["pro-bono-investment"] });
+    qc.invalidateQueries({ queryKey: ["allocated-people"] });
+    qc.invalidateQueries({ queryKey: ["shared-staff-reconciliation"] });
   };
 }
 

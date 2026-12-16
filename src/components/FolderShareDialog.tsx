@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { useTeamPerformances } from "@/hooks/useTeamPositions";
+import { useInvalidateFinance } from "@/hooks/useFinance";
 import { usePerformanceStaff } from "@/components/CreateFolderDialog";
 import type { FolderPermission } from "@/hooks/useDemandFolders";
 import { toast } from "sonner";
@@ -32,6 +33,7 @@ interface FolderShareDialogProps {
 export function FolderShareDialog({ open, onOpenChange, folderId, folderName, teamId, sharedWith }: FolderShareDialogProps) {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const invalidateFinance = useInvalidateFinance();
   const { data: members = [] } = useTeamMembers(teamId);
   const { data: performances = [] } = useTeamPerformances(teamId);
   const { data: project } = useQuery({
@@ -114,6 +116,7 @@ export function FolderShareDialog({ open, onOpenChange, folderId, folderName, te
       qc.invalidateQueries({ queryKey: ["demand-folders"] });
       qc.invalidateQueries({ queryKey: ["project-staff"] });
       qc.invalidateQueries({ queryKey: ["project-staff-all"] });
+      invalidateFinance();
       if (perfChanged || !project?.performanceId) {
         for (const key of ["performance-finance", "executive-summary", "team-projects-setup", "pro-bono-investment", "allocated-people"]) {
           qc.invalidateQueries({ queryKey: [key] });

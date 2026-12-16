@@ -154,7 +154,7 @@ export function ProjectFinancePanel({ projectId, teamId, status, canManageProjec
             {v === "direct" && <ProjectDirectCosts projectId={projectId} teamId={teamId} canManage={!!canManage} from={from} to={to} filter={costFilter} onFilter={setCostFilter} />}
             {v === "planVsActual" && <PlanVsActual teamId={teamId} projectId={projectId} from={from} to={to} />}
             {v === "revenue" && <ProjectRevenue projectId={projectId} teamId={teamId} canManage={!!canManage} />}
-            {v === "hours" && <ProjectHoursCosts focus={hoursFocus} projectId={projectId} canExport={!!canManage} canRemove={canRemoveFromProject(status, !!canManageProject)} />}
+            {v === "hours" && <ProjectHoursCosts focus={hoursFocus} projectId={projectId} teamId={teamId} canExport={!!canManage} canRemove={canRemoveFromProject(status, !!canManageProject)} />}
             {v === "target" && <ProjectMarginTarget projectId={projectId} teamId={teamId} canEdit={!!canManage} />}
             {v === "price" && proposal.data && <ProjectScenarioProposal scenario={proposal.data} />}
           </section>

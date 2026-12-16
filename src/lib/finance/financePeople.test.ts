@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { showsInFinance, canRemoveFromProject, exitDateError, countsInMonth, countsInProjectCost } from "./financePeople";
+import { showsInFinance, canRemoveFromProject, exitDateError, countsInMonth, countsInProjectCost, effectiveMemberKind } from "./financePeople";
 
 describe("pessoas no financeiro", () => {
   it("externos do cliente saem do financeiro; internos e prestadores ficam", () => {
@@ -7,6 +7,15 @@ describe("pessoas no financeiro", () => {
     expect(showsInFinance("internal")).toBe(true);
     expect(showsInFinance("contractor")).toBe(true);
     expect(showsInFinance(null)).toBe(true);
+  });
+  it("interno sem perfil complementar continua Interno, nunca Sem vínculo", () => {
+    expect(effectiveMemberKind("internal")).toBe("internal");
+    expect(effectiveMemberKind("internal", null)).toBe("internal");
+    expect(effectiveMemberKind(null)).toBeNull();
+  });
+  it("o perfil financeiro vigente tem prioridade sobre o tipo da equipe", () => {
+    expect(effectiveMemberKind("internal", "contractor")).toBe("contractor");
+    expect(effectiveMemberKind("internal", "client_external")).toBe("client_external");
   });
   it("interno conta no custo de pessoal do projeto, seja qual for o papel na equipe; externo do cliente não", () => {
     expect(countsInProjectCost("internal")).toBe(true);

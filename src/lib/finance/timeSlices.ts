@@ -79,6 +79,7 @@ export interface HoursCostsReport {
     personnel_cost: number; missing_cost_people: number; missing_cost_hours: number; people_count: number; pending_hours: number; planned_hours?: number; actual_hours?: number; missing_cost_actual_hours?: number;
   };
   people: { user_id: string; name: string; kind: string | null; hours: number; actual_hours?: number; hourly_cost: number | null; cost: number | null; monthly_cost?: number | null; share?: number; projects_count?: number; other_projects?: string[]; missing_cost?: boolean }[] | null;
+  unallocated_people: { user_id: string; name: string; kind: string | null; actual_hours: number }[] | null;
   audit: { overlap_entries: number; overlap_hours_removed: number; split_entries: number; running_entries: number };
   expenses: { direct: number; fixa: number; operacional: number; administrativa: number; team_unallocated: number };
 }
@@ -103,7 +104,14 @@ export function hoursCostsCsv(r: HoursCostsReport, dedication?: Map<string, stri
     ["Rateio administrativa", r.expenses.administrativa]];
   if (r.people?.length) {
     rows.push([], ["Pessoa", "Vínculo", "Dedicação", "Parcela", "Projetos em que atua", "Custo mensal da pessoa", "Sem custo cadastrado", "Horas previstas", "Horas reais", "Custo/hora", "Custo neste projeto"]);
-    for (const p of r.people) rows.push([p.name, kindLabel(p.kind), dedication?.get(p.user_id) ?? "Compartilhado", p.share == null ? "" : `${Math.round(Number(p.share) * 1000) / 10}%`, p.projects_count ?? "", p.monthly_cost ?? "", p.missing_cost ? "sim" : "não", p.hours, p.actual_hours ?? 0, p.hourly_cost ?? "faltante", p.cost ?? "faltante"]);
+    for (const p of r.people) {
+      const internal = p.kind === "internal";
+      rows.push([p.name, kindLabel(p.kind), dedication?.get(p.user_id) ?? (internal ? "Compartilhado" : "Não se aplica"), p.share == null ? "" : `${Math.round(Number(p.share) * 1000) / 10}%`, p.projects_count ?? "", p.monthly_cost ?? "", p.missing_cost ? "sim" : "não", p.hours, p.actual_hours ?? 0, internal ? p.hourly_cost ?? "faltante" : "não se aplica", internal ? p.cost ?? "faltante" : "não se aplica"]);
+    }
+  }
+  if (r.unallocated_people?.length) {
+    rows.push([], ["Participantes com horas fora da equipe alocada"], ["Pessoa", "Vínculo", "Horas reais", "Custo automático"]);
+    for (const p of r.unallocated_people) rows.push([p.name, kindLabel(p.kind), p.actual_hours, "não"]);
   }
   return rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
 }

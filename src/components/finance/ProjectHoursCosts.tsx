@@ -16,6 +16,7 @@ import { AlertTriangle, CheckCircle2, CircleDot, Columns3, RotateCw, Scissors, T
 import { ExportReportButton } from "@/components/finance/ExportReportButton";
 import { cn } from "@/lib/utils";
 import { PendingBoardHours, ProjectBoardsDialog, useProjectBoardLinks } from "@/components/projects/ProjectBoardsDialog";
+import { FolderShareDialog } from "@/components/FolderShareDialog";
 import { isOpenLink } from "@/lib/finance/boardLinks";
 import { useProjectFinanceOverview } from "@/components/finance/ProjectFinanceSummary";
 import { projectResult } from "@/lib/finance/projectRollup";
@@ -62,10 +63,11 @@ export function useProjectRoster(projectId: string) {
   });
 }
 const mmyy = (iso: string) => `${iso.substring(5, 7)}/${iso.substring(0, 4)}`;
-const dedicationLabel = (ex: Exclusivity, userId: string, month: string, planned: number) => {
+const dedicationLabel = (ex: Exclusivity, userId: string, month: string, kind: string | null, share?: number) => {
+  if (kind !== "internal" || share == null) return "Não se aplica";
   const e = ex.get(userId);
   if (e && e.from.substring(0, 7) <= month) return "Exclusivo";
-  return planned === 0 ? "Exclusivo de outro projeto" : "Compartilhado";
+  return Number(share) === 0 ? "Exclusivo de outro projeto" : "Compartilhado";
 };
 
 export function useProjectHoursCosts(projectId: string, competence: string) {
@@ -91,7 +93,7 @@ function Cell({ label, value, note, warn }: { label: string; value: string; note
   );
 }
 
-export function ProjectHoursCosts({ projectId, canExport, canRemove, focus }: { projectId: string; canExport?: boolean; canRemove?: boolean; /** Month asked for by another section ("Ver cálculo por pessoa"). */ focus?: { month: string; at: number } | null }) {
+export function ProjectHoursCosts({ projectId, teamId, canExport, canRemove, focus }: { projectId: string; teamId?: string | null; canExport?: boolean; canRemove?: boolean; /** Month asked for by another section ("Ver cálculo por pessoa"). */ focus?: { month: string; at: number } | null }) {
   const [month, setMonth] = useState(new Date().toISOString().substring(0, 7));
   const [seenFocus, setSeenFocus] = useState(focus?.at);
   if (focus && focus.at !== seenFocus) { setSeenFocus(focus.at); setMonth(focus.month.substring(0, 7)); }
@@ -103,6 +105,7 @@ export function ProjectHoursCosts({ projectId, canExport, canRemove, focus }: { 
   const roster = useProjectRoster(projectId).data;
   const [removing, setRemoving] = useState<{ userId: string; name: string } | null>(null);
   const [boardsOpen, setBoardsOpen] = useState(false);
+  const [accessOpen, setAccessOpen] = useState(false);
   const links = useProjectBoardLinks(projectId).data;
   const linked = (links?.links ?? []).filter((l) => isOpenLink(l, new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })));
   const fin = useProjectFinanceOverview(projectId, month);
@@ -112,7 +115,7 @@ export function ProjectHoursCosts({ projectId, canExport, canRemove, focus }: { 
 
   const download = () => {
     if (!r) return;
-    const url = URL.createObjectURL(new Blob(["\ufeff" + hoursCostsCsv(r, new Map((r.people ?? []).map((p) => [p.user_id, dedicationLabel(ex, p.user_id, month, Number(p.hours) || 0)])))], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob(["\ufeff" + hoursCostsCsv(r, new Map((r.people ?? []).map((p) => [p.user_id, dedicationLabel(ex, p.user_id, month, p.kind, p.share)])))], { type: "text/csv;charset=utf-8" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: `horas-custos-${month}.csv` });
     a.click();
     URL.revokeObjectURL(url);
@@ -123,13 +126,14 @@ export function ProjectHoursCosts({ projectId, canExport, canRemove, focus }: { 
   return (
     <div className="space-y-3">
       <ProjectBoardsDialog projectId={projectId} projectName="este projeto" open={boardsOpen} onOpenChange={setBoardsOpen} />
+      {teamId && <FolderShareDialog open={accessOpen} onOpenChange={setAccessOpen} folderId={projectId} folderName="este projeto" teamId={teamId} sharedWith={[]} />}
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-medium flex-1">Horas e custos</h3>
         <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => setBoardsOpen(true)}>
           <Columns3 className="h-3.5 w-3.5" />Quadros{links ? ` (${linked.length})` : ""}
         </Button>
         <MonthField aria-label="Mês" value={month} onChange={setMonth} className="h-8 w-40" />
-        {canExport && r && <ExportReportButton className="h-8" onExport={(f) => (f === "pdf" ? downloadFinancePdf(hoursCostsCsv(r, new Map((r.people ?? []).map((p) => [p.user_id, dedicationLabel(ex, p.user_id, month, Number(p.hours) || 0)]))), `Horas e custos ${month}`, `horas-custos-${month}.pdf`) : download())} />}
+        {canExport && r && <ExportReportButton className="h-8" onExport={(f) => (f === "pdf" ? downloadFinancePdf(hoursCostsCsv(r, new Map((r.people ?? []).map((p) => [p.user_id, dedicationLabel(ex, p.user_id, month, p.kind, p.share)]))), `Horas e custos ${month}`, `horas-custos-${month}.pdf`) : download())} />}
       </div>
 
       {q.isError ? (
@@ -165,6 +169,7 @@ export function ProjectHoursCosts({ projectId, canExport, canRemove, focus }: { 
             </p>
           )}
           <TeamTable r={r} ex={ex} month={month} roster={roster} onRemove={canRemove ? setRemoving : undefined} />
+          <UnallocatedPeople people={r.unallocated_people} onReview={teamId ? () => setAccessOpen(true) : undefined} />
           {removing && <RemoveMemberDialog projectId={projectId} person={removing} suggested={roster?.endedOn ?? null} onClose={() => setRemoving(null)} />}
 
           <div className="grid gap-3 md:grid-cols-2">
@@ -325,8 +330,8 @@ function RemoveMemberDialog({ projectId, person, suggested, onClose }: { project
 function TeamTable({ r, ex, month, roster, onRemove }: { r: HoursCostsReport; ex: Exclusivity; month: string; roster?: Roster; onRemove?: (p: { userId: string; name: string }) => void }) {
   if (!r.can_see_people) return <p className="text-xs text-muted-foreground">Valores por pessoa ficam visíveis só para quem tem acesso a custos individuais.</p>;
   const people = r.people ?? [];
-  if (people.length === 0) return <p className="text-sm text-muted-foreground">Nenhum integrante com horas previstas neste projeto no mês.</p>;
-  const totalCost = people.reduce((a, p) => a + Number(p.cost ?? 0), 0);
+  if (people.length === 0) return <p className="text-sm text-muted-foreground">Nenhum integrante vinculado a este projeto no mês.</p>;
+  const totalCost = Number(r.summary.personnel_cost ?? 0);
   return (
     <section aria-label="Integrantes do projeto" className="rounded-xl border bg-card overflow-hidden">
       <header className="flex items-baseline justify-between gap-2 px-4 py-2.5 border-b">
@@ -349,6 +354,7 @@ function TeamTable({ r, ex, month, roster, onRemove }: { r: HoursCostsReport; ex
           const planned = Number(p.hours) || 0;
           const actual = Number(p.actual_hours ?? 0) || 0;
           const pct = planned > 0 ? Math.round((actual / planned) * 100) : null;
+          const d = dedicationLabel(ex, p.user_id, month, p.kind, p.share);
           const over = planned > 0 && actual > planned;
           const width = planned > 0 ? Math.min(100, (actual / planned) * 100) : 0;
           return (
@@ -358,8 +364,8 @@ function TeamTable({ r, ex, month, roster, onRemove }: { r: HoursCostsReport; ex
                 <div className="min-w-0">
                   <p className="truncate font-medium leading-tight">{p.name}</p>
                   <p className={cn("text-xs", p.kind ? "text-muted-foreground" : "text-primary")}>{kindLabel(p.kind)}
-                    {(() => { const d = dedicationLabel(ex, p.user_id, month, planned); const e = ex.get(p.user_id);
-                      return d === "Compartilhado" ? null : (
+                    {d !== "Compartilhado" && d !== "Não se aplica" && (() => { const e = ex.get(p.user_id);
+                      return (
                         <span title={e ? `Dedicação integral desde ${mmyy(e.from)}${e.note ? ` · Base: ${e.note}` : ""}` : "100% do custo desta pessoa está em outro projeto"}
                           className={cn("ml-1.5 rounded-full px-1.5 py-px text-[10px] font-semibold", d === "Exclusivo" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>
                           {d}{e && d === "Exclusivo" ? ` desde ${mmyy(e.from)}` : ""}</span>); })()}
@@ -372,7 +378,7 @@ function TeamTable({ r, ex, month, roster, onRemove }: { r: HoursCostsReport; ex
                       className="mt-0.5 mr-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-px text-[11px] font-medium text-muted-foreground hover:border-destructive/50 hover:text-destructive">
                       <UserMinus className="h-3 w-3" />Remover do projeto</button>)}
                   {p.missing_cost && <span className="mt-0.5 inline-block rounded-full bg-destructive/10 px-1.5 py-px text-[10px] font-semibold text-destructive">Sem custo cadastrado</span>}
-                  {dedicationLabel(ex, p.user_id, month, planned) === "Exclusivo" && p.cost != null && (
+                  {d === "Exclusivo" && p.cost != null && (
                     <p className="text-[11px] text-muted-foreground">100% do custo neste projeto</p>)}
                   {ex.get(p.user_id)?.note && <p className="truncate text-[11px] text-muted-foreground">Base: {ex.get(p.user_id)!.note}</p>}
                 </div>
@@ -387,8 +393,8 @@ function TeamTable({ r, ex, month, roster, onRemove }: { r: HoursCostsReport; ex
                 </div>
               </div>
               <span className="tabular-nums text-left md:text-right text-muted-foreground" title="Custo atribuído ÷ horas realizadas">{p.cost == null ? "—" : actual > 0 ? `${brl(Number(p.cost) / actual)}/h real` : "sem horas"}</span>
-              <span className={cn("tabular-nums text-right font-semibold", p.cost == null && "text-primary")}>{p.cost == null ? "Sem custo" : brl(Number(p.cost))}</span>
-              {dedicationLabel(ex, p.user_id, month, planned) === "Compartilhado" && (p.projects_count ?? 0) > 1 && (() => {
+              <span className={cn("tabular-nums text-right font-semibold", p.kind === "internal" && p.cost == null && "text-primary")}>{p.kind !== "internal" ? "Não se aplica" : p.cost == null ? "Sem custo" : brl(Number(p.cost))}</span>
+              {d === "Compartilhado" && (p.projects_count ?? 0) > 1 && (() => {
                 const f = splitFormula(p.monthly_cost, p.projects_count, p.cost);
                 const others = (p.other_projects ?? []).join(", ");
                 return (
@@ -399,6 +405,33 @@ function TeamTable({ r, ex, month, roster, onRemove }: { r: HoursCostsReport; ex
             </li>
           );
         })}
+      </ul>
+    </section>
+  );
+}
+
+function UnallocatedPeople({ people, onReview }: { people: HoursCostsReport["unallocated_people"]; onReview?: () => void }) {
+  if (!people?.length) return null;
+  return (
+    <section aria-label="Participantes com horas fora da equipe alocada" className="rounded-xl border bg-card overflow-hidden">
+      <header className="flex flex-wrap items-center gap-3 border-b px-4 py-2.5">
+        <div className="min-w-0 flex-1">
+          <OpsLabel className="text-muted-foreground">Participantes com horas fora da equipe alocada</OpsLabel>
+          <p className="mt-1 text-xs text-muted-foreground">As horas entram neste projeto, mas não criam custo nem mudam a divisão de pessoal.</p>
+        </div>
+        {onReview && <Button type="button" variant="outline" size="sm" className="h-8" onClick={onReview}>Revisar acesso</Button>}
+      </header>
+      <ul className="divide-y text-sm">
+        {people.map((p) => (
+          <li key={p.user_id} className="flex items-center gap-3 px-4 py-2.5">
+            <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">{initials(p.name)}</span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium leading-tight">{p.name}</p>
+              <p className={cn("text-xs", p.kind ? "text-muted-foreground" : "text-primary")}>{kindLabel(p.kind)}</p>
+            </div>
+            <span className="shrink-0 tabular-nums font-medium">{fmtHours(Number(p.actual_hours) || 0)}</span>
+          </li>
+        ))}
       </ul>
     </section>
   );
