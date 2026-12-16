@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Briefcase, Plus, Search, Users, Pencil, Trash2, MoreVertical, Share2, AlertTriangle, RefreshCw, LayoutGrid, Landmark } from "lucide-react";
+import { Briefcase, Building2, Plus, Search, Users, Pencil, Trash2, MoreVertical, Share2, AlertTriangle, RefreshCw, LayoutGrid, Landmark } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -49,6 +49,23 @@ export default function Projects() {
     isFetching,
     refetch,
   } = useDemandFolders(selectedTeamId, user?.id);
+  const clientIds = useMemo(() => [...new Set(projects.map((p) => p.client_id).filter((id): id is string => !!id))].sort(), [projects]);
+  const clientsQuery = useQuery({
+    queryKey: ["project-client-names", selectedTeamId, user?.id, clientIds],
+    enabled: !!selectedTeamId && !!user?.id && clientIds.length > 0,
+    queryFn: async () => {
+      const names = new Map<string, string>();
+      // Only linked names, under existing RLS; bounded batches avoid response caps.
+      for (let offset = 0; offset < clientIds.length; offset += 200) {
+        const { data, error } = await supabase.from("finance_clients")
+          .select("id, name").eq("team_id", selectedTeamId!)
+          .in("id", clientIds.slice(offset, offset + 200));
+        if (error) throw error;
+        for (const client of data ?? []) names.set(client.id, client.name);
+      }
+      return names;
+    },
+  });
   // "Gestão financeira" no menu do projeto: só com permissão no perfil de acesso ou sendo dono da equipe.
   const financeAccess = useFinanceAccess(selectedTeamId);
   const { data: projectBoards = [] } = useBoards(selectedTeamId);
@@ -240,6 +257,8 @@ export default function Projects() {
               <ProjectCard
                 key={project.id}
                 project={project}
+                clientName={project.client_id ? clientsQuery.data?.get(project.client_id) : undefined}
+                clientLoading={!!project.client_id && clientsQuery.isPending && !clientsQuery.isError}
                 boardNames={(() => {
                   const names = [...(boardsByProject.get(project.id) || [])];
                   const legacy = project.board_id ? boardNameById.get(project.board_id) : undefined;
@@ -338,6 +357,8 @@ export default function Projects() {
 
 interface ProjectCardProps {
   project: DemandFolder;
+  clientName?: string;
+  clientLoading: boolean;
   boardNames: string[];
 
   memberMap: Map<string, any>;
@@ -356,7 +377,7 @@ interface ProjectCardProps {
   onOpenFinance: () => void;
 }
 
-function ProjectCard({ project, performance, onAssignPerformance, staffIds, boardNames, memberMap, ownerProfile, onOpen, onEdit, onShare, onDelete, canManage, canDelete, myAccess, canSeeFinance, onOpenFinance }: ProjectCardProps) {
+function ProjectCard({ project, clientName, clientLoading, performance, onAssignPerformance, staffIds, boardNames, memberMap, ownerProfile, onOpen, onEdit, onShare, onDelete, canManage, canDelete, myAccess, canSeeFinance, onOpenFinance }: ProjectCardProps) {
   const staffUsers = staffIds.map((id) => memberMap.get(id)).filter(Boolean);
   const sharedUsers = (project.shared_with || []).filter((s) => !staffIds.includes(s.user_id)).map((s) => memberMap.get(s.user_id)).filter(Boolean);
   const accessUsers = staffUsers;
@@ -372,7 +393,7 @@ function ProjectCard({ project, performance, onAssignPerformance, staffIds, boar
       className={`group cursor-pointer rounded-xl border bg-card p-5 shadow-sm hover:shadow-md hover:border-[#F28705]/40 transition-all ${(project.status ?? "active") === "inactive" ? "opacity-70" : ""}`}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0 flex-1">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
           <div
             className="h-10 w-10 rounded-lg flex items-center justify-center shrink-0"
             style={{ backgroundColor: `${project.color}1A` }}
@@ -381,7 +402,13 @@ function ProjectCard({ project, performance, onAssignPerformance, staffIds, boar
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="font-semibold text-foreground truncate">{project.name}</h3>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><ProjectStatusBadge status={project.status} /><ProBonoBadge proBono={project.is_pro_bono} />Criado em {createdDate}</p>
+            <p className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground" aria-label="Cliente associado" aria-busy={clientLoading}>
+              <Building2 aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span className="min-w-0 break-words leading-relaxed sm:line-clamp-2" title={clientName}>
+                {!project.client_id ? "Sem cliente associado" : clientLoading ? "Carregando cliente…" : clientName || "Cliente indisponível"}
+              </span>
+            </p>
+            <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground"><ProjectStatusBadge status={project.status} /><ProBonoBadge proBono={project.is_pro_bono} /><span>Criado em {createdDate}</span></p>
           </div>
         </div>
 

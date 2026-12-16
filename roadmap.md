@@ -1,5 +1,8 @@
 # Roadmap
 
+## Cliente nos cartões de projetos (16/12/2026)
+- [x] Cliente como subtítulo compacto, com leitura somente de id/nome sob permissões existentes. Conferido com Kélven na LeFil, desktop e celular; nomes longos e indisponíveis com respostas simuladas; 3 testes de projetos passando. Troca de equipe não exercitada: a sessão não retornou outra equipe disponível.
+
 ## Correção do acesso ao quadro (16/12/2026)
 - [x] Validar o quadro salvo antes das consultas do painel e ao trocar de equipe; bloqueio de quadros sem permissão preservado. Quatro testes passaram; painel conferido com a conta de Kélven e seleção antiga da LIMA TESTES, consultando somente o quadro acessível da LeFil (HTTP 200, sem erros).
 
