@@ -12,9 +12,11 @@ import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OpsLabel } from "@/components/ops/OpsParts";
-import { AlertTriangle, CheckCircle2, CircleDot, RotateCw, Scissors, Timer, Copy, UserMinus } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDot, Columns3, RotateCw, Scissors, Timer, Copy, UserMinus } from "lucide-react";
 import { ExportReportButton } from "@/components/finance/ExportReportButton";
 import { cn } from "@/lib/utils";
+import { PendingBoardHours, ProjectBoardsDialog, useProjectBoardLinks } from "@/components/projects/ProjectBoardsDialog";
+import { isOpenLink } from "@/lib/finance/boardLinks";
 import { useProjectFinanceOverview } from "@/components/finance/ProjectFinanceSummary";
 import { projectResult } from "@/lib/finance/projectRollup";
 import { shareLabel } from "@/lib/finance/sharedStaff";
@@ -98,6 +100,9 @@ export function ProjectHoursCosts({ projectId, canExport, canRemove }: { project
   const ex = useProjectExclusivity(projectId).data ?? new Map();
   const roster = useProjectRoster(projectId).data;
   const [removing, setRemoving] = useState<{ userId: string; name: string } | null>(null);
+  const [boardsOpen, setBoardsOpen] = useState(false);
+  const links = useProjectBoardLinks(projectId).data;
+  const linked = (links?.links ?? []).filter((l) => isOpenLink(l, new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })));
   const fin = useProjectFinanceOverview(projectId, month);
   const finR = fin.data && fin.data.length ? projectResult(fin.data) : null;
   const tax = finR ? Number(finR.tax) : 0;
@@ -115,8 +120,12 @@ export function ProjectHoursCosts({ projectId, canExport, canRemove }: { project
 
   return (
     <div className="space-y-3">
+      <ProjectBoardsDialog projectId={projectId} projectName="este projeto" open={boardsOpen} onOpenChange={setBoardsOpen} />
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-medium flex-1">Horas e custos</h3>
+        <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => setBoardsOpen(true)}>
+          <Columns3 className="h-3.5 w-3.5" />Quadros{links ? ` (${linked.length})` : ""}
+        </Button>
         <MonthField aria-label="Mês" value={month} onChange={setMonth} className="h-8 w-40" />
         {canExport && r && <ExportReportButton className="h-8" onExport={(f) => (f === "pdf" ? downloadFinancePdf(hoursCostsCsv(r, new Map((r.people ?? []).map((p) => [p.user_id, dedicationLabel(ex, p.user_id, month, Number(p.hours) || 0)]))), `Horas e custos ${month}`, `horas-custos-${month}.pdf`) : download())} />}
       </div>
@@ -138,6 +147,15 @@ export function ProjectHoursCosts({ projectId, canExport, canRemove }: { project
               note={s.missing_cost_people > 0 ? `Incompleto: ${s.missing_cost_people} sem custo (${fmtHours(s.missing_cost_hours)})` : "Custo completo"} warn={s.missing_cost_people > 0} />
             <Cell label="Horas sem projeto" value={fmtHours(s.pending_hours)} note="Na equipe, aguardando destino" warn={s.pending_hours > 0} />
           </section>
+
+          {links && linked.length === 0 && (
+            <p className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-xs">
+              <AlertTriangle className="h-3.5 w-3.5 text-primary" />
+              Nenhum quadro vinculado a este projeto: as horas registradas no SoMA ainda não entram aqui.
+              <button type="button" className="font-medium underline underline-offset-2" onClick={() => setBoardsOpen(true)}>{links.can_manage ? "Vincular quadro" : "Ver quadros"}</button>
+            </p>
+          )}
+          <PendingBoardHours projectId={projectId} month={month} />
 
           {canRemove && (
             <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">

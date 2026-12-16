@@ -21,6 +21,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { FolderShareDialog } from "@/components/FolderShareDialog";
+import { ProjectBoardsDialog } from "@/components/projects/ProjectBoardsDialog";
+import { Columns3 } from "lucide-react";
 import { FolderDemandManager } from "@/components/FolderDemandManager";
 import { Wallet } from "lucide-react";
 import {
@@ -64,6 +66,7 @@ export default function FolderDetail() {
   const [hideDelivered, setHideDelivered] = useState(false);
   const [groupByBoard, setGroupByBoard] = useState(true);
   const [shareOpen, setShareOpen] = useState(false);
+  const [boardsOpen, setBoardsOpen] = useState(false);
   const [managerOpen, setManagerOpen] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
   const [editName, setEditName] = useState("");
@@ -306,6 +309,18 @@ export default function FolderDetail() {
               Object.values(filters).some(Boolean)
             }
           />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                onClick={() => setBoardsOpen(true)}
+                className="flex items-center gap-1.5 p-2 md:px-3 md:py-1.5 rounded-lg border border-border/60 hover:bg-muted/60 transition-colors"
+              >
+                <Columns3 className="h-4 w-4 text-muted-foreground" />
+                <span className="hidden md:inline text-xs font-medium text-muted-foreground">Quadros</span>
+              </button>
+            </TooltipTrigger>
+            <TooltipContent className="md:hidden">Quadros do projeto</TooltipContent>
+          </Tooltip>
           {(folder.is_owner || folder.can_manage) && (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -569,6 +584,8 @@ export default function FolderDetail() {
         </div>
       )}
 
+      <ProjectBoardsDialog projectId={folder.id} projectName={folder.name} open={boardsOpen} onOpenChange={setBoardsOpen}
+        onEditStaff={(folder.is_owner || folder.can_manage) ? () => { setBoardsOpen(false); setShareOpen(true); } : undefined} />
       {(folder.is_owner || folder.can_manage) && (
         <FolderShareDialog
           open={shareOpen}

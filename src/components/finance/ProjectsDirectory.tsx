@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowUpRight, CalendarClock, CalendarRange, CalendarX, HeartHandshake, RotateCw, Search } from "lucide-react";
+import { ProjectBoardsDialog } from "@/components/projects/ProjectBoardsDialog";
+import { AlertTriangle, ArrowUpRight, CalendarClock, CalendarRange, CalendarX, Columns3, HeartHandshake, RotateCw, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
@@ -38,6 +39,7 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
   const setParam = (k: string, v: string) => setParams((prev) => { const n = new URLSearchParams(prev); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
   const [toggle, setToggle] = useState<ProjectSetupRow | null>(null);
   const [busy, setBusy] = useState(false);
+  const [boardsFor, setBoardsFor] = useState<ProjectSetupRow | null>(null);
   const [validity, setValidity] = useState<{ row: ProjectSetupRow; start: string; end: string } | null>(null);
   const invalidate = () => ["team-projects-setup", "team-projects-finance", "team-projects-hours", "finance-client-projects", "client-finance"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
   const validityError = validity ? validateValidity(validity.start || null, validity.end || null) : null;
@@ -177,6 +179,9 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="flex items-center justify-end gap-1.5">
+                        <Button size="sm" variant="ghost" className="h-7 gap-1 whitespace-nowrap px-2.5 text-xs" onClick={() => setBoardsFor(r)}>
+                          <Columns3 className="h-3.5 w-3.5" />Quadros
+                        </Button>
                         {r.can_manage && (
                           <Button size="sm" variant="ghost" className="h-7 gap-1 px-2.5 text-xs" onClick={() => setValidity({ row: r, start: r.validity_start ?? "", end: r.validity_end ?? "" })}>
                             <CalendarRange className="h-3.5 w-3.5" />Vigência
@@ -247,6 +252,7 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {boardsFor && <ProjectBoardsDialog projectId={boardsFor.project_id} projectName={boardsFor.name} open onOpenChange={(o) => !o && setBoardsFor(null)} />}
     </section>
   );
 }

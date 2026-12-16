@@ -771,6 +771,13 @@
       "when": 1797350635495,
       "tag": "0109_project_client_on_creation",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1797418492506,
+      "tag": "0110_project_board_links_ui",
+      "breakpoints": true
     }
   ]
 }

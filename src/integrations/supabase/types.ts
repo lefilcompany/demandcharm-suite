@@ -6312,6 +6312,14 @@ export type Database = {
         }
         Returns: string
       }
+      assign_board_pending_to_project: {
+        Args: { _board_id: string; _competence: string; _project_id: string }
+        Returns: number
+      }
+      assign_demand_project: {
+        Args: { _competence: string; _demand_id: string; _project_id: string }
+        Returns: undefined
+      }
       board_demand_facts: {
         Args: { p_board_id: string; p_tz?: string }
         Returns: {
@@ -6381,6 +6389,10 @@ export type Database = {
       }
       can_edit_note: {
         Args: { _note_id: string; _user_id: string }
+        Returns: boolean
+      }
+      can_link_project_board: {
+        Args: { _project_id: string; _user_id: string }
         Returns: boolean
       }
       can_manage_demand_assignees: {
@@ -6738,6 +6750,7 @@ export type Database = {
         Args: { _project_id: string }
         Returns: string[]
       }
+      get_project_board_links: { Args: { _project_id: string }; Returns: Json }
       get_project_direct_costs: {
         Args: { _from: string; _project_id: string; _to: string }
         Returns: {
@@ -6764,6 +6777,10 @@ export type Database = {
       }
       get_project_margin_target: {
         Args: { _comp: string; _project_id: string }
+        Returns: Json
+      }
+      get_project_pending_hours: {
+        Args: { _competence: string; _project_id: string }
         Returns: Json
       }
       get_project_performance_info: {
@@ -7071,6 +7088,10 @@ export type Database = {
       }
       join_board_via_share_token: { Args: { p_token: string }; Returns: Json }
       join_team_with_code: { Args: { p_code: string }; Returns: string }
+      link_project_board: {
+        Args: { _board_id: string; _project_id: string; _valid_from: string }
+        Returns: string
+      }
       list_project_client_options: {
         Args: { _team_id: string }
         Returns: {
@@ -7241,6 +7262,10 @@ export type Database = {
       }
       set_project_validity: {
         Args: { _end: string; _project_id: string; _start: string }
+        Returns: undefined
+      }
+      unlink_project_board: {
+        Args: { _board_id: string; _project_id: string; _valid_to: string }
         Returns: undefined
       }
       update_trial_coupon: {
