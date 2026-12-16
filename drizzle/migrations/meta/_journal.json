@@ -848,6 +848,13 @@
       "when": 1797428187400,
       "tag": "0120_tax_rate_always_from_team",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1797428563831,
+      "tag": "0121_lock_service_catalog_items",
+      "breakpoints": true
     }
   ]
 }
