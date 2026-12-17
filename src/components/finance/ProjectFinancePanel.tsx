@@ -26,7 +26,7 @@ const SECTIONS = [
   { v: "revenue", label: "Faturamento", hint: "Contratos do projeto", icon: Receipt },
   { v: "direct", label: "Custos diretos", hint: "Tecnologia, terceiros, viagens e outros", icon: Wallet },
   { v: "hours", label: "Horas e custos", hint: "Horas contratadas × custo", icon: Clock },
-  { v: "target", label: "Meta", hint: "Meta de margem e vigência", icon: Target },
+  { v: "target", label: "Meta", hint: "Meta de margem em vigor", icon: Target },
   { v: "price", label: "Proposta simulada", hint: "Valores da simulação de origem", icon: Tag },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["v"];
@@ -166,7 +166,7 @@ export function ProjectFinancePanel({ projectId, teamId, status, canManageProjec
             {v === "planVsActual" && <PlanVsActual teamId={teamId} projectId={projectId} from={from} to={to} />}
             {v === "revenue" && <ProjectRevenue projectId={projectId} teamId={teamId} canManage={!!canManage} />}
             {v === "hours" && <ProjectHoursCosts focus={hoursFocus} projectId={projectId} teamId={teamId} canExport={!!canManage} canRemove={canRemoveFromProject(status, !!canManageProject)} />}
-            {v === "target" && <ProjectMarginTarget projectId={projectId} teamId={teamId} canEdit={!!canManage} />}
+            {v === "target" && <ProjectMarginTarget projectId={projectId} teamId={teamId} canEdit={!!canManage} readOnly />}
             {v === "price" && proposal.data && <ProjectScenarioProposal scenario={proposal.data} />}
           </section>
         ))}

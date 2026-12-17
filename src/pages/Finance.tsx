@@ -101,7 +101,7 @@ const SECTIONS = [
   { v: "people", label: "Pessoas", hint: "Custos e produtividade por pessoa", icon: Users },
   { v: "manage", label: "Custos", hint: "Custos gerais da equipe e custos variáveis", icon: Wallet },
   { v: "simulator", label: "Simulador", hint: "Simulação de precificação", icon: Calculator },
-  { v: "settings", label: "Configurações Gerais", hint: "Imposto aplicado a todos os projetos", icon: SlidersHorizontal },
+  { v: "settings", label: "Configurações Gerais", hint: "Imposto e meta de margem", icon: SlidersHorizontal },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]["v"];
 /** Temporarily hidden for presentation; keep their data and calculations intact. */

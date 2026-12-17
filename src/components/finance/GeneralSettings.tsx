@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { Copy, Pencil, Plus, Star, Archive } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -14,10 +15,13 @@ import { formatPct } from "@/lib/finance/engine";
 import { syncTeamDefaultPreset, useFinancePresets, type FinancePreset } from "@/hooks/useFinancePresets";
 import { OpsLabel } from "@/components/ops/OpsParts";
 import { ContractTypesPanel } from "@/components/finance/ContractTypesPanel";
+import { ProjectMarginTarget } from "@/components/finance/ProjectMarginTarget";
+import type { ProjectSetupRow } from "@/lib/finance/projectSetup";
 
 /**
  * Decisão da reunião de 15/12/2026: Configurações Gerais mostra só o imposto. Perfis de configuração,
- * tipos de contrato, meta e desconto ficam ocultos (valores salvos continuam valendo); custos variáveis foram para a aba Custos.
+ * tipos de contrato e desconto ficam ocultos (valores salvos continuam valendo); custos variáveis foram para a aba Custos.
+ * Pedido de 17/12/2026: a meta de margem (padrão da equipe e ajuste por projeto) é editada aqui; no projeto fica só o informativo.
  */
 const SHOW_ADVANCED = false;
 
@@ -88,6 +92,11 @@ export function GeneralSettings({ teamId, canEdit }: { teamId: string; canEdit: 
         <TeamDefaultsPanel teamId={teamId} onSaved={syncTeamPreset} only={["tax"]}
           heading={{ label: "Vale para todos os projetos", title: "Imposto", description: "Percentual descontado do faturamento de todos os projetos para chegar à receita líquida. Cada alteração vale a partir do mês escolhido." }} />
       </fieldset>
+      <fieldset disabled={!canEdit} className="min-w-0">
+        <TeamDefaultsPanel teamId={teamId} onSaved={syncTeamPreset} only={["target"]}
+          heading={{ label: "Vale para todos os projetos", title: "Meta de margem padrão", description: "Margem esperada dos projetos que não têm meta própria. Cada alteração vale a partir do mês escolhido." }} />
+      </fieldset>
+      <ProjectTargetSection teamId={teamId} canEdit={canEdit} />
       {!canEdit && <p className="text-xs text-muted-foreground">Somente o gestor financeiro pode alterar estas configurações.</p>}
 
       {SHOW_ADVANCED && <section className="rounded-xl border bg-card">
@@ -149,5 +158,45 @@ export function GeneralSettings({ teamId, canEdit }: { teamId: string; canEdit: 
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** Meta própria de um projeto: a edição saiu do painel do projeto e fica aqui; `?projeto=<id>` já abre no projeto certo. */
+function ProjectTargetSection({ teamId, canEdit }: { teamId: string; canEdit: boolean }) {
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const projects = useQuery({
+    queryKey: ["team-projects-setup", teamId, user?.id],
+    enabled: !!user && !!teamId,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("get_team_projects_setup", { _team_id: teamId });
+      if (error) throw error;
+      return (data ?? []) as unknown as ProjectSetupRow[];
+    },
+  });
+  // Pró-bono não tem meta de margem (a seção também não aparece no painel do projeto).
+  const options = (projects.data ?? []).filter((p) => !p.is_pro_bono);
+  const wanted = params.get("projeto") ?? "";
+  const selected = options.find((p) => p.project_id === wanted)?.project_id ?? "";
+  const pick = (id: string) => setParams((prev) => { const n = new URLSearchParams(prev); if (id) n.set("projeto", id); else n.delete("projeto"); return n; }, { replace: true });
+  return (
+    <section aria-label="Meta por projeto" className="rounded-xl border bg-card">
+      <header className="px-4 py-3 sm:px-5">
+        <OpsLabel>Vale para um projeto</OpsLabel>
+        <h3 className="mt-0.5 text-sm font-semibold">Meta por projeto</h3>
+        <p className="text-xs text-muted-foreground">Dê a um projeto uma meta de margem diferente da padrão. Salvar de novo no mesmo mês substitui a meta anterior.</p>
+      </header>
+      <div className="space-y-4 border-t p-4 sm:p-5">
+        {projects.isError ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar os projetos. <button className="underline" onClick={() => projects.refetch()}>Tentar novamente</button></p> : (
+          <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">Projeto
+            <select aria-label="Projeto da meta" value={selected} disabled={projects.isLoading} onChange={(e) => pick(e.target.value)} className="h-8 max-w-full rounded-md border bg-background px-2 text-sm text-foreground">
+              <option value="">{projects.isLoading ? "Carregando…" : "Escolha um projeto"}</option>
+              {options.map((p) => <option key={p.project_id} value={p.project_id}>{p.name}</option>)}
+            </select></label>
+        )}
+        {selected ? <ProjectMarginTarget key={selected} projectId={selected} teamId={teamId} canEdit={canEdit} />
+          : !projects.isError && !projects.isLoading && <p className="text-sm text-muted-foreground">{options.length ? "Escolha um projeto para ver e ajustar a meta dele." : "Nenhum projeto com meta de margem nesta equipe."}</p>}
+      </div>
+    </section>
   );
 }

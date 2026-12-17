@@ -1,5 +1,7 @@
 import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Settings2 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -11,7 +13,14 @@ import { closedMsg, useContractTypes } from "./ContractTypesPanel";
 
 const nowMonth = () => currentMonthSP();
 
-export function ProjectMarginTarget({ projectId, teamId, canEdit }: { projectId: string; teamId: string | null; canEdit: boolean }) {
+/** Onde a meta do projeto é editada: Configurações Gerais do Painel Financeiro, já com o projeto escolhido. */
+export const projectTargetSettingsHref = (projectId: string) => `/app/finance?aba=settings&projeto=${projectId}`;
+
+/**
+ * Meta de margem de um projeto. `readOnly` (painel do projeto) mostra só o informativo e um botão para a edição,
+ * que vive em Configurações Gerais (pedido de 17/12/2026).
+ */
+export function ProjectMarginTarget({ projectId, teamId, canEdit, readOnly = false }: { projectId: string; teamId: string | null; canEdit: boolean; readOnly?: boolean }) {
   const { user } = useAuth();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -49,6 +58,7 @@ export function ProjectMarginTarget({ projectId, teamId, canEdit }: { projectId:
 
   if (q.isError) return <p className="text-sm text-destructive">Não foi possível carregar a meta. <button className="underline" onClick={() => q.refetch()}>Tentar novamente</button></p>;
   const c = q.data?.current;
+  const typeName = types.data?.find((t) => t.id === q.data?.contractTypeId)?.name;
   return (
     <div className="space-y-3 text-sm">
       <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border bg-card p-4">
@@ -57,11 +67,14 @@ export function ProjectMarginTarget({ projectId, teamId, canEdit }: { projectId:
           <p className="text-xs text-muted-foreground">Origem: <b className="text-foreground">{c?.closed ? "Mês fechado (congelada)" : c?.label ?? "…"}</b></p></div>
         <label className="text-xs text-muted-foreground space-y-1">Competência<Input aria-label="Competência da meta" type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="h-8 w-40" /></label>
       </div>
-      <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">Tipo de contrato
+      {readOnly ? <>
+        {typeName && <p className="text-xs text-muted-foreground">Tipo de contrato: <b className="text-foreground">{typeName}</b></p>}
+        {canEdit && <Button asChild size="sm" variant="outline" className="h-8"><Link to={projectTargetSettingsHref(projectId)}><Settings2 className="mr-2 h-4 w-4" />Editar meta em Configurações Gerais</Link></Button>}
+      </> : <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">Tipo de contrato
         <select aria-label="Tipo de contrato" disabled={!canEdit} value={q.data?.contractTypeId ?? ""} onChange={(e) => setType(e.target.value)} className="h-8 rounded-md border bg-background px-2 text-sm text-foreground">
           <option value="">Sem tipo</option>{types.data?.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select></label>
-      {canEdit && (
+        </select></label>}
+      {canEdit && !readOnly && (
         <form onSubmit={addAdjustment} className="flex flex-wrap items-end gap-2">
           <label className="text-xs text-muted-foreground space-y-1">Ajuste do projeto %<Input aria-label="Ajuste de meta %" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value)} className="h-8 w-28" /></label>
           <label className="text-xs text-muted-foreground space-y-1">A partir de<Input aria-label="Vigência do ajuste" type="month" value={from} onChange={(e) => setFrom(e.target.value)} className="h-8 w-40" /></label>

@@ -794,6 +794,15 @@ async def step_target(run: Run):
     await expect(sec).to_contain_text(pct(before["margin_target"]))
     source_before = {"preset": "Perfil copiado", "team": "Padrão da equipe", "contract_type": "Tipo:", "project": "Ajuste do projeto"}[before["target_source"]]
     rep.check(source_before in plain(await sec.inner_text()), f"antes do ajuste a meta é {pct(before['margin_target'])} ({source_before})", plain(await sec.inner_text())[:160], "tela")
+    # No projeto a meta é só informativa: a edição fica em Configurações Gerais, aberta pelo botão já no projeto certo.
+    await expect(sec.get_by_role("button", name="Salvar ajuste", exact=True)).to_have_count(0)
+    await expect(sec.get_by_label("Ajuste de meta %")).to_have_count(0)
+    rep.ok("no painel do projeto a meta é só informativa (sem campos de edição)")
+    await sec.get_by_role("link", name="Editar meta em Configurações Gerais", exact=True).click()
+    sec = page.get_by_role("region", name="Meta por projeto", exact=True)
+    await expect(sec.get_by_label("Projeto da meta")).to_have_value(pid)
+    await expect(sec).to_contain_text(pct(before["margin_target"]))
+    rep.ok("o botão do projeto abre Configurações Gerais com o projeto já escolhido")
     # Primeiro um valor provisório; depois a meta é alterada no mesmo mês (antes isso falhava na unicidade projeto+mês).
     interim = TARGET + D("0.05")
     await sec.get_by_label("Ajuste de meta %").fill(f"{interim * 100:.0f}")
@@ -808,6 +817,12 @@ async def step_target(run: Run):
     rows = api.rows("finance_project_targets", f"project_id=eq.{pid}&select=id,margin_target,valid_from,reason&order=id")
     rep.check(len(rows) == 1 and D(rows[0]["margin_target"]) == TARGET and rows[0]["valid_from"] == run.m0.isoformat(), "alterar a meta no mesmo mês substitui o ajuste anterior (uma linha só, com o valor novo)", str(rows), "gravação")
     run.save(target_id=rows[0]["id"])
+    await run.open_project_finance()
+    await run.nav("Meta")
+    info = run.region("Meta")
+    await expect(info).to_contain_text(re.compile(r"Origem:\s*Ajuste do projeto"))
+    await expect(info.get_by_text(pct(TARGET), exact=True).first).to_be_visible()
+    rep.ok("o painel do projeto mostra a meta nova como informativo")
     await run.shot("10_meta")
     run.verify("meta configurada")
     for m in (run.m0, add_months(run.m0, 1)):
@@ -934,11 +949,13 @@ async def step_month_boundary(run: Run):
         await text("Horas e custos › mês", hours.get_by_role("button", name="Mês", exact=True))
         meta = page.get_by_role("region", name="Meta", exact=True)
         await value("Meta › competência", meta.get_by_label("Competência da meta"))
-        await value("Meta › vigência do ajuste", meta.get_by_label("Vigência do ajuste"))
         await page.get_by_role("region", name="Custos diretos", exact=True).get_by_role("button", name="Novo custo", exact=True).click()
         sheet = page.get_by_role("dialog", name="Novo custo direto")
         await value("Novo custo direto › competência", sheet.get_by_label("Competência"))
         await sheet.get_by_role("button", name="Cancelar").click()
+        # A edição da meta do projeto fica em Configurações Gerais.
+        await page.goto(f"{BASE}/app/finance?aba=settings&projeto={run.state['project_id']}", wait_until="domcontentloaded")
+        await value("Meta por projeto › vigência do ajuste", page.get_by_role("region", name="Meta por projeto", exact=True).get_by_label("Vigência do ajuste"))
         await page.screenshot(path=str(SHOTS / "11e_virada_do_mes.png"))
     finally:
         await page.close()
