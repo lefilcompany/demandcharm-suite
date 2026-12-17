@@ -36,7 +36,7 @@ export function billingReference(row: Pick<ProjectSetupRow, "billing_model" | "g
 
 export type ContractState = "none" | "ok" | "expiring" | "expired";
 export type SetupIssue = "finance_off" | "no_contract" | "no_staff";
-export type DirectoryFilter = "all" | "expiring" | "expired" | "unconfigured";
+export type DirectoryFilter = "all" | "expiring" | "expired" | "unconfigured" | "no_board";
 
 export const ISSUE_LABEL: Record<SetupIssue, string> = {
   finance_off: "Financeiro desligado",
@@ -74,12 +74,13 @@ export function setupIssues(row: Pick<ProjectSetupRow, "finance_enabled" | "has_
 export function matchesFilter(row: ProjectSetupRow, filter: DirectoryFilter, todayISO: string, windowDays = EXPIRING_DAYS): boolean {
   if (filter === "all") return true;
   if (filter === "unconfigured") return setupIssues(row).length > 0;
+  if (filter === "no_board") return !(Number(row.boards) > 0);
   return contractState(row, todayISO, windowDays) === filter;
 }
 
 export function directoryCounts(rows: ProjectSetupRow[], todayISO: string, windowDays = EXPIRING_DAYS): Record<DirectoryFilter, number> {
   const c = (f: DirectoryFilter) => rows.filter((r) => matchesFilter(r, f, todayISO, windowDays)).length;
-  return { all: rows.length, expiring: c("expiring"), expired: c("expired"), unconfigured: c("unconfigured") };
+  return { all: rows.length, expiring: c("expiring"), expired: c("expired"), unconfigured: c("unconfigured"), no_board: c("no_board") };
 }
 
 /** Quem precisa de atenção vem primeiro: vencido, a vencer (mais próximo antes), sem configuração e, por fim, o resto por nome. */

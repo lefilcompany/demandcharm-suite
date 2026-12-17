@@ -43,7 +43,7 @@ export function useInvalidateBoardLinks() {
   return () => ["project-board-links", "project-pending-hours", "project-boards", "team-projects-setup", "team-projects-hours", "team-projects-finance",
     "project-hours-costs", "project-finance-overview", "plan-vs-actual", "finance-pending-demands", "demand-folders",
     "project-linked-board-demands", "project-demand-board-links", "all-team-demands", "folder-demand-ids",
-    "project-hours-check", "team-hours-check", "project-board-demands"]
+    "project-hours-check", "team-hours-check", "project-board-demands", "team-board-project-map"]
     .forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 }
 

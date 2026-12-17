@@ -13,6 +13,7 @@ import { fmtHours } from "@/lib/finance/timeSlices";
 import { boardLinkMessage } from "@/lib/finance/boardLinks";
 import { issueChips } from "@/lib/finance/hoursCheck";
 import { ProjectBoardsDialog, useInvalidateBoardLinks } from "@/components/projects/ProjectBoardsDialog";
+import { BoardProjectMapDialog } from "@/components/projects/BoardProjectMapDialog";
 
 interface TeamHoursCheck {
   unlinked_boards: { board_id: string; name: string; demands: number; entries: number; hours: number; first_entry: string | null; last_entry: string | null }[];
@@ -33,6 +34,7 @@ export function TeamBoardsCheck({ teamId, className }: { teamId: string | null; 
   const [target, setTarget] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ id: string; name: string } | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
   const q = useQuery({
     queryKey: ["team-hours-check", teamId, user?.id],
     enabled: !!user && !!teamId,
@@ -75,6 +77,7 @@ export function TeamBoardsCheck({ teamId, className }: { teamId: string | null; 
 
   return (
     <section aria-label="Quadros e horas" className={cn("overflow-hidden rounded-xl border bg-card", className)}>
+      {mapOpen && <BoardProjectMapDialog teamId={teamId} open onOpenChange={setMapOpen} />}
       {dialog && <ProjectBoardsDialog projectId={dialog.id} projectName={dialog.name} open onOpenChange={(o) => !o && setDialog(null)} />}
       <header className="flex flex-wrap items-center gap-2 px-4 py-3">
         <div className="min-w-0 flex-1">
@@ -86,6 +89,7 @@ export function TeamBoardsCheck({ teamId, className }: { teamId: string | null; 
             ].filter(Boolean).join(" · ") || "Todos os quadros com horas estão em um projeto."}
           </p>
         </div>
+        <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => setMapOpen(true)}><Columns3 className="h-3.5 w-3.5" />Abrir mapa</Button>
         <Button variant="outline" size="sm" className="h-8 gap-1" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? "Ocultar" : "Conferir"}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} />
         </Button>

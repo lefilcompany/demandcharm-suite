@@ -7075,6 +7075,7 @@ export type Database = {
           work_start_time: string
         }[]
       }
+      get_team_board_project_map: { Args: { _team_id: string }; Returns: Json }
       get_team_by_access_code: {
         Args: { code: string }
         Returns: {

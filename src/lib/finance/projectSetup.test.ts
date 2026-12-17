@@ -44,8 +44,13 @@ describe("filtros e ordem", () => {
     row({ name: "Venceu", contract_end: "2026-11-30" }),
     row({ name: "Desligado", finance_enabled: false, has_revenue: false, contract_end: null, staff: 0 }),
   ];
+  it("projeto sem quadro vinculado fica identificável no filtro", () => {
+    const list = [...rows, row({ name: "Sem quadro", boards: 0 })];
+    expect(directoryCounts(list, TODAY).no_board).toBe(1);
+    expect(list.filter((r) => matchesFilter(r, "no_board", TODAY)).map((r) => r.name)).toEqual(["Sem quadro"]);
+  });
   it("conta cada filtro", () => {
-    expect(directoryCounts(rows, TODAY)).toEqual({ all: 4, expiring: 1, expired: 1, unconfigured: 1 });
+    expect(directoryCounts(rows, TODAY)).toEqual({ all: 4, expiring: 1, expired: 1, unconfigured: 1, no_board: 0 });
     expect(rows.filter((r) => matchesFilter(r, "unconfigured", TODAY)).map((r) => r.name)).toEqual(["Desligado"]);
   });
   it("põe quem precisa de atenção primeiro", () => {

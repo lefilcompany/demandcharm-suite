@@ -1,5 +1,10 @@
 # Roadmap
 
+## Vinculação entre quadros e projetos (17/12/2026)
+- [x] Mapa Quadros e projetos (Projetos e Painel Financeiro › Por projeto) por projeto e por quadro, com busca por projeto, cliente ou quadro, sugestões confirmadas, selo de nome parecido e de vínculo a conferir, e conferência das horas por destino. Filtro e selo "Sem quadro" em Projetos, na lista do financeiro e na tela do projeto.
+- [x] Conferido na tela com Kélven: 42 quadros = 25 sem projeto + 4 compartilhados + 13 em um projeto; 3 projetos sem quadro; sugestões para Porto Digital e OFB, nenhuma para VARZEA; 16.317,4 h = 13.028,9 em projetos + 820 aguardando destino + 2.468,6 em quadros sem projeto. Nenhum vínculo criado.
+- [ ] Vínculos reais: confirmar Porto Digital e OFB, definir quadro do VARZEA - COMUNIDADE e destino dos 25 quadros sem projeto — decisão da equipe, pela tela.
+
 ## Captação de demandas no RDF (17/12/2026)
 - [x] Causa: quadro CLIENTE: COMUNIDADE - RDF em dois projetos; 212 demandas adicionadas em bloco ao Calendário 2027 em 14/12, 3 no RDF, 3 nos dois, 1 em nenhum. Títulos repetidos são demandas distintas.
 - [x] Tela Distribuir demandas (janela Quadros e aviso no projeto) com destino único por demanda, subdemandas junto, histórico de auditoria e horas acompanhando. Ensaio no banco desfeito ao final: mover 3, repetir sem efeito, recusa sem permissão; tela conferida no RDF sem mover nada; 406 testes passaram.

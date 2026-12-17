@@ -24,6 +24,7 @@ const FILTERS: { v: DirectoryFilter; label: string }[] = [
   { v: "expiring", label: "A vencer" },
   { v: "expired", label: "Vencido" },
   { v: "unconfigured", label: "Sem configuração financeira" },
+  { v: "no_board", label: "Sem quadro" },
 ];
 const brDate = (iso: string) => `${iso.substring(8, 10)}/${iso.substring(5, 7)}/${iso.substring(0, 4)}`;
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -182,8 +183,9 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
                       )}
                     </td>
                     <td className="px-3 py-2.5">
-                      {issues.length === 0 ? <span className="text-xs text-muted-foreground">Nenhuma</span> : (
+                      {issues.length === 0 && Number(r.boards) > 0 ? <span className="text-xs text-muted-foreground">Nenhuma</span> : (
                         <div className="flex flex-wrap gap-1">
+                          {!(Number(r.boards) > 0) && <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-primary/40 bg-primary/5 px-1.5 py-0.5 text-[11px] font-medium text-foreground" title="Sem quadro vinculado, o projeto não recebe demandas nem horas."><Columns3 className="h-3 w-3 text-primary" aria-hidden />Sem quadro</span>}
                           {issues.map((i) => <span key={i} className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-primary/40 bg-primary/5 px-1.5 py-0.5 text-[11px] font-medium text-foreground"><AlertTriangle className="h-3 w-3 text-primary" aria-hidden />{ISSUE_LABEL[i]}</span>)}
                         </div>
                       )}

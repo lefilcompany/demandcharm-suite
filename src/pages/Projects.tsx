@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { Briefcase, Building2, Plus, Search, Users, Pencil, Trash2, MoreVertical, Share2, AlertTriangle, RefreshCw, LayoutGrid, Landmark } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import { Power } from "lucide-react";
 import { ProBonoBadge, ProjectStatusBadge, useProjectStatusToggle } from "@/components/projects/ProjectStatusControl";
 import { supabase } from "@/integrations/supabase/client";
 import { exclusiveBoardIds } from "@/lib/projectDemands";
+import { BoardProjectMapDialog } from "@/components/projects/BoardProjectMapDialog";
 import type { BoardLinksInfo } from "@/lib/finance/boardLinks";
 import { CreateFolderDialog, type ProjectStaff } from "@/components/CreateFolderDialog";
 import { FolderShareDialog } from "@/components/FolderShareDialog";
@@ -88,7 +89,7 @@ export default function Projects() {
   });
   const staffByProject = new Map<string, string[]>();
   staffRows.forEach((r) => staffByProject.set(r.project_id, [...(staffByProject.get(r.project_id) ?? []), r.user_id]));
-  const { data: boardLinks = [] } = useQuery({
+  const { data: boardLinks = [], isSuccess: boardLinksLoaded } = useQuery({
     queryKey: ["project-board-links", selectedTeamId, user?.id],
     enabled: !!selectedTeamId && !!user?.id,
     queryFn: async () => {
@@ -187,6 +188,12 @@ export default function Projects() {
 
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const onlyNoBoard = params.get("quadro") === "sem";
+  const setOnlyNoBoard = (on: boolean) => setParams((prev) => { const n = new URLSearchParams(prev); if (on) n.set("quadro", "sem"); else n.delete("quadro"); return n; }, { replace: true });
+  // Projeto sem quadro vinculado: não recebe demandas nem horas de nenhum quadro.
+  const linkedProjectIds = useMemo(() => new Set((boardLinks as any[]).map((l) => l.project_id as string)), [boardLinks]);
   const [editing, setEditing] = useState<DemandFolder | null>(null);
   const [sharing, setSharing] = useState<DemandFolder | null>(null);
   const [deleting, setDeleting] = useState<DemandFolder | null>(null);
@@ -208,11 +215,14 @@ export default function Projects() {
     return projects;
   }, [projects, user]);
 
+  // Só afirma "sem quadro" depois que os vínculos carregaram: lista ainda vazia não é ausência de vínculo.
+  const hasNoBoard = (id: string) => boardLinksLoaded && !linkedProjectIds.has(id);
+  const noBoardCount = accessible.filter((p) => hasNoBoard(p.id)).length;
+  const canOpenMap = accessible.some((p) => p.is_owner === true || p.can_manage === true);
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    if (!q) return accessible;
-    return accessible.filter((p) => p.name.toLowerCase().includes(q));
-  }, [accessible, search]);
+    return accessible.filter((p) => (!q || p.name.toLowerCase().includes(q)) && (!onlyNoBoard || (boardLinksLoaded && !linkedProjectIds.has(p.id))));
+  }, [accessible, search, onlyNoBoard, linkedProjectIds, boardLinksLoaded]);
 
   const handleCreate = (name: string, color: string, staff?: ProjectStaff) => {
     if (!selectedTeamId || !user) return;
@@ -255,6 +265,22 @@ export default function Projects() {
         />
       </div>
 
+      {(noBoardCount > 0 || onlyNoBoard || canOpenMap) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {(noBoardCount > 0 || onlyNoBoard) && (
+            <button type="button" aria-pressed={onlyNoBoard} onClick={() => setOnlyNoBoard(!onlyNoBoard)}
+              className={`h-8 rounded-full border px-3 text-xs font-medium transition-colors ${onlyNoBoard ? "border-primary bg-primary text-primary-foreground" : "border-primary/50 hover:border-primary hover:text-primary"}`}>
+              Sem quadro <span className="tabular-nums opacity-80">{noBoardCount}</span>
+            </button>
+          )}
+          {canOpenMap && (
+            <Button variant="outline" size="sm" className="ml-auto h-8 gap-1.5 rounded-full" onClick={() => setMapOpen(true)}>
+              <LayoutGrid className="h-3.5 w-3.5" />Quadros e projetos
+            </Button>
+          )}
+        </div>
+      )}
+
       {isLoading ? (
         <div className="text-center py-12 text-sm text-muted-foreground">Carregando...</div>
       ) : isError ? (
@@ -282,14 +308,16 @@ export default function Projects() {
             <Briefcase className="h-7 w-7 text-[#F28705]" />
           </div>
           <h3 className="text-base font-semibold mb-1">
-            {search ? "Nenhum projeto encontrado" : "Nenhum projeto ainda"}
+            {search || onlyNoBoard ? "Nenhum projeto encontrado" : "Nenhum projeto ainda"}
           </h3>
           <p className="text-sm text-muted-foreground max-w-sm mb-4">
-            {search
+            {onlyNoBoard && !search
+              ? "Todos os projetos têm ao menos um quadro vinculado."
+              : search
               ? "Tente buscar com outro termo."
               : "Crie projetos para agrupar demandas relacionadas e compartilhar com a equipe."}
           </p>
-          {!search && (
+          {!search && !onlyNoBoard && (
             <Button
               onClick={() => setCreateOpen(true)}
               className="bg-[#F28705] hover:bg-[#D97706] text-white"
@@ -321,6 +349,7 @@ export default function Projects() {
                   if (legacy && !names.includes(legacy)) names.unshift(legacy);
                   return names;
                 })()}
+                noBoardLink={hasNoBoard(project.id)}
                 memberMap={memberMap}
                 ownerProfile={memberMap.get(project.created_by)}
                 onOpen={() => navigate(`/app/projects/${project.id}`)}
@@ -354,6 +383,7 @@ export default function Projects() {
         onOpenChange={(open) => { if (!open) setAssigning(null); }}
       />
 
+      {mapOpen && <BoardProjectMapDialog teamId={selectedTeamId} open onOpenChange={setMapOpen} />}
       <CreateFolderDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
@@ -416,6 +446,7 @@ interface ProjectCardProps {
   clientName?: string;
   clientLoading: boolean;
   boardNames: string[];
+  noBoardLink?: boolean;
 
   memberMap: Map<string, any>;
   ownerProfile: any;
@@ -433,7 +464,7 @@ interface ProjectCardProps {
   onOpenFinance: () => void;
 }
 
-function ProjectCard({ project, clientName, clientLoading, performance, onAssignPerformance, staffIds, boardNames, memberMap, ownerProfile, onOpen, onEdit, onShare, onDelete, canManage, canDelete, myAccess, canSeeFinance, onOpenFinance }: ProjectCardProps) {
+function ProjectCard({ project, clientName, clientLoading, performance, onAssignPerformance, staffIds, boardNames, noBoardLink, memberMap, ownerProfile, onOpen, onEdit, onShare, onDelete, canManage, canDelete, myAccess, canSeeFinance, onOpenFinance }: ProjectCardProps) {
   const staffUsers = staffIds.map((id) => memberMap.get(id)).filter(Boolean);
   const sharedUsers = (project.shared_with || []).filter((s) => !staffIds.includes(s.user_id)).map((s) => memberMap.get(s.user_id)).filter(Boolean);
   const accessUsers = staffUsers;
@@ -518,7 +549,12 @@ function ProjectCard({ project, clientName, clientLoading, performance, onAssign
         </div>
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0" title={boardNames.join(", ")}>
           <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
-          {boardNames.length === 0 ? (
+          {noBoardLink ? (
+            <span className="truncate rounded-md border border-primary/50 bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-foreground"
+              title={boardNames.length ? `Nenhum quadro vinculado. Demandas adicionadas de: ${boardNames.join(", ")}` : "Nenhum quadro vinculado: o projeto não recebe demandas nem horas."}>
+              Sem quadro vinculado
+            </span>
+          ) : boardNames.length === 0 ? (
             <span className="italic">Sem quadro</span>
           ) : (
             <span className="truncate">

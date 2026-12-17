@@ -356,6 +356,14 @@ export default function FolderDetail() {
           </div>
       </div>
 
+      {boardLinksInfo && boardLinksInfo.links.filter((l) => !l.valid_to).length === 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-primary/40 bg-primary/5 px-4 py-2.5 text-sm">
+          <Columns3 className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+          <p className="min-w-0 flex-1">Este projeto não tem quadro vinculado: não recebe as demandas nem as horas de nenhum quadro.</p>
+          <Button size="sm" variant="outline" className="h-8" onClick={() => setBoardsOpen(true)}>{boardLinksInfo.can_manage ? "Vincular quadro" : "Ver quadros"}</Button>
+        </div>
+      )}
+
       {/* Quadros compartilhados: cada demanda pertence a um só projeto */}
       {(boardLinksInfo?.links ?? []).filter((l) => !l.valid_to && l.other_projects.length > 0).map((l) => (
         <SharedBoardDemandsNotice key={l.board_id} projectId={folder.id} boardId={l.board_id} boardName={l.board_name} />
