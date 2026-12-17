@@ -1,3 +1,4 @@
+import { currentYearSP } from "@/lib/finance/currentMonth";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, History, Pencil } from "lucide-react";
@@ -15,7 +16,7 @@ const fmtMonth = (iso: string) => `${MONTHS[Number(iso.substring(5, 7)) - 1]}/${
 /** Month-by-month view of team costs across the year. */
 export function TeamCostsHistory({ teamId, onEditMonth }: { teamId: string; onEditMonth?: (month: string) => void }) {
   const { user } = useAuth();
-  const [year, setYear] = useState(new Date().getFullYear());
+  const [year, setYear] = useState(() => currentYearSP());
   const q = useQuery({
     queryKey: ["finance-table", "team-costs-history", teamId, user?.id],
     enabled: !!teamId && !!user,

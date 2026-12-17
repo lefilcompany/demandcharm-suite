@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { useMemo, useRef, useState } from "react";
 import { FileUp, Loader2, X, AlertTriangle, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -86,7 +87,7 @@ export function buildPayload(d: ImportDraft, closed: string[], hasPreset: boolea
   let params: ImportPayload["params"] = null;
   if (d.params?.include && hasPreset) {
     const tax = parsePct(d.params.tax), margin = parsePct(d.params.margin), variable = parsePct(d.params.variable) ?? 0;
-    const vf = contract?.installments[0]?.competence ?? `${new Date().toISOString().substring(0, 7)}-01`;
+    const vf = contract?.installments[0]?.competence ?? `${currentMonthSP()}-01`;
     if (tax === null || margin === null) errors++;
     // A tela usa pontos percentuais (14 = 14%); o banco guarda frações (0,14).
     else params = { valid_from: vf, tax_rate: tax / 100, variable_rate: variable / 100, margin_target: margin / 100 };

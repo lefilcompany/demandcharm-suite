@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
@@ -133,7 +134,7 @@ export function TeamDefaultsPanel({ teamId, onSaved, only, heading }: {
   const { toast } = useToast();
   const qc = useQueryClient();
   const rows = useTeamDefaults(teamId);
-  const thisMonth = new Date().toISOString().substring(0, 7);
+  const thisMonth = currentMonthSP();
   const [from, setFrom] = useState(thisMonth);
   const [f, setF] = useState<Record<Key, string>>({ tax: "", variable: "", alloc: "", target: "", discount: "" });
   const [busy, setBusy] = useState(false);

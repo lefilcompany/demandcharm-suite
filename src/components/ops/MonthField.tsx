@@ -2,10 +2,11 @@ import * as React from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const key = (y: number, m: number) => `${y}-${String(m + 1).padStart(2, "0")}`;
-const now = () => { const d = new Date(); return key(d.getFullYear(), d.getMonth()); };
+const now = () => currentMonthSP();
 
 /** Single-month picker matching MonthRangeField; value is "YYYY-MM". */
 export function MonthField({ value, onChange, max, className, "aria-label": ariaLabel, tone = "light" }: {

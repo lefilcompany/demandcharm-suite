@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { downloadFinancePdf } from "@/lib/finance/pdfExport";
 import { MonthField } from "@/components/ops/MonthField";
 import { useState } from "react";
@@ -96,7 +97,7 @@ function Cell({ label, value, note, warn }: { label: string; value: string; note
 }
 
 export function ProjectHoursCosts({ projectId, teamId, canExport, canRemove, focus }: { projectId: string; teamId?: string | null; canExport?: boolean; canRemove?: boolean; /** Month asked for by another section ("Ver cálculo por pessoa"). */ focus?: { month: string; at: number } | null }) {
-  const [month, setMonth] = useState(new Date().toISOString().substring(0, 7));
+  const [month, setMonth] = useState(() => currentMonthSP());
   const [seenFocus, setSeenFocus] = useState(focus?.at);
   if (focus && focus.at !== seenFocus) { setSeenFocus(focus.at); setMonth(focus.month.substring(0, 7)); }
   const competence = `${month}-01`;
@@ -114,6 +115,10 @@ export function ProjectHoursCosts({ projectId, teamId, canExport, canRemove, foc
   const finR = fin.data && fin.data.length ? projectResult(fin.data) : null;
   const tax = finR ? Number(finR.tax) : 0;
   const taxRate = Number(fin.data?.[0]?.tax_rate ?? 0);
+  // Custos variáveis e parcela dos custos por performance entram no resultado do projeto: o total daqui fecha com a DRE.
+  const variable = finR ? Number(finR.totals.variable) : 0;
+  const variableRate = Number(fin.data?.[0]?.variable_rate ?? 0);
+  const performanceShare = finR ? Number(finR.totals.performance) : 0;
 
   const download = () => {
     if (!r) return;
@@ -231,6 +236,16 @@ export function ProjectHoursCosts({ projectId, teamId, canExport, canRemove, foc
                   <span className="tabular-nums font-medium">{brl(Number(s.personnel_cost))}</span>
                 </li>
                 <li className="flex items-baseline justify-between gap-2">
+                  <span className="flex items-center gap-1.5"><CircleDot className="h-3 w-3 text-muted-foreground" />Custos diretos do projeto</span>
+                  <span className="tabular-nums font-medium">{brl(Number(r.expenses.direct))}</span>
+                </li>
+                {variable > 0 && (
+                  <li className="flex items-baseline justify-between gap-2">
+                    <span className="flex items-center gap-1.5"><CircleDot className="h-3 w-3 text-muted-foreground" />Custos variáveis · {(variableRate * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% do faturamento</span>
+                    <span className="tabular-nums font-medium">{brl(variable)}</span>
+                  </li>
+                )}
+                <li className="flex items-baseline justify-between gap-2">
                   <span className="flex items-center gap-1.5"><CircleDot className="h-3 w-3 text-muted-foreground" />Rateio de custos fixos</span>
                   <span className="tabular-nums font-medium">{brl(Number(r.expenses.fixa))}</span>
                 </li>
@@ -242,6 +257,12 @@ export function ProjectHoursCosts({ projectId, teamId, canExport, canRemove, foc
                   <span className="flex items-center gap-1.5"><CircleDot className="h-3 w-3 text-muted-foreground" />Rateio de custos administrativos</span>
                   <span className="tabular-nums font-medium">{brl(Number(r.expenses.administrativa))}</span>
                 </li>
+                {performanceShare > 0 && (
+                  <li className="flex items-baseline justify-between gap-2">
+                    <span className="flex items-center gap-1.5"><CircleDot className="h-3 w-3 text-muted-foreground" />Rateio de custos por performance</span>
+                    <span className="tabular-nums font-medium">{brl(performanceShare)}</span>
+                  </li>
+                )}
                 <li className="flex items-baseline justify-between gap-2">
                   <span className="flex items-center gap-1.5"><CircleDot className="h-3 w-3 text-muted-foreground" />Impostos · {(taxRate * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% do faturamento</span>
                   <span className="tabular-nums font-medium">{fin.isLoading ? "…" : brl(tax)}</span>
@@ -265,6 +286,8 @@ export function ProjectHoursCosts({ projectId, teamId, canExport, canRemove, foc
                     fixa: Number(r.expenses.fixa),
                     operacional: Number(r.expenses.operacional),
                     administrativa: Number(r.expenses.administrativa),
+                    variable,
+                    performance: performanceShare,
                     tax,
                   }))}
                 </span>

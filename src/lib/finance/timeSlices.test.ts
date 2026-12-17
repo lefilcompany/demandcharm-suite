@@ -125,6 +125,12 @@ describe("monthExpensesTotal", () => {
     expect(monthExpensesTotal({ ...base, personnel_cost: 0 })).toBe(15250);
   });
 
+  it("inclui custos variáveis e a parcela dos custos por performance, como a DRE do projeto", () => {
+    // impostos 3.600 + pessoal 4.166,67 + variáveis 3.000 + direto 1.234,56 + rateio geral 2.874,89 + performance 1.333,34
+    expect(monthExpensesTotal({ personnel_cost: 4166.67, direct: 1234.56, variable: 3000, fixa: 1463.42, operacional: 914.63,
+      administrativa: 496.84, performance: 1333.34, tax: 3600 })).toBe(16209.46);
+  });
+
   it("não perde centavos na soma", () => {
     expect(monthExpensesTotal({ personnel_cost: 0.1, direct: 0.2, fixa: 0, operacional: 0, administrativa: 0, tax: 0 })).toBe(0.3);
   });

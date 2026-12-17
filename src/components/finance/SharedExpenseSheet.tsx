@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,7 +26,7 @@ export function SharedExpenseSheet({ open, onOpenChange, teamId, boards, overvie
 }) {
   const { user } = useAuth();
   const { toast } = useToast();
-  const thisMonth = new Date().toISOString().substring(0, 7);
+  const thisMonth = currentMonthSP();
   const blank = { month: thisMonth, amount: "", description: "", type: "fixa", method: "hours" as AllocationMethod, weight: "50", pct: "", only: [] as string[] };
   const [sh, setSh] = useState(blank);
   const [editId, setEditId] = useState<string | null>(null);

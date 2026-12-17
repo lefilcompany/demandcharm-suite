@@ -1,5 +1,7 @@
 // Pure monthly-closing helpers. The database enforces the same rules (finance_close_period).
 
+import { currentMonthSP } from "./currentMonth";
+
 export type ChecklistCode =
   | "running_timers" | "unclassified_expenses" | "revenue_without_value" | "hours_without_cost"
   | "incomplete_allocations" | "unallocated_amount" | "totals_mismatch" | "boards_without_revenue";
@@ -29,7 +31,8 @@ export const blockingItems = (items: ChecklistItem[]) => items.filter((i) => i.s
 export const canClose = (items: ChecklistItem[]) => items.length > 0 && blockingItems(items).length === 0;
 
 /** A month can only be closed after it has ended. `month` is YYYY-MM. */
-export const monthEnded = (month: string, today: Date) => month < today.toISOString().substring(0, 7);
+/** O mês só termina na virada em São Paulo, o mesmo corte do banco. */
+export const monthEnded = (month: string, today: Date) => month < currentMonthSP(today);
 
 export type AdjustmentTarget = "gross" | "tax" | "direct_expenses" | "allocated_expenses" | "team_cost";
 export const ADJUSTMENT_LABEL: Record<AdjustmentTarget, string> = {

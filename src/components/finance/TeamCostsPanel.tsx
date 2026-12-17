@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -38,7 +39,7 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const requestedMonth = params.get("mesCustos") ?? "";
-  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth) ? requestedMonth : new Date().toISOString().substring(0, 7);
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth) ? requestedMonth : currentMonthSP();
   const selectMonth = (next: string) => {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(next) || save.isPending) return;
     setEditing(null);

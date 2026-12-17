@@ -1016,6 +1016,41 @@
       "when": 1797509288543,
       "tag": "0144_finance_off_revenue_outside_totals",
       "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1797511763517,
+      "tag": "0145_finance_audit_trigger_without_updated_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1797513715494,
+      "tag": "0146_board_overview_margin_target_in_force",
+      "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1797514010991,
+      "tag": "0147_board_overview_excludes_finance_off_revenue",
+      "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1797514142280,
+      "tag": "0148_board_overview_targets_computed_once",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1797514309691,
+      "tag": "0149_delete_project_removes_created_notification",
+      "breakpoints": true
     }
   ]
 }

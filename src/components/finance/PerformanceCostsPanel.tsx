@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -61,7 +62,7 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
   const { toast } = useToast();
   const [params, setParams] = useSearchParams();
   const requestedMonth = params.get("mesPerformance") ?? "";
-  const month = validMonth(requestedMonth) ? requestedMonth : new Date().toISOString().substring(0, 7);
+  const month = validMonth(requestedMonth) ? requestedMonth : currentMonthSP();
   const performances = useTeamPerformances(teamId);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<PerformanceCost | null>(null);

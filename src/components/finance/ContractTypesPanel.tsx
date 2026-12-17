@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -11,7 +12,7 @@ import { inForce } from "@/lib/finance/marginTarget";
 import { OpsLabel } from "@/components/ops/OpsParts";
 
 export type ContractType = { id: string; name: string; active: boolean; targets: { id: string; margin_target: number; valid_from: string }[] };
-const nowMonth = () => new Date().toISOString().substring(0, 7);
+const nowMonth = () => currentMonthSP();
 export const closedMsg = (e: any) => String(e?.message ?? "").includes("PERIOD_CLOSED") ? "Mês fechado: crie a nova vigência a partir de um mês aberto." : "Não foi possível salvar.";
 
 export function useContractTypes(teamId: string | null) {

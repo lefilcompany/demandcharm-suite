@@ -1,5 +1,16 @@
 # Roadmap
 
+## Teste de ponta a ponta do financeiro (17/12/2026)
+- [x] Roteiro `e2e/finance_happy_path.py` na equipe LIMA TESTES: performance, pessoas, projeto, quadro, faturamento, custo direto, custos por performance, rateio (dias ativos e pró-bono), custos gerais e meta, tudo pela tela, com recálculo independente (`e2e/finance_oracle.py`) a cada passo e remoção ao final.
+- [x] Falhas achadas e corrigidas: meta do projeto não salvava (auditoria do banco); cartão Por projeto e total de despesas em Horas e custos sem os custos por performance; mensagem errada ao excluir performance com custos.
+- [x] Excluir performance com projetos: permitido, com aviso de quantos e quais projetos ficam sem performance (decisão de Kelven em 17/12/2026); conferido pela tela no roteiro.
+- [x] Virada do mês: das 21h à meia-noite do último dia as telas do financeiro abriam no mês seguinte; agora seguem o mês de São Paulo, com simulação no roteiro.
+- [x] Painel por quadro (Sumário filtrado por quadro, exportação e fechamento): meta de margem em vigor em vez de 40% fixo e faturamento de projeto com financeiro desligado fora dos totais (LeFil 2026: R$ 471.660,00 — RDF R$ 303.360 e ENXOVAL R$ 168.300); o roteiro confere quadro×mês a cada passo.
+- [x] Excluir projeto remove o aviso "Novo projeto criado" que apontava para ele.
+- [ ] Painel por quadro da LeFil leva de 5 a 6 s para 12 meses e às vezes passa do limite de 8 s (erro "Os quadros autorizados não puderam ser carregados"); já acontecia antes das correções. Medir e acelerar o cálculo por quadro sem mudar os números.
+- [ ] Roteiro: cenário de ligar e desligar o controle financeiro do projeto de teste (faturamento sai e volta de todos os totais, inclusive por quadro), restaurando o destino das horas do quadro.
+- [ ] Painel por quadro: imposto somado sem arredondar por projeto e mês (na LeFil, R$ 0,08 de diferença em 2026 frente à soma dos projetos); decidir em qual quadro fica o centavo quando o projeto tem vários quadros.
+
 ## Faturamento com financeiro desligado (17/12/2026)
 - [x] Receita de projeto desligado fora do Sumário, faturamento geral e demais totais; lançamentos preservados e valores somente no aviso próprio, inclusive legado identificado pelo quadro.
 - [x] Conferido com Kélven em 2026: R$ 1.592.796,88 e 75 notas elegíveis; RDF (R$ 303.360) e ENXOVAL (R$ 168.300) fora das somas e presentes no aviso; 24 parcelas, R$ 527.760 no contrato inteiro, intactas.

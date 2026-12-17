@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { MonthField } from "@/components/ops/MonthField";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,7 +11,7 @@ import { MEMBER_KIND_LABEL, type MemberKind } from "@/lib/finance/attribution";
 export function MemberProfilesPanel({ teamId, members, canManage, preselectUser }: { teamId: string; members: { user_id: string; name: string }[]; canManage: boolean; preselectUser?: string | null }) {
   const { toast } = useToast();
   const { data: profiles = [] } = useMemberProfiles(teamId);
-  const [form, setForm] = useState<{ user: string; kind: MemberKind | ""; from: string }>({ user: "", kind: "", from: new Date().toISOString().substring(0, 7) });
+  const [form, setForm] = useState<{ user: string; kind: MemberKind | ""; from: string }>({ user: "", kind: "", from: currentMonthSP() });
   useEffect(() => { if (preselectUser) setForm((f) => ({ ...f, user: preselectUser })); }, [preselectUser]);
 
   const current = (uid: string) => profiles.find((p: any) => p.user_id === uid && !p.valid_to);

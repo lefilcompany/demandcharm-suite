@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectResult, settingsFor, sumMonths, type ProjectMonth } from "./projectRollup";
+import { projectResult, revenueComposition, settingsFor, sumMonths, type ProjectMonth } from "./projectRollup";
 
 const m = (p: Partial<ProjectMonth>): ProjectMonth => ({
   project_id: "p", competence: "2026-10-01", period_status: "open", board_ids: [], tax_rate: 0.21, variable_rate: 0, margin_target: 0.4,
@@ -18,6 +18,20 @@ describe("project rollup", () => {
     expect(r.result).toBe(3000);
     expect(r.margin).toBeCloseTo(3000 / 7900);
     expect(r.status).toBe("atencao");
+  });
+
+  it("a composição do faturamento soma o faturamento e o rateio inclui os custos por performance", () => {
+    // caso do E2E: fee de 30.000, imposto 12%, variáveis 10%, direto 1.234,56, rateio geral 2.874,89 e performance 1.333,34
+    const r = projectResult([m({ gross: 30000, tax: 3600, variable_costs: 3000, direct_expenses: 1234.56, team_cost: 4166.67,
+      alloc_fixed: 1463.42, alloc_operational: 914.63, alloc_admin: 496.84, alloc_performance: 1333.34 })]);
+    const c = revenueComposition(r);
+    expect(c.indirect).toBe(4208.23);
+    expect(c.result).toBe(13790.54);
+    expect(Math.round((c.taxes + c.team + c.direct + c.indirect + c.result) * 100) / 100).toBe(30000);
+  });
+
+  it("no prejuízo a fatia de resultado é zero, nunca negativa", () => {
+    expect(revenueComposition(projectResult([m({ gross: 1000, tax: 210, team_cost: 2000 })])).result).toBe(0);
   });
 
   it("no revenue gives no margin", () => {

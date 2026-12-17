@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { useMemo, useState } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, FolderKanban, Search } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -22,8 +23,8 @@ export default function AdminFinance() {
   });
   const [teamId, setTeamId] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const [from, setFrom] = useState(new Date().toISOString().substring(0, 7));
-  const [to, setTo] = useState(new Date().toISOString().substring(0, 7));
+  const [from, setFrom] = useState(() => currentMonthSP());
+  const [to, setTo] = useState(() => currentMonthSP());
   const [page, setPage] = useState(0);
   const PAGE = 12;
   const list = useMemo(() => [...scopes].sort((a, b) =>

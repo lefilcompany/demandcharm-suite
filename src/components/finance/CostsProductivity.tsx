@@ -1,3 +1,4 @@
+import { currentMonthSP, currentYearSP } from "@/lib/finance/currentMonth";
 import { showsInFinance } from "@/lib/finance/financePeople";
 import { PersonCostEditor } from "@/components/finance/PersonCostEditor";
 import { useEffect, useMemo, useState } from "react";
@@ -215,7 +216,7 @@ function PersonSheet({ person, rate, onClose, teamId, canEdit, boardOrder }: {
   );
 }
 
-const curMonthIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`; };
+const curMonthIso = () => `${currentMonthSP()}-01`;
 
 function MonthHistory({ person, boardOrder }: { person: Person; boardOrder: string[] }) {
   const [selected, setSelected] = useState(curMonthIso());
@@ -224,7 +225,7 @@ function MonthHistory({ person, boardOrder }: { person: Person; boardOrder: stri
   useEffect(() => { setSelected(curMonthIso()); setPicking(false); }, [person.userId]);
   const byMonth = useMemo(() => new Map(person.months.map((m) => [m.month.substring(0, 7), m])), [person.months]);
   const years = useMemo(() => {
-    const ys = new Set<number>([new Date().getFullYear(), ...person.months.map((m) => Number(m.month.substring(0, 4)))]);
+    const ys = new Set<number>([currentYearSP(), ...person.months.map((m) => Number(m.month.substring(0, 4)))]);
     return [...ys].sort((a, b) => b - a);
   }, [person.months]);
   const m = byMonth.get(selected.substring(0, 7));

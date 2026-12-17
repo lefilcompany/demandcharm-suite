@@ -1,3 +1,4 @@
+import { currentYearSP } from "@/lib/finance/currentMonth";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
@@ -14,9 +15,8 @@ export default function FinancePeople() {
   const { selectedTeamId, currentTeam } = useSelectedTeam();
   const fin = useFinanceAccess(selectedTeamId);
   const [params, setParams] = useSearchParams();
-  const now = new Date();
-  const defFrom = `${now.getFullYear()}-01`;
-  const defTo = `${now.getFullYear()}-12`;
+  const defFrom = `${currentYearSP()}-01`;
+  const defTo = `${currentYearSP()}-12`;
   const [from, setFrom] = useState(MONTH.test(params.get("de") ?? "") ? params.get("de")! : defFrom);
   const [to, setTo] = useState(MONTH.test(params.get("ate") ?? "") ? params.get("ate")! : defTo);
 

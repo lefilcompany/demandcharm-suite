@@ -38,3 +38,20 @@ describe("troca de performance do projeto", () => {
     expect(keepStaffInPerformance(["ana"], ["bia"])).toEqual([]);
   });
 });
+
+import { performanceProjectsWarning } from "./performances";
+
+describe("excluir performance em uso: permitir e avisar", () => {
+  it("sem projetos não há aviso", () => {
+    expect(performanceProjectsWarning([])).toBeNull();
+  });
+  it("diz quantos projetos ficam sem performance", () => {
+    expect(performanceProjectsWarning([{ name: "Site" }])).toContain("1 projeto usa esta performance e vai ficar sem performance");
+    expect(performanceProjectsWarning([{ name: "A" }, { name: "B" }])).toContain("2 projetos usam esta performance");
+  });
+  it("lista até três nomes e conta os demais", () => {
+    const text = performanceProjectsWarning(["A", "B", "C", "D", "E"].map((name) => ({ name })))!;
+    expect(text).toContain('"A", "B", "C" e mais 2');
+    expect(text).not.toContain('"D"');
+  });
+});

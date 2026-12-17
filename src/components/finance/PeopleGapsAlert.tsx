@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { MonthField } from "@/components/ops/MonthField";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -12,7 +13,7 @@ type Gap = { user_id: string; name: string; hours: number; missing_kind: boolean
 /** Lists people with hours in the month but without link or hourly cost, so cost is never silently zero. */
 export function PeopleGapsAlert({ teamId, onFixCost, onFixKind, month: ctrlMonth, onMonthChange }: { teamId: string; onFixCost: (userId: string) => void; onFixKind: (userId: string) => void; month?: string; onMonthChange?: (m: string) => void }) {
   const { user } = useAuth();
-  const [ownMonth, setOwnMonth] = useState(new Date().toISOString().substring(0, 7));
+  const [ownMonth, setOwnMonth] = useState(() => currentMonthSP());
   const month = ctrlMonth ?? ownMonth;
   const setMonth = (m: string) => (onMonthChange ? onMonthChange(m) : setOwnMonth(m));
   const q = useQuery({

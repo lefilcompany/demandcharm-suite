@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { formatPct } from "@/lib/finance/engine";
 import { closedMsg, useContractTypes } from "./ContractTypesPanel";
 
-const nowMonth = () => new Date().toISOString().substring(0, 7);
+const nowMonth = () => currentMonthSP();
 
 export function ProjectMarginTarget({ projectId, teamId, canEdit }: { projectId: string; teamId: string | null; canEdit: boolean }) {
   const { user } = useAuth();

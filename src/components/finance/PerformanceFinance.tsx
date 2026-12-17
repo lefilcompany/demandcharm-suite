@@ -76,7 +76,7 @@ export function PerformanceFinance({ teamId, from, to }: { teamId: string | null
             <AlertTriangle className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">
               <h3 className="text-sm font-semibold">{legacy.projectCount} projeto{legacy.projectCount === 1 ? "" : "s"} sem performance</h3>
-              <p className="text-xs text-muted-foreground">Criados antes da escolha obrigatória. Somam {formatBRL(legacy.r.gross)} de receita bruta e {formatBRL(legacy.r.result)} de resultado no período. Defina a performance para que entrem no motor certo.</p>
+              <p className="text-xs text-muted-foreground">Criados antes da escolha obrigatória ou com a performance excluída. Somam {formatBRL(legacy.r.gross)} de receita bruta e {formatBRL(legacy.r.result)} de resultado no período. Defina a performance para que entrem no motor certo.</p>
             </div>
           </div>
           <ul className="mt-3 divide-y divide-primary/15 rounded-lg border border-primary/20 bg-card">

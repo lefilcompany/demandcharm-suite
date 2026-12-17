@@ -2,6 +2,7 @@ import * as React from "react";
 import { ArrowRight, CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
@@ -13,10 +14,7 @@ const shift = (iso: string, delta: number) => {
   const t = y * 12 + m + delta;
   return toKey(Math.floor(t / 12), ((t % 12) + 12) % 12);
 };
-const nowKey = () => {
-  const d = new Date();
-  return toKey(d.getFullYear(), d.getMonth());
-};
+const nowKey = () => currentMonthSP();
 const monthLabel = (iso: string) => {
   if (!/^\d{4}-\d{2}$/.test(iso)) return "—";
   const { y, m } = parts(iso);

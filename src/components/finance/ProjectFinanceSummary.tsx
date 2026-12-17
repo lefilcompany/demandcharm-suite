@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { MonthRangeField } from "@/components/ops/MonthRangeField";
 import { MarginIndicator } from "@/components/finance/MarginIndicator";
 import { useQuery } from "@tanstack/react-query";
@@ -235,7 +236,7 @@ const hint = (t: string) => (
 
 /** Team-wide financial values. Every project uses them — the project tab is read-only. */
 export function ProjectFinanceSettings({ projectId }: { projectId: string; canManage?: boolean }) {
-  const thisMonth = new Date().toISOString().substring(0, 7);
+  const thisMonth = currentMonthSP();
   const team = useQuery({
     queryKey: ["project-finance-team", projectId],
     queryFn: async () => {

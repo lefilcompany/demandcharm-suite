@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatBRL, formatPct, resultLegendTones, resultTone, STATUS_LABEL } from "@/lib/finance/engine";
-import { projectResult } from "@/lib/finance/projectRollup";
+import { projectResult, revenueComposition } from "@/lib/finance/projectRollup";
 import { ProfitabilityTable } from "./ProfitabilityTable";
 import { useProBonoProjects } from "@/hooks/useProBonoProjects";
 import { MarginIndicator } from "@/components/finance/MarginIndicator";
@@ -111,13 +111,15 @@ function SeriesLegend({ payload }: { payload?: { value?: string; color?: string 
 function ProjectCard({ name, months, r, closed, incomplete, proBono }: TeamProject & { r: ReturnType<typeof projectResult>; closed: boolean; incomplete: boolean; proBono?: boolean }) {
   const t = r.totals;
   const allocText = allocValueText(allocSummary(months));
-  const taxes = Math.max(0, t.gross - r.netRevenue);
+  // Rateio = custos gerais + custos por performance, como na DRE: as fatias fecham com o faturamento.
+  const comp = revenueComposition(r);
+  const taxes = comp.taxes;
   const parts = [
-    { k: "Impostos", v: taxes, cls: "bg-muted-foreground/40" },
-    { k: "Equipe", v: t.teamCost, cls: "bg-primary" },
-    { k: "Diretas + variáveis", v: t.direct + t.variable, cls: "bg-primary/55" },
-    { k: "Rateio", v: t.fixed + t.operational + t.admin, cls: "bg-primary/25" },
-    { k: "Resultado", v: Math.max(0, r.result), cls: "bg-foreground" },
+    { k: "Impostos", v: comp.taxes, cls: "bg-muted-foreground/40" },
+    { k: "Equipe", v: comp.team, cls: "bg-primary" },
+    { k: "Diretas + variáveis", v: comp.direct, cls: "bg-primary/55" },
+    { k: "Rateio", v: comp.indirect, cls: "bg-primary/25" },
+    { k: "Resultado", v: comp.result, cls: "bg-foreground" },
   ];
   const scale = Math.max(t.gross, taxes + r.totalCost, 1);
   const empty = t.gross === 0 && r.totalCost === 0;

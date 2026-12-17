@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { useEffect, useMemo, useState } from "react";
 import { Lock, Pencil, RefreshCw, RotateCcw, Save, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -21,7 +22,7 @@ import { cn } from "@/lib/utils";
 
 const hrs = (h: number) => `${h.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`;
 const monthLabel = (iso: string) => new Date(`${iso.substring(0, 10)}T12:00:00`).toLocaleDateString("pt-BR", { month: "short", year: "2-digit" });
-const curMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const curMonth = () => currentMonthSP();
 const KIND_LABEL: Record<EmploymentKind, string> = { clt: "CLT", pj: "PJ" };
 
 type Form = {

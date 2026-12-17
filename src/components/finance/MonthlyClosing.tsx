@@ -1,3 +1,4 @@
+import { previousMonthSP } from "@/lib/finance/currentMonth";
 import { downloadFinancePdf } from "@/lib/finance/pdfExport";
 import { MonthField } from "@/components/ops/MonthField";
 import { useMemo, useState } from "react";
@@ -25,7 +26,7 @@ interface Props {
   can: (p: FinancePermission, boardId?: string) => boolean;
 }
 
-const prevMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().substring(0, 7); };
+const prevMonth = () => previousMonthSP();
 const monthName = (m: string) => new Date(Number(m.substring(0, 4)), Number(m.substring(5, 7)) - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 const dt = (s: string) => new Date(s).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 

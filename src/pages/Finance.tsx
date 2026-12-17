@@ -1,3 +1,4 @@
+import { currentYearSP } from "@/lib/finance/currentMonth";
 import { PlanVsActual } from "@/components/finance/PlanVsActual";
 import { GitCompareArrows } from "lucide-react";
 import { SharedStaffReconciliation } from "@/components/finance/SharedStaffReconciliation";
@@ -114,9 +115,8 @@ export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: 
   const fin = useFinanceAccess(selectedTeamId);
   const { data: memberBoards = [] } = useBoards(forcedTeamId !== undefined ? null : selectedTeamId);
   const { data: members = [] } = useTeamMembers(selectedTeamId);
-  const now = new Date();
-  const defFrom = `${now.getFullYear()}-01`;
-  const defTo = `${now.getFullYear()}-12`;
+  const defFrom = `${currentYearSP()}-01`;
+  const defTo = `${currentYearSP()}-12`;
   const [from, setFrom] = useState(defFrom);
   const [to, setTo] = useState(defTo);
   const [boardFilter, setBoardFilter] = useState("all");

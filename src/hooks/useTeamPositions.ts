@@ -27,6 +27,13 @@ export function friendlyPerformanceError(e: any): string {
   return m || "Erro ao salvar performance";
 }
 
+/** Motivo real de uma exclusão recusada: custos ainda direcionados à performance, falta de permissão ou falha de rede. */
+export function performanceDeleteError(e: any): string {
+  if (e?.code === "23503") return "Esta performance ainda recebe custos em Painel Financeiro › Custos › Por performance. Encerre e exclua esses custos antes de excluí-la.";
+  if (e?.code === "42501" || e?.message === "NOT_DELETED") return "Só o dono da equipe pode excluir performances";
+  return "Não foi possível excluir a performance. Tente novamente.";
+}
+
 export function useTeamPositions(teamId: string | null | undefined) {
   return useQuery({
     queryKey: ["team-performances", teamId],
@@ -109,14 +116,36 @@ export function useUpdatePosition() {
   });
 }
 
+/** Projetos que usam uma performance: mostrados antes de excluí-la, porque eles ficam sem performance. */
+export function usePerformanceProjects(performanceId: string | null | undefined, enabled = true) {
+  return useQuery({
+    queryKey: ["performance-projects", performanceId],
+    enabled: enabled && !!performanceId,
+    staleTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("projects").select("id, name").eq("performance_id", performanceId!).order("name").order("id");
+      if (error) throw error;
+      return (data ?? []) as { id: string; name: string }[];
+    },
+  });
+}
+
 export function useDeletePosition() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ positionId }: { positionId: string; teamId: string }) => {
-      const { error } = await supabase.from("team_performances").delete().eq("id", positionId);
-      if (error) throw error;
+      // Sem permissão a exclusão não dá erro: só não apaga nada. Conferimos a linha apagada para nunca dizer "excluída" à toa.
+      const { data, error } = await supabase.from("team_performances").delete().eq("id", positionId).select("id");
+      if (error) throw new Error(performanceDeleteError(error));
+      if (!data?.length) throw new Error(performanceDeleteError({ message: "NOT_DELETED" }));
     },
-    onSuccess: (_, v) => invalidate(qc, v.teamId),
+    onSuccess: (_, v) => {
+      invalidate(qc, v.teamId);
+      // Os projetos dessa performance ficam sem performance: as telas de projetos e do financeiro precisam mostrar isso.
+      for (const key of ["demand-folders", "team-projects-finance", "team-projects-setup", "performance-finance", "executive-summary", "project-performance-info"]) {
+        qc.invalidateQueries({ queryKey: [key] });
+      }
+    },
   });
 }
 

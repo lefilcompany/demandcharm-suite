@@ -83,6 +83,23 @@ export function projectResult(months: ProjectMonth[], opts?: { proBono?: boolean
   return { ...r, totals: t };
 }
 
+/**
+ * Para onde vai o faturamento: impostos, equipe, diretas + variáveis, rateio indireto (custos gerais + custos por
+ * performance) e resultado. As fatias somam o faturamento sempre que o resultado é positivo — o cartão de
+ * "Por projeto" e a DRE mostram o mesmo rateio.
+ */
+export function revenueComposition(r: ReturnType<typeof projectResult>) {
+  const t = r.totals;
+  const c = (v: number) => Math.round(v * 100);
+  return {
+    taxes: Math.max(0, c(t.gross) - c(r.netRevenue)) / 100,
+    team: t.teamCost,
+    direct: (c(t.direct) + c(t.variable)) / 100,
+    indirect: (c(t.fixed) + c(t.operational) + c(t.admin) + c(t.performance)) / 100,
+    result: Math.max(0, r.result),
+  };
+}
+
 /** Settings in effect for a month: the latest row whose valid_from <= month. */
 export function settingsFor<T extends { valid_from: string }>(rows: T[], month: string): T | null {
   const m = `${month.substring(0, 7)}-01`;

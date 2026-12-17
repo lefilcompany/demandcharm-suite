@@ -10,15 +10,15 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Pencil, Plus, Search, Trash2, Users } from "lucide-react";
+import { AlertTriangle, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 import {
   useTeamPositions, useCreatePosition, useUpdatePosition, useDeletePosition,
-  useSavePerformanceMembers, TeamPosition,
+  useSavePerformanceMembers, usePerformanceProjects, TeamPosition,
 } from "@/hooks/useTeamPositions";
 import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { CreatePositionDialog } from "@/components/CreatePositionDialog";
-import { canJoinPerformance } from "@/lib/performances";
+import { canJoinPerformance, performanceProjectsWarning } from "@/lib/performances";
 
 interface Props {
   teamId: string;
@@ -42,6 +42,9 @@ export function TeamPositionsManager({ teamId, canManage }: Props) {
   const [q, setQ] = useState("");
 
   const open = performances?.find((p) => p.id === openId) ?? null;
+  // Excluir é permitido mesmo com projetos (decisão de 17/12/2026): a confirmação avisa quantos ficam sem performance.
+  const inUse = usePerformanceProjects(openId, confirmDelete);
+  const inUseWarning = performanceProjectsWarning(inUse.data ?? []);
   const internals = useMemo(
     () => (members ?? []).filter((m) => canJoinPerformance(m.member_kind, m.role))
       .sort((a, b) => a.profile.full_name.localeCompare(b.profile.full_name)),
@@ -245,18 +248,31 @@ export function TeamPositionsManager({ teamId, canManage }: Props) {
             <AlertDialogTitle>Excluir performance?</AlertDialogTitle>
             <AlertDialogDescription>As pessoas continuam na equipe, só deixam de fazer parte de "{open?.name}".</AlertDialogDescription>
           </AlertDialogHeader>
+          {inUse.isLoading ? (
+            <p className="text-sm text-muted-foreground" aria-live="polite">Conferindo os projetos desta performance…</p>
+          ) : inUse.isError ? (
+            <p role="alert" className="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
+              Não foi possível conferir se há projetos nesta performance. Se houver, eles vão ficar sem performance.
+            </p>
+          ) : inUseWarning && (
+            <div role="alert" className="flex items-start gap-2 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <p><strong>{inUseWarning}</strong> Eles continuam existindo, com faturamento e custos, mas saem da visão Por performance do Painel Financeiro até alguém escolher outra performance para eles.</p>
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={inUse.isLoading || remove.isPending}
               onClick={async () => {
                 if (!open) return;
                 try {
                   await remove.mutateAsync({ positionId: open.id, teamId });
                   toast.success("Performance excluída");
                   setOpenId(null);
-                } catch {
-                  toast.error("Só o dono da equipe pode excluir performances");
+                } catch (e: any) {
+                  toast.error(e?.message || "Não foi possível excluir a performance. Tente novamente.");
                 }
               }}
             >

@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { useFinanceAccess } from "@/hooks/useFinance";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LineChart, Receipt, Clock, Tag, Wallet, GitCompareArrows, Target } from "lucide-react";
@@ -31,7 +32,7 @@ const SECTIONS = [
 type SectionId = (typeof SECTIONS)[number]["v"];
 
 export function ProjectFinancePanel({ projectId, teamId, status, canManageProject }: { projectId: string; teamId: string | null; status?: string; canManageProject?: boolean }) {
-  const competence = `${new Date().toISOString().substring(0, 7)}-01`;
+  const competence = `${currentMonthSP()}-01`;
   const { data: canManage } = useCanManageFinance(teamId);
   const fin = useFinanceAccess(teamId);
   const { isError } = useProjectBoards(teamId);

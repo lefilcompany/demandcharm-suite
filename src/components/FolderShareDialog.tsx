@@ -1,5 +1,6 @@
 // Acesso ao projeto: integrantes da performance do projeto (contam no custo hora/homem).
 // Criador e gestor financeiro alteram os integrantes; dono e gestor financeiro trocam a performance.
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -200,7 +201,7 @@ export function FolderShareDialog({ open, onOpenChange, folderId, folderName, te
                       <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
                         Exclusivo
                         <Switch checked={!!e} disabled={!isOwner} aria-label={`Exclusivo deste projeto: ${m.name}`}
-                          onCheckedChange={(v) => setE(v ? { from: new Date().toISOString().substring(0, 7), note: "" } : null)} />
+                          onCheckedChange={(v) => setE(v ? { from: currentMonthSP(), note: "" } : null)} />
                       </label>
                     )}
                   </div>

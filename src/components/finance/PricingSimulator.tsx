@@ -1,3 +1,4 @@
+import { currentMonthSP } from "@/lib/finance/currentMonth";
 import type { ReactNode } from "react";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { downloadFinancePdf } from "@/lib/finance/pdfExport";
@@ -34,7 +35,7 @@ type Draft = ScenarioInputs & { name: string; client_label: string; board_id: st
 type PersonPlan = { userId: string; hours: number; rate: number };
 type Props = { teamId: string; boards: { id: string; name: string }[]; can: (p: FinancePermission, boardId?: string) => boolean; isLoading: boolean };
 
-const blank = (boardId: string): Draft => ({ name: "", client_label: "", board_id: boardId, competence: new Date().toISOString().substring(0, 7) + "-01", gross: 0, tax_rate: DEFAULT_TAX_RATE, variable_rate: 0, margin_target: DEFAULT_MARGIN_TARGET, team_cost: 0, planned_hours: 0, direct_expenses: 0, direct_tech: 0, direct_third: 0, direct_other: 0, discount_pct: 0, shared_costs: 0 });
+const blank = (boardId: string): Draft => ({ name: "", client_label: "", board_id: boardId, competence: currentMonthSP() + "-01", gross: 0, tax_rate: DEFAULT_TAX_RATE, variable_rate: 0, margin_target: DEFAULT_MARGIN_TARGET, team_cost: 0, planned_hours: 0, direct_expenses: 0, direct_tech: 0, direct_third: 0, direct_other: 0, discount_pct: 0, shared_costs: 0 });
 
 function Numeric({ label, value, onChange, percent = false, max }: { label: string; value: number; onChange: (v: number) => void; percent?: boolean; max?: number }) {
   if (!percent && label.includes("R$")) return <label className="block min-w-0 space-y-1.5"><span className="text-xs text-muted-foreground">{label}</span>

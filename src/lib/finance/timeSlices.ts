@@ -97,13 +97,19 @@ export interface HoursCostsReport {
   expenses: { direct: number; fixa: number; operacional: number; administrativa: number; team_unallocated: number };
 }
 
-/** Month's total project expenses: man-hour cost + direct + allocated team costs + taxes (cent-exact). */
+/**
+ * Month's total project expenses, cent-exact: man-hour cost + direct + variable (% of revenue) + allocated team costs
+ * + performance-shared costs + taxes. Same parcels as the project DRE, so "Horas e custos" and "Resultado" agree.
+ */
 export function monthExpensesTotal(e: {
   personnel_cost: number; direct: number; fixa: number; operacional: number; administrativa: number; tax: number;
+  /** Custos variáveis (% do faturamento) e parcela dos custos por performance: fazem parte do resultado do projeto. */
+  variable?: number; performance?: number;
 }) {
-  const cents = (v: number) => Math.round((Number(v) || 0) * 100);
+  const cents = (v: number | undefined) => Math.round((Number(v) || 0) * 100);
   return (
-    (cents(e.personnel_cost) + cents(e.direct) + cents(e.fixa) + cents(e.operacional) + cents(e.administrativa) + cents(e.tax)) / 100
+    (cents(e.personnel_cost) + cents(e.direct) + cents(e.variable) + cents(e.fixa) + cents(e.operacional) + cents(e.administrativa)
+      + cents(e.performance) + cents(e.tax)) / 100
   );
 }
 
