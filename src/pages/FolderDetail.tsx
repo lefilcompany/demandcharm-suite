@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { FolderShareDialog } from "@/components/FolderShareDialog";
 import { ProjectBoardsDialog, useProjectBoardLinks } from "@/components/projects/ProjectBoardsDialog";
+import { SharedBoardDemandsNotice } from "@/components/projects/BoardDemandsDistribution";
 import { Columns3 } from "lucide-react";
 import { FolderDemandManager } from "@/components/FolderDemandManager";
 import { Wallet } from "lucide-react";
@@ -354,6 +355,11 @@ export default function FolderDetail() {
 </div>
           </div>
       </div>
+
+      {/* Quadros compartilhados: cada demanda pertence a um só projeto */}
+      {(boardLinksInfo?.links ?? []).filter((l) => !l.valid_to && l.other_projects.length > 0).map((l) => (
+        <SharedBoardDemandsNotice key={l.board_id} projectId={folder.id} boardId={l.board_id} boardName={l.board_name} />
+      ))}
 
       {/* Search + View Toggle + Quick Filters */}
       <div className="flex flex-col gap-3">

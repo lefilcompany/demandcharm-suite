@@ -1,5 +1,10 @@
 # Roadmap
 
+## Captação de demandas no RDF (17/12/2026)
+- [x] Causa: quadro CLIENTE: COMUNIDADE - RDF em dois projetos; 212 demandas adicionadas em bloco ao Calendário 2027 em 14/12, 3 no RDF, 3 nos dois, 1 em nenhum. Títulos repetidos são demandas distintas.
+- [x] Tela Distribuir demandas (janela Quadros e aviso no projeto) com destino único por demanda, subdemandas junto, histórico de auditoria e horas acompanhando. Ensaio no banco desfeito ao final: mover 3, repetir sem efeito, recusa sem permissão; tela conferida no RDF sem mover nada; 406 testes passaram.
+- [ ] Distribuir as demandas reais entre RDF e Calendário 2027 (209 hoje só no Calendário, 3 nos dois, 1 sem projeto) — escolha da equipe, pela tela.
+
 ## Custos por performance (17/12/2026)
 - [x] Switch Custo recorrente: desligado cobra somente no mês inicial da vigência; ligado repete até alteração/encerramento. 363 testes financeiros passaram; conferido salvamento real, edição, meses seguintes, preservação da vigência anterior e celular. Custo temporário removido; nenhum custo real alterado.
 - [x] Cadastro mensal versionado, com pelo menos uma performance, alteração, encerramento, permissões e auditoria.

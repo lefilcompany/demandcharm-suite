@@ -49,6 +49,9 @@ export const REASON_LABEL: Record<PendingDemand["reason"], string> = {
 };
 
 const MESSAGES: Record<string, string> = {
+  FORBIDDEN_SOURCE: "Você não tem permissão no projeto em que estas demandas estão hoje.",
+  MIXED_BOARDS: "Escolha demandas de um único quadro.",
+  NO_DEMANDS: "Escolha ao menos uma demanda.",
   FORBIDDEN: "Você não tem permissão para alterar os quadros deste projeto.",
   PERIOD_CLOSED: "Este mês já está fechado e não pode ser alterado.",
   ALREADY_LINKED: "Este quadro já está vinculado ao projeto.",

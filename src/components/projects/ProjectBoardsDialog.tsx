@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, ChevronDown, Columns3, History, Link2, Link2Off, RotateCw, Search } from "lucide-react";
+import { AlertTriangle, ChevronDown, Columns3, History, Link2, Link2Off, ListChecks, RotateCw, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { BoardDemandsDistribution } from "@/components/projects/BoardDemandsDistribution";
 import {
   REASON_LABEL, boardLinkMessage, groupPending, isOpenLink, linkError, linkHistoryText, pendingPeriod,
   type BoardLink, type BoardLinksInfo, type PendingDemand,
@@ -42,7 +43,7 @@ export function useInvalidateBoardLinks() {
   return () => ["project-board-links", "project-pending-hours", "project-boards", "team-projects-setup", "team-projects-hours", "team-projects-finance",
     "project-hours-costs", "project-finance-overview", "plan-vs-actual", "finance-pending-demands", "demand-folders",
     "project-linked-board-demands", "project-demand-board-links", "all-team-demands", "folder-demand-ids",
-    "project-hours-check", "team-hours-check"]
+    "project-hours-check", "team-hours-check", "project-board-demands"]
     .forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 }
 
@@ -197,6 +198,7 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
   const info = q.data;
   const [board, setBoard] = useState("");
   const [ending, setEnding] = useState<BoardLink | null>(null);
+  const [distributing, setDistributing] = useState<BoardLink | null>(null);
   const [busy, setBusy] = useState(false);
   const t = today();
 
@@ -279,9 +281,14 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
                         <History className="h-3.5 w-3.5 shrink-0" aria-hidden />{linkHistoryText(l)}
                       </p>
                       {l.other_projects.length > 0 && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          Também em {l.other_projects.join(", ")}. As horas deste quadro aguardam a escolha do projeto de cada demanda.
-                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+                            Também em {l.other_projects.join(", ")}. Cada demanda deste quadro pertence a um só projeto.
+                          </p>
+                          <Button size="sm" variant="outline" className="h-7 gap-1 px-2.5 text-xs" onClick={() => setDistributing(l)}>
+                            <ListChecks className="h-3.5 w-3.5" />Distribuir demandas
+                          </Button>
+                        </div>
                       )}
                       {ending?.id === l.id && (
                         <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 p-2.5">
@@ -321,6 +328,10 @@ export function ProjectBoardsDialog({ projectId, projectName, open, onOpenChange
           </div>
         )}
       </DialogContent>
+      {distributing && (
+        <BoardDemandsDistribution projectId={projectId} boardId={distributing.board_id} boardName={distributing.board_name}
+          open onOpenChange={(o) => !o && setDistributing(null)} />
+      )}
     </Dialog>
   );
 }

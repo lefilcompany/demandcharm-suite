@@ -6961,6 +6961,10 @@ export type Database = {
         Args: { _project_id: string }
         Returns: string[]
       }
+      get_project_board_demands: {
+        Args: { _board_id: string; _project_id: string }
+        Returns: Json
+      }
       get_project_board_links: { Args: { _project_id: string }; Returns: Json }
       get_project_direct_costs: {
         Args: { _from: string; _project_id: string; _to: string }
@@ -7334,6 +7338,10 @@ export type Database = {
           similarity: number
           title: string
         }[]
+      }
+      move_board_demands_to_project: {
+        Args: { _demand_ids: string[]; _project_id: string }
+        Returns: Json
       }
       password_reset_required: { Args: { _email: string }; Returns: boolean }
       performance_team_id: {
