@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CircleOff, Eye, Info, Pencil, Plus, Users } from "lucide-react";
+import { AlertTriangle, CircleOff, Eye, Info, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
 import { useFinanceMutation } from "@/hooks/useFinance";
 import { useTeamPerformances } from "@/hooks/useTeamPositions";
 import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -44,14 +45,15 @@ const monthLabel = (month: string) => `${month.substring(5, 7)}/${month.substrin
 const validMonth = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 const latestVersion = (cost: PerformanceCost) => [...cost.versions].sort((a, b) => a.valid_from.localeCompare(b.valid_from)).at(-1) ?? null;
 
-function friendlyError(error: unknown) {
+function friendlyError(error: unknown, operation: "salvar" | "excluir" = "salvar") {
   const message = String((error as any)?.message ?? error ?? "");
   if (message.includes("PERFORMANCE_REQUIRED")) return "Selecione pelo menos uma performance.";
   if (message.includes("PERIOD_CLOSED")) return "O período escolhido tem mês fechado. Use uma vigência que comece depois dele.";
   if (message.includes("FORBIDDEN")) return "Você não tem permissão para alterar estes custos.";
   if (message.includes("ALREADY_ENDED")) return "Este custo já estava encerrado nesse período.";
   if (message.includes("COST_ENDED")) return "Este custo está encerrado. Escolha um mês dentro da vigência para alterá-lo.";
-  return "Não foi possível salvar o custo. Tente novamente.";
+  if (message.includes("COST_NOT_ENDED")) return "Encerre o custo antes de excluí-lo do histórico.";
+  return `Não foi possível ${operation} o custo. Tente novamente.`;
 }
 
 export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: boolean }) {
@@ -71,6 +73,7 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
   const [formError, setFormError] = useState<string | null>(null);
   const [ending, setEnding] = useState<PerformanceCost | null>(null);
   const [endFrom, setEndFrom] = useState(month);
+  const [deleting, setDeleting] = useState<PerformanceCost | null>(null);
 
   const costs = useQuery({
     queryKey: ["finance-performance-costs", teamId, user?.id],
@@ -113,6 +116,11 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
     const { error } = await supabase.rpc("finance_end_performance_cost", { _cost_id: ending.id, _end_from: `${endFrom}-01` });
     if (error) throw error;
   });
+  const remove = useFinanceMutation(async () => {
+    if (!deleting) return;
+    const { error } = await supabase.rpc("finance_delete_ended_performance_cost", { _cost_id: deleting.id });
+    if (error) throw error;
+  });
 
   const performanceNames = useMemo(() => new Map((performances.data ?? []).map((performance) => [performance.id, performance.name])), [performances.data]);
   const selectMonth = (next: string) => {
@@ -150,6 +158,16 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
         setEnding(null); costs.refetch(); share.refetch();
       },
       onError: (error) => toast({ title: friendlyError(error), variant: "destructive" }),
+    });
+  };
+  const confirmDelete = () => {
+    if (!deleting) return;
+    remove.mutate(undefined, {
+      onSuccess: () => {
+        toast({ title: "Custo excluído do histórico" });
+        setDeleting(null); costs.refetch(); share.refetch();
+      },
+      onError: (error) => toast({ title: friendlyError(error, "excluir"), variant: "destructive" }),
     });
   };
 
@@ -205,7 +223,11 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
                 </div>
                 {canEdit && <div className="flex w-full justify-end gap-2 sm:w-auto">
                   <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(cost)}><Pencil className="h-3.5 w-3.5" />Alterar</Button>
-                  <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => { setEnding(cost); setEndFrom(month); }}><CircleOff className="h-3.5 w-3.5" />Encerrar</Button>
+                  {cost.valid_to ? (
+                    <Button size="sm" variant="ghost" className="gap-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive" aria-label={`Excluir ${cost.name}`} onClick={() => setDeleting(cost)}><Trash2 className="h-3.5 w-3.5" />Excluir</Button>
+                  ) : (
+                    <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => { setEnding(cost); setEndFrom(month); }}><CircleOff className="h-3.5 w-3.5" />Encerrar</Button>
+                  )}
                 </div>}
               </div>
             </article>
@@ -282,6 +304,19 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
           <DialogFooter><Button variant="ghost" onClick={() => setEnding(null)}>Cancelar</Button><Button variant="destructive" disabled={end.isPending || !validMonth(endFrom)} onClick={confirmEnd}>{end.isPending ? "Encerrando…" : "Encerrar custo"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!deleting} onOpenChange={(open) => !open && !remove.isPending && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir “{deleting?.name}” do histórico?</AlertDialogTitle>
+            <AlertDialogDescription>Todas as vigências serão removidas. O rateio dos meses abertos será recalculado sem este custo; os meses fechados não mudam. Essa ação não pode ser desfeita.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={remove.isPending}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" disabled={remove.isPending} onClick={(event) => { event.preventDefault(); confirmDelete(); }}>{remove.isPending ? "Excluindo…" : "Excluir custo"}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

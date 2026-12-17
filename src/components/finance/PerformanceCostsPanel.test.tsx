@@ -95,6 +95,34 @@ describe("cadastro de custos por performance", () => {
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("finance_end_performance_cost", { _cost_id: "cost", _end_from: "2026-12-01" }));
   });
 
+  it("exclui somente um custo encerrado e somente após a confirmação", async () => {
+    mocks.costs = [
+      { id: "active", name: "Serviço ativo", valid_to: null, updated_at: "2026-12-01", versions: [
+        { id: "active-version", monthly_amount: 1000, valid_from: "2026-01-01", targets: [{ performance_id: "community" }] },
+      ] },
+      { id: "ended", name: "Serviço encerrado", valid_to: "2026-11-01", updated_at: "2026-12-01", versions: [
+        { id: "ended-version", monthly_amount: 1000, valid_from: "2026-01-01", targets: [{ performance_id: "community" }] },
+      ] },
+    ];
+    open();
+    await screen.findByText("Serviço encerrado");
+    expect(screen.queryByRole("button", { name: "Excluir Serviço ativo" })).not.toBeInTheDocument();
+    expect(mocks.rpc.mock.calls.some(([name]) => name === "finance_delete_ended_performance_cost")).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Excluir Serviço encerrado" }));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("meses fechados não mudam");
+    expect(mocks.rpc.mock.calls.some(([name]) => name === "finance_delete_ended_performance_cost")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Excluir custo" }));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("finance_delete_ended_performance_cost", { _cost_id: "ended" }));
+  });
+
+  it("não oferece excluir um custo encerrado para quem só consulta", async () => {
+    mocks.costs = [{ id: "ended", name: "Serviço encerrado", valid_to: "2026-11-01", updated_at: "2026-12-01", versions: [] }];
+    open(false);
+    await screen.findByText("Serviço encerrado");
+    expect(screen.queryByRole("button", { name: "Excluir Serviço encerrado" })).not.toBeInTheDocument();
+  });
+
   it("não oferece escrita para quem só consulta", async () => {
     open(false);
     await screen.findByText("Nenhum custo por performance cadastrado");

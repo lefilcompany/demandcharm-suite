@@ -988,6 +988,13 @@
       "when": 1797506167162,
       "tag": "0140_performance_cost_optional_recurrence",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1797506403027,
+      "tag": "0141_delete_ended_performance_cost",
+      "breakpoints": true
     }
   ]
 }

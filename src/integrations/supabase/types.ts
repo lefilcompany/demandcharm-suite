@@ -6752,6 +6752,10 @@ export type Database = {
         Args: { _contract_id: string }
         Returns: number
       }
+      finance_delete_ended_performance_cost: {
+        Args: { _cost_id: string }
+        Returns: undefined
+      }
       finance_end_performance_cost: {
         Args: { _cost_id: string; _end_from: string }
         Returns: undefined
