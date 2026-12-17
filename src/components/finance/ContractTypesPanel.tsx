@@ -44,7 +44,7 @@ export function ContractTypesPanel({ teamId, canEdit }: { teamId: string; canEdi
   const addVersion = async (typeId: string) => {
     const m = parse(pct);
     if (!(m >= 0 && m < 1) || !pct) return toast({ title: "Use uma meta entre 0 e 99,99%.", variant: "destructive" });
-    const { error } = await supabase.from("finance_contract_type_targets").insert({ team_id: teamId, contract_type_id: typeId, margin_target: m, valid_from: `${from}-01`, created_by: user!.id });
+    const { error } = await supabase.from("finance_contract_type_targets").upsert({ team_id: teamId, contract_type_id: typeId, margin_target: m, valid_from: `${from}-01`, created_by: user!.id }, { onConflict: "contract_type_id,valid_from" }); // mesmo mês: substitui a meta anterior
     if (error) return toast({ title: closedMsg(error), variant: "destructive" });
     setPct(""); setVersionFor(null); refresh();
   };

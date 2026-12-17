@@ -42,7 +42,7 @@ export function ProjectMarginTarget({ projectId, teamId, canEdit }: { projectId:
     e.preventDefault();
     const m = Number(pct.replace(",", ".")) / 100;
     if (!pct || !(m >= 0 && m < 1)) return toast({ title: "Use uma meta entre 0 e 99,99%.", variant: "destructive" });
-    const { error } = await supabase.from("finance_project_targets").insert({ team_id: teamId!, project_id: projectId, margin_target: m, valid_from: `${from}-01`, reason: reason.trim() || null, created_by: user!.id });
+    const { error } = await supabase.from("finance_project_targets").upsert({ team_id: teamId!, project_id: projectId, margin_target: m, valid_from: `${from}-01`, reason: reason.trim() || null, created_by: user!.id }, { onConflict: "project_id,valid_from" }); // mesmo mês: substitui a meta anterior
     if (error) return toast({ title: closedMsg(error), variant: "destructive" });
     setPct(""); setReason(""); refresh();
   };

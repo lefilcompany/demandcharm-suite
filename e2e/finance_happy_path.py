@@ -794,6 +794,11 @@ async def step_target(run: Run):
     await expect(sec).to_contain_text(pct(before["margin_target"]))
     source_before = {"preset": "Perfil copiado", "team": "Padrão da equipe", "contract_type": "Tipo:", "project": "Ajuste do projeto"}[before["target_source"]]
     rep.check(source_before in plain(await sec.inner_text()), f"antes do ajuste a meta é {pct(before['margin_target'])} ({source_before})", plain(await sec.inner_text())[:160], "tela")
+    # Primeiro um valor provisório; depois a meta é alterada no mesmo mês (antes isso falhava na unicidade projeto+mês).
+    interim = TARGET + D("0.05")
+    await sec.get_by_label("Ajuste de meta %").fill(f"{interim * 100:.0f}")
+    await sec.get_by_role("button", name="Salvar ajuste", exact=True).click()
+    await expect(sec.get_by_text(pct(interim), exact=True).first).to_be_visible()
     await sec.get_by_label("Ajuste de meta %").fill(f"{TARGET * 100:.0f}")
     await expect(sec.get_by_label("Vigência do ajuste")).to_have_value(run.m0.isoformat()[:7])
     await sec.get_by_label("Motivo do ajuste").fill(f"{run.tag} meta")
@@ -801,7 +806,7 @@ async def step_target(run: Run):
     await expect(sec).to_contain_text(re.compile(r"Origem:\s*Ajuste do projeto"))
     await expect(sec.get_by_text(pct(TARGET), exact=True).first).to_be_visible()
     rows = api.rows("finance_project_targets", f"project_id=eq.{pid}&select=id,margin_target,valid_from,reason&order=id")
-    rep.check(len(rows) == 1 and D(rows[0]["margin_target"]) == TARGET and rows[0]["valid_from"] == run.m0.isoformat(), "ajuste de meta gravado para o projeto a partir do mês", str(rows), "gravação")
+    rep.check(len(rows) == 1 and D(rows[0]["margin_target"]) == TARGET and rows[0]["valid_from"] == run.m0.isoformat(), "alterar a meta no mesmo mês substitui o ajuste anterior (uma linha só, com o valor novo)", str(rows), "gravação")
     run.save(target_id=rows[0]["id"])
     await run.shot("10_meta")
     run.verify("meta configurada")
