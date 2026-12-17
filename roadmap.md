@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Custos por performance (17/12/2026)
-- [ ] Adicionar switch de recorrência/rateio, respeitando a escolha do usuário para o comportamento quando desligado, com testes e conferência no navegador.
+- [x] Switch Custo recorrente: desligado cobra somente no mês inicial da vigência; ligado repete até alteração/encerramento. 363 testes financeiros passaram; conferido salvamento real, edição, meses seguintes, preservação da vigência anterior e celular. Custo temporário removido; nenhum custo real alterado.
 - [x] Cadastro mensal versionado, com pelo menos uma performance, alteração, encerramento, permissões e auditoria.
 - [x] Rateio igual entre performances e por dias ativos nos projetos, incluindo pró-bono; resíduos e valores não distribuídos reconciliados.
 - [x] Nova sub-aba em Custos com lista, formulário e conferência da distribuição; cabeçalho móvel ajustado.

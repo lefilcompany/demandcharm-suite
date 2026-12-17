@@ -64,6 +64,25 @@ describe("custos por performance", () => {
     expect(performanceCostVersion(versions, "2026-06", "2026-05-01")).toBeNull();
   });
 
+  it("desligado conta somente no mês inicial sem voltar à versão anterior", () => {
+    const versions = [
+      { valid_from: "2026-01-01", monthly_amount: 1000, recurring: true },
+      { valid_from: "2026-03-01", monthly_amount: 1200, recurring: false },
+    ];
+    expect(performanceCostVersion(versions, "2026-02")?.monthly_amount).toBe(1000);
+    expect(performanceCostVersion(versions, "2026-03")?.monthly_amount).toBe(1200);
+    expect(performanceCostVersion(versions, "2026-04")).toBeNull();
+    expect(performanceCostVersion(versions, "2026-05")).toBeNull();
+  });
+
+  it("ligado repete mensalmente até alteração ou encerramento", () => {
+    const versions = [{ valid_from: "2026-03-01", monthly_amount: 1200, recurring: true }];
+    expect(performanceCostVersion(versions, "2026-02")).toBeNull();
+    expect(performanceCostVersion(versions, "2026-03")?.monthly_amount).toBe(1200);
+    expect(performanceCostVersion(versions, "2026-04")?.monthly_amount).toBe(1200);
+    expect(performanceCostVersion(versions, "2026-05", "2026-04-01")).toBeNull();
+  });
+
   it("recusa um custo sem nenhuma performance", () => {
     expect(() => splitPerformanceCost({ id: "cost", name: "Inválido", monthlyAmount: 100, performances: [] })).toThrow("PERFORMANCE_REQUIRED");
   });

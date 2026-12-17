@@ -25,6 +25,7 @@ function open(canEdit = true) {
 }
 
 beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.clearAllMocks();
   mocks.costs = [];
   mocks.rpc.mockImplementation(async (name: string) => name === "get_performance_cost_share"
@@ -40,7 +41,7 @@ describe("cadastro de custos por performance", () => {
     fireEvent.change(screen.getByLabelText("Valor mensal"), { target: { value: "120000" } });
     fireEvent.click(screen.getByRole("button", { name: "Cadastrar custo" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Selecione pelo menos uma performance");
-    expect(mocks.rpc.mock.calls.some(([name]) => name === "finance_save_performance_cost")).toBe(false);
+    expect(mocks.rpc.mock.calls.some(([name]) => name === "finance_save_performance_cost_recurrence")).toBe(false);
   });
 
   it("salva valor, mês inicial e performances escolhidas", async () => {
@@ -51,10 +52,34 @@ describe("cadastro de custos por performance", () => {
     fireEvent.click(screen.getByLabelText("Comunidade"));
     fireEvent.click(screen.getByLabelText("Conteúdo"));
     fireEvent.click(screen.getByRole("button", { name: "Cadastrar custo" }));
-    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("finance_save_performance_cost", {
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("finance_save_performance_cost_recurrence", {
       _cost_id: null, _team_id: "team", _name: "Licenças", _monthly_amount: 1200,
-      _valid_from: "2026-12-01", _performance_ids: ["community", "content"],
+      _valid_from: "2026-12-01", _performance_ids: ["community", "content"], _recurring: true,
     }));
+  });
+
+  it("desliga a recorrência e salva cobrança somente no mês de início", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Novo custo" }));
+    fireEvent.change(screen.getByLabelText("Nome do custo"), { target: { value: "Serviço único" } });
+    fireEvent.click(screen.getByRole("switch", { name: "Custo recorrente" }));
+    fireEvent.change(screen.getByLabelText("Valor único"), { target: { value: "120000" } });
+    fireEvent.click(screen.getByLabelText("Comunidade"));
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar custo" }));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("finance_save_performance_cost_recurrence", expect.objectContaining({
+      _monthly_amount: 1200, _valid_from: "2026-12-01", _recurring: false,
+    })));
+  });
+
+  it("abre a edição com a recorrência já salva desligada", async () => {
+    mocks.costs = [{ id: "cost", name: "Serviço único", valid_to: null, updated_at: "2026-12-01", versions: [
+      { id: "version", monthly_amount: 1000, valid_from: "2026-12-01", recurring: false, targets: [{ performance_id: "community" }] },
+    ] }];
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Alterar" }));
+    expect(screen.getByRole("switch", { name: "Custo recorrente" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar nova vigência" }));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("finance_save_performance_cost_recurrence", expect.objectContaining({ _recurring: false })));
   });
 
   it("cria uma nova vigência e permite encerrar um custo existente", async () => {
@@ -64,7 +89,7 @@ describe("cadastro de custos por performance", () => {
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Alterar" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar nova vigência" }));
-    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("finance_save_performance_cost", expect.objectContaining({ _cost_id: "cost", _valid_from: "2026-12-01", _performance_ids: ["community"] })));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("finance_save_performance_cost_recurrence", expect.objectContaining({ _cost_id: "cost", _valid_from: "2026-12-01", _performance_ids: ["community"] })));
     fireEvent.click(screen.getByRole("button", { name: "Encerrar" }));
     fireEvent.click(screen.getByRole("button", { name: "Encerrar custo" }));
     await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("finance_end_performance_cost", { _cost_id: "cost", _end_from: "2026-12-01" }));

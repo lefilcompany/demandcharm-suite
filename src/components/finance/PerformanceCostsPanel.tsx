@@ -11,13 +11,14 @@ import { Button } from "@/components/ui/button";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { OpsLabel } from "@/components/ops/OpsParts";
 import { formatBRL } from "@/lib/finance/engine";
 import { performanceCostVersion } from "@/lib/finance/performanceCostShare";
 
 interface CostTarget { performance_id: string }
-interface CostVersion { id: string; monthly_amount: number | string; valid_from: string; targets: CostTarget[] }
+interface CostVersion { id: string; monthly_amount: number | string; valid_from: string; recurring?: boolean; targets: CostTarget[] }
 interface PerformanceCost {
   id: string;
   name: string;
@@ -65,6 +66,7 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [validFrom, setValidFrom] = useState(month);
+  const [recurring, setRecurring] = useState(true);
   const [selected, setSelected] = useState<string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [ending, setEnding] = useState<PerformanceCost | null>(null);
@@ -75,7 +77,7 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
     enabled: !!teamId && !!user,
     queryFn: async () => {
       const { data, error } = await supabase.from("finance_performance_costs")
-        .select("id,name,valid_to,updated_at,versions:finance_performance_cost_versions(id,monthly_amount,valid_from,targets:finance_performance_cost_targets(performance_id))")
+        .select("id,name,valid_to,updated_at,versions:finance_performance_cost_versions(id,monthly_amount,valid_from,recurring,targets:finance_performance_cost_targets(performance_id))")
         .eq("team_id", teamId).order("name");
       if (error) throw error;
       return ((data ?? []) as any[]).map((cost) => ({
@@ -95,13 +97,14 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
   });
 
   const save = useFinanceMutation(async () => {
-    const { error } = await supabase.rpc("finance_save_performance_cost", {
+    const { error } = await supabase.rpc("finance_save_performance_cost_recurrence", {
       _cost_id: editing?.id ?? null,
       _team_id: teamId,
       _name: name.trim(),
       _monthly_amount: Number(amount),
       _valid_from: `${validFrom}-01`,
       _performance_ids: selected,
+      _recurring: recurring,
     });
     if (error) throw error;
   });
@@ -117,17 +120,17 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
     setParams((previous) => { const p = new URLSearchParams(previous); p.set("mesPerformance", next); return p; }, { replace: true });
   };
   const openNew = () => {
-    setEditing(null); setName(""); setAmount(""); setValidFrom(month); setSelected([]); setFormError(null); setFormOpen(true);
+    setEditing(null); setName(""); setAmount(""); setValidFrom(month); setSelected([]); setRecurring(true); setFormError(null); setFormOpen(true);
   };
   const openEdit = (cost: PerformanceCost) => {
     const version = performanceCostVersion<CostVersion>(cost.versions, month, cost.valid_to) ?? latestVersion(cost);
     setEditing(cost); setName(cost.name); setAmount(version ? String(version.monthly_amount) : "");
-    setValidFrom(month); setSelected(version?.targets.map((target) => target.performance_id) ?? []); setFormError(null); setFormOpen(true);
+    setValidFrom(month); setRecurring(version?.recurring !== false); setSelected(version?.targets.map((target) => target.performance_id) ?? []); setFormError(null); setFormOpen(true);
   };
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (!name.trim()) return setFormError("Informe um nome para identificar o custo.");
-    if (amount === "" || !Number.isFinite(Number(amount)) || Number(amount) < 0) return setFormError("Informe um valor mensal válido.");
+    if (amount === "" || !Number.isFinite(Number(amount)) || Number(amount) < 0) return setFormError("Informe um valor válido.");
     if (!validMonth(validFrom)) return setFormError("Informe o mês de início.");
     if (!selected.length) return setFormError("Selecione pelo menos uma performance.");
     setFormError(null);
@@ -193,6 +196,7 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
                 <div className="min-w-0 flex-1">
                   <h4 className="text-sm font-semibold break-words">{cost.name}</h4>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">{names.map((label, index) => <span key={`${label}-${index}`} className="rounded-full bg-muted px-2.5 py-1 text-xs">{label}</span>)}</div>
+                  <p className="mt-2 text-xs font-medium text-primary">{shown?.recurring === false ? `Somente ${monthLabel(shown.valid_from.substring(0, 7))}` : "Mensal recorrente"}</p>
                   <p className="mt-2 text-xs text-muted-foreground">Início {firstMonth ? monthLabel(firstMonth) : "—"}{cost.valid_to ? ` · vale até ${monthLabel(cost.valid_to.substring(0, 7))}` : " · sem encerramento"}</p>
                 </div>
                 <div className="text-right">
@@ -248,8 +252,15 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
           <form id="performance-cost-form" className="space-y-4" onSubmit={submit}>
             <div className="space-y-1.5"><label htmlFor="performance-cost-name" className="text-sm font-medium">Nome do custo</label><Input id="performance-cost-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} placeholder="Ex.: Licenças de design" /></div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5"><label htmlFor="performance-cost-amount" className="text-sm font-medium">Valor mensal</label><CurrencyInput id="performance-cost-amount" value={amount} onValueChange={setAmount} /></div>
+              <div className="space-y-1.5"><label htmlFor="performance-cost-amount" className="text-sm font-medium">{recurring ? "Valor mensal" : "Valor único"}</label><CurrencyInput id="performance-cost-amount" value={amount} onValueChange={setAmount} /></div>
               <div className="space-y-1.5"><label htmlFor="performance-cost-start" className="text-sm font-medium">{editing ? "Nova vigência a partir de" : "Mês de início"}</label><Input id="performance-cost-start" type="month" value={validFrom} onChange={(event) => setValidFrom(event.target.value)} /></div>
+            </div>
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-primary/20 bg-primary/5 p-4">
+              <div className="space-y-1">
+                <label htmlFor="performance-cost-recurring" className="cursor-pointer text-sm font-semibold">Custo recorrente</label>
+                <p id="performance-cost-recurring-hint" className="text-xs text-muted-foreground">{recurring ? "Conta todo mês a partir do início, até nova vigência ou encerramento." : "Conta somente no mês de início desta vigência. Não se repete nos meses seguintes."}</p>
+              </div>
+              <Switch id="performance-cost-recurring" aria-describedby="performance-cost-recurring-hint" checked={recurring} onCheckedChange={setRecurring} disabled={save.isPending} />
             </div>
             <fieldset className="space-y-2"><legend className="text-sm font-medium">Performances que recebem o custo</legend>
               <div className="grid gap-2 sm:grid-cols-2">{(performances.data ?? []).map((performance) => <label key={performance.id} htmlFor={`performance-${performance.id}`} className="flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm hover:bg-muted/50">

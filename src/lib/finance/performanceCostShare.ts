@@ -97,14 +97,16 @@ export function splitPerformanceCost(cost: PerformanceCostInput): PerformanceCos
   };
 }
 
-export interface PerformanceCostVersionInput { valid_from: string; monthly_amount: number | string }
+export interface PerformanceCostVersionInput { valid_from: string; monthly_amount: number | string; recurring?: boolean }
 
 /** Latest version in force in YYYY-MM; an ended cost never falls back to an older version. */
 export function performanceCostVersion<T extends PerformanceCostVersionInput>(versions: T[], month: string, validTo?: string | null): T | null {
   const competence = month.substring(0, 7);
   if (validTo && validTo.substring(0, 7) < competence) return null;
-  return [...versions]
+  const version = [...versions]
     .filter((version) => version.valid_from.substring(0, 7) <= competence)
     .sort((a, b) => a.valid_from.localeCompare(b.valid_from))
     .pop() ?? null;
+  if (version?.recurring === false && version.valid_from.substring(0, 7) !== competence) return null;
+  return version;
 }

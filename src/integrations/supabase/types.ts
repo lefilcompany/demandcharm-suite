@@ -2831,6 +2831,7 @@ export type Database = {
           created_by: string | null
           id: string
           monthly_amount: number
+          recurring: boolean
           updated_at: string
           updated_by: string | null
           valid_from: string
@@ -2842,6 +2843,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           monthly_amount: number
+          recurring?: boolean
           updated_at?: string
           updated_by?: string | null
           valid_from: string
@@ -2852,6 +2854,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           monthly_amount?: number
+          recurring?: boolean
           updated_at?: string
           updated_by?: string | null
           valid_from?: string
@@ -6813,6 +6816,18 @@ export type Database = {
           _monthly_amount: number
           _name: string
           _performance_ids: string[]
+          _team_id: string
+          _valid_from: string
+        }
+        Returns: string
+      }
+      finance_save_performance_cost_recurrence: {
+        Args: {
+          _cost_id: string
+          _monthly_amount: number
+          _name: string
+          _performance_ids: string[]
+          _recurring: boolean
           _team_id: string
           _valid_from: string
         }
