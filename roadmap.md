@@ -7,7 +7,7 @@
 - [x] Virada do mês: das 21h à meia-noite do último dia as telas do financeiro abriam no mês seguinte; agora seguem o mês de São Paulo, com simulação no roteiro.
 - [x] Painel por quadro (Sumário filtrado por quadro, exportação e fechamento): meta de margem em vigor em vez de 40% fixo e faturamento de projeto com financeiro desligado fora dos totais (LeFil 2026: R$ 471.660,00 — RDF R$ 303.360 e ENXOVAL R$ 168.300); o roteiro confere quadro×mês a cada passo.
 - [x] Excluir projeto remove o aviso "Novo projeto criado" que apontava para ele.
-- [ ] Painel por quadro da LeFil leva de 5 a 6 s para 12 meses e às vezes passa do limite de 8 s (erro "Os quadros autorizados não puderam ser carregados"); já acontecia antes das correções. Medir e acelerar o cálculo por quadro sem mudar os números.
+- [x] Erro 500 no Painel Financeiro (17/12/2026): a divisão dos custos por performance era refeita para cada projeto×mês e passava do limite de 8 s no ano inteiro; agora é calculada uma vez por mês (LeFil, 12 meses: Por projeto 7,5 s → 1,5 s; por quadro 8 s+ → 1,6 s), com os mesmos números.
 - [ ] Roteiro: cenário de ligar e desligar o controle financeiro do projeto de teste (faturamento sai e volta de todos os totais, inclusive por quadro), restaurando o destino das horas do quadro.
 - [ ] Painel por quadro: imposto somado sem arredondar por projeto e mês (na LeFil, R$ 0,08 de diferença em 2026 frente à soma dos projetos); decidir em qual quadro fica o centavo quando o projeto tem vários quadros.
 

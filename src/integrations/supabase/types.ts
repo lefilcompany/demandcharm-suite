@@ -6363,6 +6363,7 @@ export type Database = {
       _finance_project_month: {
         Args: {
           _competence: string
+          _perf?: Json
           _project_id: string
           _share?: Json
           _staff?: Json
@@ -6372,6 +6373,7 @@ export type Database = {
       _finance_project_month_live: {
         Args: {
           _competence: string
+          _perf_in?: Json
           _project_id: string
           _share_in?: Json
           _staff_in?: Json
