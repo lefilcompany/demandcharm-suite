@@ -123,7 +123,7 @@ export function FinanceOffRevenueNotice({ teamId, from, to, className }: { teamI
     <FinanceNotice tone="warn" className={className}
       action={<AttentionProjectsDialog projects={off.map((p) => ({ id: p.project_id, name: p.name, financeOff: true, clientName: p.client_name }))} teamId={teamId} />}>
       <strong>{off.length} {off.length === 1 ? "projeto com faturamento está" : "projetos com faturamento estão"} com o controle financeiro desligado.</strong>{" "}
-      {off.length === 1 ? "Ele não recebe" : "Eles não recebem"} rateio nem {off.length === 1 ? "entra" : "entram"} nestes números:
+      {off.length === 1 ? "Ele não recebe" : "Eles não recebem"} rateio, e {off.length === 1 ? "seu faturamento fica" : "seus faturamentos ficam"} fora de todos os totais e indicadores:
       <ul className="mt-1 space-y-0.5">
         {off.map((p) => {
           const cents = revenue.data?.get(p.project_id);

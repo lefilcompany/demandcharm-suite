@@ -1,5 +1,10 @@
 # Roadmap
 
+## Faturamento com financeiro desligado (17/12/2026)
+- [x] Receita de projeto desligado fora do Sumário, faturamento geral e demais totais; lançamentos preservados e valores somente no aviso próprio, inclusive legado identificado pelo quadro.
+- [x] Conferido com Kélven em 2026: R$ 1.592.796,88 e 75 notas elegíveis; RDF (R$ 303.360) e ENXOVAL (R$ 168.300) fora das somas e presentes no aviso; 24 parcelas, R$ 527.760 no contrato inteiro, intactas.
+- [x] Ensaio isolado de ativar/desativar e fechar dois meses: receita direta e legada sai e volta sem duplicar; fotografias congeladas; equipe temporária removida. Nenhum projeto real foi ativado ou fechado.
+
 ## Vinculação entre quadros e projetos (17/12/2026)
 - [x] Mapa Quadros e projetos (Projetos e Painel Financeiro › Por projeto) por projeto e por quadro, com busca por projeto, cliente ou quadro, sugestões confirmadas, selo de nome parecido e de vínculo a conferir, e conferência das horas por destino. Filtro e selo "Sem quadro" em Projetos, na lista do financeiro e na tela do projeto.
 - [x] Conferido na tela com Kélven: 42 quadros = 25 sem projeto + 4 compartilhados + 13 em um projeto; 3 projetos sem quadro; sugestões para Porto Digital e OFB, nenhuma para VARZEA; 16.317,4 h = 13.028,9 em projetos + 820 aguardando destino + 2.468,6 em quadros sem projeto. Nenhum vínculo criado.

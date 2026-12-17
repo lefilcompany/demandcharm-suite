@@ -21,9 +21,10 @@ interface Summary {
 const notesLabel = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "nota lançada" : "notas lançadas"}`;
 
 /**
- * Faturamento geral da equipe no período: a soma das notas lançadas em todos os projetos (pró-bono fora).
- * Faturamento antigo lançado sem projeto aparece numa linha separada ("Sem projeto"), para que o total nunca
- * conte nada duas vezes. A conferência compara essas notas com o resultado dos projetos, projeto a projeto.
+ * Faturamento geral da equipe no período: notas de projetos com o financeiro ligado (pró-bono fora).
+ * Projetos desligados ficam somente no aviso próprio. Faturamento antigo sem projeto aparece na linha
+ * "Sem projeto", para que o total nunca conte nada duas vezes. A conferência compara as notas elegíveis
+ * com o resultado dos projetos, projeto a projeto.
  */
 export function TeamRevenueTotal({ teamId, from, to }: { teamId: string | null; from: string; to: string }) {
   const { user } = useAuth();
@@ -86,7 +87,7 @@ export function TeamRevenueTotal({ teamId, from, to }: { teamId: string | null; 
                     <span className="block text-[11px] leading-tight text-muted-foreground tabular-nums">
                       {[r.entries != null ? `${Number(r.entries)} ${Number(r.entries) === 1 ? "nota" : "notas"}` : null,
                         r.tax != null ? `impostos ${formatBRL(Number(r.tax))}` : null,
-                        outside ? (r.project_id ? "fora do resultado · controle financeiro desligado" : "fora do resultado · sem projeto") : null].filter(Boolean).join(" · ")}
+                        outside ? "fora do resultado · sem projeto" : null].filter(Boolean).join(" · ")}
                     </span>
                   )}
                 </span>
@@ -133,7 +134,7 @@ function NotesCheckNote({ check: c }: { check: NotesCheck }) {
       )}
       {c.outside.length > 0 && (
         <p className="pl-5 text-muted-foreground">
-          <span className="tabular-nums">{formatBRL(c.outsideGross)}</span> {c.outside.length === 1 ? "fica" : "ficam"} fora do resultado dos projetos: {c.outside.map((o) => o.name).join(", ")} ({c.outside.some((o) => !o.id) ? "sem projeto ou com o controle financeiro desligado" : "controle financeiro desligado"}).
+          <span className="tabular-nums">{formatBRL(c.outsideGross)}</span> sem projeto {c.outside.length === 1 ? "fica" : "ficam"} fora do resultado dos projetos: {c.outside.map((o) => o.name).join(", ")}. Projetos com o financeiro desligado aparecem somente no aviso próprio.
         </p>
       )}
       {closed.length > 0 && (

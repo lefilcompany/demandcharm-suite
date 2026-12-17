@@ -1009,6 +1009,13 @@
       "when": 1797508267887,
       "tag": "0143_team_board_project_map",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1797509288543,
+      "tag": "0144_finance_off_revenue_outside_totals",
+      "breakpoints": true
     }
   ]
 }

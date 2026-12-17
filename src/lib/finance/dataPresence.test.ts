@@ -85,14 +85,14 @@ describe("conferência notas × resultado dos projetos", () => {
     expect([c.insideGross, c.insideTax, c.panelGross, c.panelTax, c.entries]).toEqual([25000, 5250, 25000, 5250, 2]);
   });
 
-  it("nota de projeto com controle financeiro desligado fica fora do resultado, sem contar como diferença", () => {
+  it("nota sem projeto fica separada, sem contar como diferença de um projeto ativo", () => {
     const c = notesCheck(
       { gross: 40000, tax: 8400, entries: 3, projects: [
         { project_id: "p1", name: "A", gross: 10000, tax: 2100, entries: 1, finance_enabled: true },
-        { project_id: "off", name: "Desligado", gross: 30000, tax: 6300, entries: 2, finance_enabled: false }] },
+        { project_id: null, name: "Sem projeto", gross: 30000, tax: 6300, entries: 2, finance_enabled: false }] },
       [{ project_id: "p1", name: "A", months: months(10000, 2100) }]);
     expect(c.ok).toBe(true);
-    expect(c.outside).toEqual([{ id: "off", name: "Desligado", gross: 30000, entries: 2 }]);
+    expect(c.outside).toEqual([{ id: null, name: "Sem projeto", gross: 30000, entries: 2 }]);
     expect(c.outsideGross).toBe(30000);
     expect(c.insideGross + c.outsideGross).toBe(c.notesGross);
   });

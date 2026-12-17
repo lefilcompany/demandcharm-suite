@@ -14,7 +14,10 @@ const state = vi.hoisted(() => ({
   loadPerformances: vi.fn(),
 }));
 
-vi.mock("react-router-dom", () => ({ useNavigate: () => state.navigate }));
+vi.mock("react-router-dom", () => ({
+  useNavigate: () => state.navigate,
+  useSearchParams: () => [new URLSearchParams(), vi.fn()],
+}));
 vi.mock("@/contexts/TeamContext", () => ({ useSelectedTeam: () => ({ selectedTeamId: state.teamId }) }));
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { id: state.userId } }) }));
 vi.mock("@/hooks/useModuleAccess", () => ({ useModuleAccess: () => ({ data: state.access, isError: state.accessError }) }));

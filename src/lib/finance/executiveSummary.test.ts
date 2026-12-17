@@ -15,7 +15,7 @@ describe("executive summary 1.0-12", () => {
     expect(r.dre.values.directResult).toBe(1200); expect(r.dre.values.managerialResult).toBe(1000);
     expect(r.operation.result).toBe(1000);
   });
-  it("outside revenue is added only to operation, not projects or performances", () => {
+  it("revenue without a project is added only to operation, never to projects or performances", () => {
     const r = executiveSummary([project], perfs, [outside]);
     expect(r.projectsResult.gross).toBe(1000); expect(r.check.total.gross).toBe(1000);
     expect(r.operation.gross).toBe(1200); expect(r.operation.result).toBe(610);

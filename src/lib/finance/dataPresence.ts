@@ -111,8 +111,9 @@ export const projectNames = (list: PresenceProject[], max = 6) =>
   list.length <= max ? list.map((p) => p.name).join(", ") : `${list.slice(0, max).map((p) => p.name).join(", ")} e mais ${list.length - max}`;
 
 // ---- Conferência "notas × resultado dos projetos" ----
-// `notes` vem de get_team_revenue_summary_range (soma direta dos lançamentos, sem pró-bono); `projects` são os meses do
-// resultado (get_team_projects_finance). Cada nota tem de aparecer uma única vez: no resultado de um projeto ou fora dele.
+// `notes` vem de get_team_revenue_summary_range (só projetos com financeiro ligado, sem pró-bono); `projects` são os meses
+// do resultado (get_team_projects_finance). Cada nota elegível aparece uma única vez: em um projeto ou em "Sem projeto".
+// Receita de projeto desligado não chega a esta conferência: fica somente no aviso específico, fora de todos os totais.
 
 export interface NotesProject { project_id: string | null; name: string; gross: number | string; tax?: number | string | null; entries?: number | string | null; finance_enabled?: boolean | null }
 export interface NotesSummary { gross: number | string; tax: number | string; entries?: number | string | null; projects?: NotesProject[] | null }
@@ -123,7 +124,7 @@ export interface NotesCheck {
   /** notes of projects that are in the results */
   insideGross: number; insideTax: number | null;
   panelGross: number; panelTax: number;
-  /** notes of projects with financial control off, or without a project */
+  /** notes without a project; projects with financial control off are excluded by the summary RPC */
   outside: { id: string | null; name: string; gross: number; entries: number | null }[];
   outsideGross: number;
   diffs: NotesDiff[];
