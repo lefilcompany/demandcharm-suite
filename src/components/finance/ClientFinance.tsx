@@ -21,7 +21,7 @@ const compact = (v: number) => new Intl.NumberFormat("pt-BR", { notation: "compa
 const tone = (v: number) => (v > 0 ? "text-success" : v < 0 ? "text-destructive" : "text-muted-foreground");
 const num = "px-3 py-2.5 text-right tabular-nums whitespace-nowrap";
 const cost = (r: ClientGroup["r"]) => r.totalCost + r.tax;
-const indirect = (r: ClientGroup["r"]) => (Math.round(r.totals.fixed * 100) + Math.round(r.totals.operational * 100) + Math.round(r.totals.admin * 100)) / 100;
+const indirect = (r: ClientGroup["r"]) => (Math.round(r.totals.fixed * 100) + Math.round(r.totals.operational * 100) + Math.round(r.totals.admin * 100) + Math.round(r.totals.performance * 100)) / 100;
 /** Rateio: valor ou a situação quando não há valor (não configurado / não se aplica). */
 function AllocCell({ r, months }: { r: ClientGroup["r"]; months: AllocMonthInput[] }) {
   const text = allocValueText(allocSummary(months));

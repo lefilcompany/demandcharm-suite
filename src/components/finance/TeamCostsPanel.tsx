@@ -174,7 +174,7 @@ export function TeamCostsPanel({ teamId, canEdit }: { teamId: string; canEdit: b
       } : undefined} />
 
       <p className="flex items-start gap-2 rounded-xl border bg-muted/40 p-3 text-xs text-muted-foreground"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        O custo das pessoas (RH) entra pelas horas gastas em cada projeto, usando a hora/homem. Marketing e comercial não entram nos custos dos projetos. Cada projeto recebe pelos dias em que esteve ativo no mês; projetos pró-bono ficam fora. Meses fechados não mudam.</p>
+        O custo das pessoas (RH) entra pelas horas gastas em cada projeto, usando a hora/homem. Marketing e comercial não entram nos custos dos projetos. Cada projeto recebe pelos dias em que esteve ativo no mês; pró-bono fica fora somente deste rateio geral e participa dos custos direcionados à performance. Meses fechados não mudam.</p>
     </div>
   );
 }

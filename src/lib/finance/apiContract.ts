@@ -1,6 +1,6 @@
 // Contract v1 of the external finance API (Edge finance-api-v1). Used by the mock consumer and tests.
 export const V1_NUMERIC_FIELDS = [
-  "gross", "tax", "variable_costs", "direct_expenses", "alloc_fixed", "alloc_operational", "alloc_admin",
+  "gross", "tax", "variable_costs", "direct_expenses", "alloc_fixed", "alloc_operational", "alloc_admin", "alloc_performance",
   "team_cost", "hours", "hours_without_cost", "tax_rate", "variable_rate", "margin_target",
 ] as const;
 

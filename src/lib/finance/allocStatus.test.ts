@@ -48,6 +48,14 @@ describe("demanda 07 — situação do rateio indireto", () => {
     expect(allocNote(s)).toBe("Pró-bono não recebe rateio");
   });
 
+  it("pró-bono com custo de performance mostra o valor e diferencia o rateio geral", () => {
+    const s = allocSummary([m("2026-12-01", "not_applicable", 0, { alloc_reason: "pro_bono", is_pro_bono: true, alloc_performance: 200, performance_active_days: 15, days_in_month: 30 })]);
+    expect(s.total).toBe(200);
+    expect(allocValueText(s)).toBeNull();
+    expect(allocNote(s)).toContain("Pró-bono não recebe custos gerais; custos da performance entram no rateio");
+    expect(allocNote(s)).toContain("Proporcional a 15 de 30 dias ativos");
+  });
+
   it("vários projetos no mesmo mês contam o mês uma vez", () => {
     const s = allocSummary([m("2026-03-01", "not_configured"), m("2026-03-01", "not_configured"), m("2026-03-01", "not_applicable", 0, { alloc_reason: "pro_bono" })]);
     expect(allocGapBadge(s)).toBe("sem rateio em 1 mês");

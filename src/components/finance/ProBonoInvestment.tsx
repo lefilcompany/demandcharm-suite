@@ -26,7 +26,7 @@ function monthsBetween(from: string, to: string) {
 function Cells({ t }: { t: ProBonoTotals }) {
   return (<>
     <td className={num}>{formatBRL(t.dedicated)}</td><td className={num}>{formatBRL(t.shared)}</td>
-    <td className={num}>{formatBRL(t.otherDirect)}</td><td className={num}>{formatBRL(t.applicable)}</td>
+    <td className={num}>{formatBRL(t.otherDirect)}</td><td className={num}>{formatBRL(t.performance)}</td><td className={num}>{formatBRL(t.applicable)}</td>
     <td className={cn(num, "font-semibold")}>{formatBRL(t.investment)}</td>
   </>);
 }
@@ -88,13 +88,14 @@ export function ProBonoInvestment({ teamId, from, to }: { teamId: string | null;
     { label: "Investimento no período", value: formatBRL(r.total.investment), strong: true },
     { label: "Pessoal", value: formatBRL(r.total.dedicated + r.total.shared), hint: `Dedicado ${formatBRL(r.total.dedicated)} · compartilhado ${formatBRL(r.total.shared)}` },
     { label: "Outros custos diretos", value: formatBRL(r.total.otherDirect) },
-    { label: "Rateio aplicável", value: formatBRL(r.total.applicable) },
+    { label: "Custos da performance", value: formatBRL(r.total.performance), hint: "Rateio real recebido" },
+    { label: "Rateio geral aplicável", value: formatBRL(r.total.applicable) },
     { label: "Verba de marketing", value: r.budget > 0 ? formatBRL(r.budget) : "Não informada", hint: r.budget > 0 ? `Saldo ${formatBRL(r.balance)}` : undefined, tone: r.budget > 0 ? (r.balance < 0 ? "text-destructive" : "text-success") : "" },
   ];
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
         {cards.map((c) => (
           <div key={c.label} className={cn("rounded-xl border p-3", c.strong && "border-primary/30 bg-primary/5")}>
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{c.label}</p>
@@ -106,7 +107,7 @@ export function ProBonoInvestment({ teamId, from, to }: { teamId: string | null;
 
       <p className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        Rateio aplicável é a parte dos custos gerais da equipe que estes projetos receberiam se participassem da divisão, pelos dias ativos. Esse valor já está nos custos dos projetos comerciais e só é somado aqui, para mostrar o investimento completo. Nada entra como receita.
+        Custos da performance são o rateio real recebido por estes projetos. Rateio geral aplicável é a parte hipotética dos custos gerais que receberiam se participassem dessa divisão; já está nos projetos comerciais e só é somada aqui para mostrar o investimento completo. Nada entra como receita.
       </p>
 
       <div className="rounded-xl border p-3">
@@ -133,7 +134,8 @@ export function ProBonoInvestment({ teamId, from, to }: { teamId: string | null;
               <th className="px-3 py-2 text-right font-medium">Pessoal dedicado</th>
               <th className="px-3 py-2 text-right font-medium">Pessoal compartilhado</th>
               <th className="px-3 py-2 text-right font-medium">Outros custos diretos</th>
-              <th className="px-3 py-2 text-right font-medium">Rateio aplicável</th>
+              <th className="px-3 py-2 text-right font-medium">Custos da performance</th>
+              <th className="px-3 py-2 text-right font-medium">Rateio geral aplicável</th>
               <th className="px-3 py-2 text-right font-medium">Investimento</th>
             </tr>
           </thead>

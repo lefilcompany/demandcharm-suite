@@ -16,6 +16,10 @@ export interface ProjectMonth {
   alloc_fixed: number;
   alloc_operational: number;
   alloc_admin: number;
+  /** Custos direcionados à performance; ausente em fechamentos anteriores à funcionalidade. */
+  alloc_performance?: number | string | null;
+  alloc_performance_details?: PerformanceAllocationDetail[] | null;
+  performance_active_days?: number | null;
   team_cost: number;
   hours: number;
   hours_without_cost: number;
@@ -36,6 +40,21 @@ export interface ProjectMonth {
   adjustments?: ProjectAdjustment[];
 }
 
+export interface PerformanceAllocationDetail {
+  cost_id: string;
+  cost_name: string;
+  source_amount: number;
+  performance_id: string;
+  performance_name: string;
+  performance_amount: number;
+  project_id: string;
+  project_name: string;
+  days: number;
+  total_days: number;
+  amount: number;
+  competence?: string;
+}
+
 export interface ProjectAdjustment {
   id: string; board_id: string; board_name: string | null; target: string; amount: number;
   reason: string; author: string | null; created_at: string;
@@ -45,10 +64,10 @@ const cents = (v: number) => Math.round(v * 100) / 100;
 
 /** Sum months (cent-exact) into one input set; target = latest month's target. */
 export function sumMonths(months: ProjectMonth[]) {
-  const s = (k: keyof ProjectMonth) => cents(months.reduce((a, m) => a + Math.round(Number(m[k]) * 100), 0) / 100);
+  const s = (k: keyof ProjectMonth) => cents(months.reduce((a, m) => a + Math.round(Number(m[k] ?? 0) * 100), 0) / 100);
   return {
     gross: s("gross"), tax: s("tax"), variable: s("variable_costs"), direct: s("direct_expenses"),
-    fixed: s("alloc_fixed"), operational: s("alloc_operational"), admin: s("alloc_admin"),
+    fixed: s("alloc_fixed"), operational: s("alloc_operational"), admin: s("alloc_admin"), performance: s("alloc_performance"),
     teamCost: s("team_cost"), hours: s("hours"), hoursWithoutCost: s("hours_without_cost"),
     marginTarget: months.length ? Number(months[months.length - 1].margin_target) : 0.4,
   };
@@ -59,7 +78,7 @@ export function projectResult(months: ProjectMonth[], opts?: { proBono?: boolean
   const t = sumMonths(months);
   const r = computeFinance({
     gross: t.gross, tax: t.tax, teamCost: t.teamCost, directExpenses: cents(t.direct + t.variable),
-    fixedAlloc: t.fixed, operationalAlloc: t.operational, adminAlloc: t.admin, marginTarget: t.marginTarget, proBono: opts?.proBono,
+    fixedAlloc: t.fixed, operationalAlloc: t.operational, adminAlloc: t.admin, performanceAlloc: t.performance, marginTarget: t.marginTarget, proBono: opts?.proBono,
   });
   return { ...r, totals: t };
 }

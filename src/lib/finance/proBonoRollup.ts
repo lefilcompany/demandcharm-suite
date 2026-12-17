@@ -10,26 +10,27 @@ export interface ProBonoProjectInput {
   applicable: Record<string, number>; // competence YYYY-MM → rateio aplicável
   budget: number | null; reason: string | null; source: string | null;
 }
-export interface ProBonoTotals { dedicated: number; shared: number; otherDirect: number; applicable: number; investment: number }
+export interface ProBonoTotals { dedicated: number; shared: number; otherDirect: number; performance: number; applicable: number; investment: number }
 
 const c = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 const r = (cents: number) => cents / 100;
 
 export function projectTotals(p: ProBonoProjectInput): ProBonoTotals {
-  let ded = 0, team = 0, other = 0, app = 0;
+  let ded = 0, team = 0, other = 0, performance = 0, app = 0;
   for (const m of p.months) {
     ded += c(m.team_cost_dedicated); team += c(m.team_cost);
     other += c(m.direct_expenses) + c(m.variable_costs);
+    performance += c(m.alloc_performance);
     app += c(p.applicable[m.competence.substring(0, 7)]);
   }
-  return { dedicated: r(ded), shared: r(team - ded), otherDirect: r(other), applicable: r(app), investment: r(team + other + app) };
+  return { dedicated: r(ded), shared: r(team - ded), otherDirect: r(other), performance: r(performance), applicable: r(app), investment: r(team + other + performance + app) };
 }
 
 const add = (a: ProBonoTotals, b: ProBonoTotals): ProBonoTotals => ({
   dedicated: r(c(a.dedicated) + c(b.dedicated)), shared: r(c(a.shared) + c(b.shared)), otherDirect: r(c(a.otherDirect) + c(b.otherDirect)),
-  applicable: r(c(a.applicable) + c(b.applicable)), investment: r(c(a.investment) + c(b.investment)),
+  performance: r(c(a.performance) + c(b.performance)), applicable: r(c(a.applicable) + c(b.applicable)), investment: r(c(a.investment) + c(b.investment)),
 });
-export const ZERO: ProBonoTotals = { dedicated: 0, shared: 0, otherDirect: 0, applicable: 0, investment: 0 };
+export const ZERO: ProBonoTotals = { dedicated: 0, shared: 0, otherDirect: 0, performance: 0, applicable: 0, investment: 0 };
 
 export function rollupProBono(projects: ProBonoProjectInput[], perfs: PerfInfo[]) {
   const rows = projects.map((p) => {
@@ -56,7 +57,7 @@ export function cumulative(projects: ProBonoProjectInput[], months: string[]) {
     let v = 0;
     for (const p of projects) {
       const m = p.months.find((x) => x.competence.substring(0, 7) === month);
-      if (m) v += c(m.team_cost) + c(m.direct_expenses) + c(m.variable_costs);
+      if (m) v += c(m.team_cost) + c(m.direct_expenses) + c(m.variable_costs) + c(m.alloc_performance);
       v += c(p.applicable[month]);
     }
     acc += v;

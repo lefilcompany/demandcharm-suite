@@ -1,5 +1,12 @@
 # Roadmap
 
+## Custos por performance (17/12/2026)
+- [x] Cadastro mensal versionado, com pelo menos uma performance, alteração, encerramento, permissões e auditoria.
+- [x] Rateio igual entre performances e por dias ativos nos projetos, incluindo pró-bono; resíduos e valores não distribuídos reconciliados.
+- [x] Nova sub-aba em Custos com lista, formulário e conferência da distribuição; cabeçalho móvel ajustado.
+- [x] Parcela somada ao rateio indireto nos painéis, quadros, fechamentos, API e exportações, com origem detalhada; pró-bono separa rateio real de performance do geral hipotético.
+- [x] 386 testes financeiros, 594 testes no total e typecheck passaram. E2E com custo temporário: 13 projetos e 9 quadros reconciliados, nova vigência e encerramento conferidos, detalhe no projeto e no Sumário, desktop/celular sem erros; custo e histórico fictícios apagados e distribuição voltou a zero. Não havia mês fechado no banco para exercitar essa proteção em uma tela real.
+
 ## Vínculo único em Horas e custos e Projetos
 - [x] Vínculo salvo pela janela já usa o registro único do projeto; atualizar também as demandas e contagens armazenadas.
 - [x] Cartão lê os nomes dos quadros vinculados mesmo quando o usuário não participa deles, pela consulta autorizada existente.

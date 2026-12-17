@@ -11,6 +11,7 @@ export interface FinanceInputs {
   fixedAlloc?: number;
   operationalAlloc?: number;
   adminAlloc?: number;
+  performanceAlloc?: number;
   marginTarget: number; // 0..1
   /** pró-bono: sem receita comercial; status "investimento" em vez de prejuízo */
   proBono?: boolean;
@@ -50,10 +51,10 @@ export const DEFAULT_MARGIN_TARGET = 0.4;
 export const taxFor = (taxableGross: number, rate: number) => taxableGross * rate;
 
 export function computeFinance(i: FinanceInputs): FinanceResult {
-  const F = i.fixedAlloc ?? 0, O = i.operationalAlloc ?? 0, A = i.adminAlloc ?? 0;
+  const F = i.fixedAlloc ?? 0, O = i.operationalAlloc ?? 0, A = i.adminAlloc ?? 0, P = i.performanceAlloc ?? 0;
   const netRevenue = i.gross - i.tax;
   const contributionMargin = netRevenue - i.teamCost - i.directExpenses;
-  const totalCost = i.teamCost + i.directExpenses + F + O + A;
+  const totalCost = i.teamCost + i.directExpenses + F + O + A + P;
   const result = i.gross - i.tax - totalCost;
   const { directMargin, managerialMargin: margin } = computeMargins(netRevenue, contributionMargin, result);
   const deviationPp = margin === null ? null : (margin - i.marginTarget) * 100;

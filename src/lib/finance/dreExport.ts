@@ -8,7 +8,7 @@ import type { ProjectAdjustment } from "./projectRollup";
 import { allocGapText, allocNote, allocSummary, allocValueText } from "./allocStatus";
 import { directValueText, revenuePresence, revenueValueText, staffValueText } from "./dataPresence";
 
-export type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean; cat?: DirectCategory; margin?: number | null; detail?: boolean; restricted?: boolean; /** Visible caption under the label. */ note?: string; /** Offers the per-person calculation shortcut. */ people?: boolean; /** Shown instead of the money value (e.g. "Não configurado"). */ valueText?: string; /** `valueText` that needs no attention (e.g. no direct cost launched): shown muted. */ quiet?: boolean };
+export type DreRow = { l: string; v: number; h: string; sign: "+" | "−" | "="; total?: boolean; cat?: DirectCategory; margin?: number | null; detail?: boolean; alloc?: boolean; restricted?: boolean; /** Visible caption under the label. */ note?: string; /** Offers the per-person calculation shortcut. */ people?: boolean; /** Shown instead of the money value (e.g. "Não configurado"). */ valueText?: string; /** `valueText` that needs no attention (e.g. no direct cost launched): shown muted. */ quiet?: boolean };
 
 export const SRC_LABEL = (k: string, since: string | null) =>
   k === "closed" ? "alíquota do fechamento" : k === "missing" ? "sem alíquota definida"
@@ -53,7 +53,7 @@ export function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth
     { l: "Outros custos diretos", v: otherDirectCosts(d), sign: "−", detail: true, ...absent(otherDirectCosts(d)), h: "Custos variáveis, viagens, eventos, materiais e demais despesas diretas. Pessoal, tecnologia e terceiros não entram novamente." },
     { l: "Resultado direto", v: x.directResult, sign: "=", total: true, h: "Receita líquida menos os custos diretos." },
     { l: "Margem direta", v: 0, sign: "=", margin: d.directMargin, h: "Resultado direto dividido pela receita líquida. Indisponível quando a receita líquida é zero ou negativa." },
-    { l: "Rateio indireto", v: x.indirect, sign: "−", valueText: allocValueText(alloc) ?? undefined, note: allocNote(alloc) ?? undefined, h: `Custos fixos, operacionais e administrativos da equipe divididos entre ${active || "os"} projetos ativos.` },
+    { l: "Rateio indireto", v: x.indirect, sign: "−", alloc: true, valueText: allocValueText(alloc) ?? undefined, note: allocNote(alloc) ?? undefined, h: `Custos gerais da equipe e custos por performance divididos entre ${active || "os"} projetos ativos. Abra a linha para ver cada origem.` },
     { l: "Resultado gerencial", v: x.managerialResult, sign: "=", total: true, h: "Resultado direto menos o rateio indireto." },
     { l: "Margem gerencial", v: 0, sign: "=", margin: d.managerialMargin, h: "Resultado gerencial dividido pela receita líquida. Indisponível quando a receita líquida é zero ou negativa." },
   ];
@@ -90,6 +90,13 @@ export function dreCsv(months: DreMonth[], ded: Deductions, hours: number, meta:
   rows.forEach((r) => out.push(line([r.sign, r.l, rowValue(r, meta.proBono)])));
   out.push(line(["", "  Custos variáveis", formatBRL(-d.values.variable)]), line(["", "  Viagens", formatBRL(-d.values.travel)]),
     line(["", "  Eventos", formatBRL(-d.values.events)]), line(["", "  Materiais", formatBRL(-d.values.materials)]), line(["", "  Demais despesas", formatBRL(-d.values.otherDirect)]), "");
+  out.push(line(["Composição do rateio indireto"]),
+    line(["", "Custo geral fixo", formatBRL(-d.generalBreakdown.fixed)]),
+    line(["", "Custo geral operacional", formatBRL(-d.generalBreakdown.operational)]),
+    line(["", "Custo geral administrativo", formatBRL(-d.generalBreakdown.admin)]),
+    line(["", "Custos por performance", formatBRL(-d.performanceIndirect)]));
+  d.performanceDetails.forEach((detail) => out.push(line(["", `${mm(detail.competence ?? "")} · ${detail.cost_name} · ${detail.performance_name} · ${detail.project_name} · ${detail.days}/${detail.total_days} dias`, formatBRL(-Number(detail.amount))])));
+  out.push("");
   const tgt = meta.marginTarget;
   const dev = (m: number | null) => (m == null || tgt == null ? "—" : `${((m - tgt) * 100).toFixed(1).replace(".", ",")} p.p.`);
   out.push(line(["Margem", "Valor", "Meta", "Desvio"]));

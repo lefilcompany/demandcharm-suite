@@ -19,6 +19,15 @@ describe("mesma fórmula em DRE, motor e visão por quadro (1.0-16)", () => {
     expect(r.result).toBe(3000);
     expect(d.managerialMargin).toBeCloseTo(r.margin!, 10);
   });
+  it("custo de performance entra uma única vez no rateio do projeto e da DRE", () => {
+    const month = { ...m, alloc_performance: 250 } as DreMonth;
+    const d = computeDre([month]); const r = projectResult([month]);
+    expect(d.generalIndirect).toBe(600);
+    expect(d.performanceIndirect).toBe(250);
+    expect(d.values.indirect).toBe(850);
+    expect(d.values.managerialResult).toBe(2750);
+    expect(r.result).toBe(2750);
+  });
   it("visão por quadro (direct_expenses já com variáveis) dá o mesmo resultado e margem", () => {
     const board = computeFinance({ gross: 10000, tax: 1000, teamCost: 4000, directExpenses: 900 + 500, operationalAlloc: 600, marginTarget: 0.4 });
     expect(board.result).toBe(3000);

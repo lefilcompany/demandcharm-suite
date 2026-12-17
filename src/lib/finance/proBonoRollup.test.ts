@@ -17,7 +17,14 @@ describe("investimento pró-bono", () => {
   const r = rollupProBono([a, b], perfs);
 
   it("soma pessoal, custos diretos e rateio aplicável; receita nunca entra", () => {
-    expect(r.rows[0].totals).toEqual({ dedicated: 400, shared: 600, otherDirect: 200, applicable: 300, investment: 1500 });
+    expect(r.rows[0].totals).toEqual({ dedicated: 400, shared: 600, otherDirect: 200, performance: 0, applicable: 300, investment: 1500 });
+  });
+  it("custo real da performance entra no investimento sem alterar o rateio geral hipotético", () => {
+    const project = p("a", "A", [month("2026-01-01", { team_cost: 1000, alloc_performance: 250 })], { "2026-01": 300 });
+    const totals = rollupProBono([project], perfs).total;
+    expect(totals.performance).toBe(250);
+    expect(totals.applicable).toBe(300);
+    expect(totals.investment).toBe(1550);
   });
   it("cada projeto conta numa única performance e sem performance tem grupo próprio", () => {
     expect(r.groups.map((g) => [g.id, g.projects.length])).toEqual([["A", 1], ["__none__", 1]]);

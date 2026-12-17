@@ -20,6 +20,7 @@ import { NO_PERFORMANCE } from "@/lib/finance/performanceRollup";
 import { allocNote, allocSummary, allocValueText } from "@/lib/finance/allocStatus";
 import { NOT_APPLICABLE, groupRevenueText } from "@/lib/finance/dataPresence";
 import { AllocGapBadge, AllocGapNotice, FinanceOffRevenueNotice } from "@/components/finance/AllocNotices";
+import { AllocationBreakdown } from "@/components/finance/AllocationBreakdown";
 
 const margin = (v: number | null) => v === null ? "Indisponível" : formatPct(v);
 const ml = (v: string) => `${v.substring(5, 7)}/${v.substring(0, 4)}`;
@@ -66,7 +67,7 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
   const allMonths = q.data.projects.flatMap((p) => p.months);
   const alloc = allocSummary(allMonths);
   const noRevenue = groupRevenueText(allMonths);
-  const lines: { label: string; value: number; subtotal?: boolean; result?: boolean; detail?: boolean; pct?: number | null; text?: string | null; note?: string | null; quiet?: boolean }[] = [
+  const lines: { label: string; value: number; subtotal?: boolean; result?: boolean; detail?: boolean; alloc?: boolean; pct?: number | null; text?: string | null; note?: string | null; quiet?: boolean }[] = [
     { label: "Faturamento bruto", value: d.gross, text: noRevenue, quiet: noRevenue === NOT_APPLICABLE, note: noRevenue && noRevenue !== NOT_APPLICABLE ? "Nenhuma nota lançada no período: dado ausente, não faturamento zero" : null },
     { label: `(−) Impostos${d.gross > 0 ? ` (${formatPct(d.tax / d.gross)})` : ""}`, value: d.tax },
     { label: "Receita após impostos", value: d.net, subtotal: true },
@@ -77,7 +78,7 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
     { label: "(−) Outros custos diretos", value: otherDirectCosts(dre), detail: true },
     { label: "Resultado direto", value: d.directResult, subtotal: true, result: true },
     { label: "Margem direta", value: 0, pct: dre.directMargin },
-    { label: "(−) Rateio indireto", value: d.indirect, text: allocValueText(alloc), note: allocNote(alloc) },
+    { label: "(−) Rateio indireto", value: d.indirect, alloc: true, text: allocValueText(alloc), note: allocNote(alloc) },
     { label: "Resultado gerencial dos projetos", value: d.managerialResult, subtotal: true, result: true },
     { label: "Margem gerencial", value: 0, pct: dre.managerialMargin },
   ];
@@ -101,7 +102,7 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
           <h3 className="mb-3 text-sm font-semibold">DRE dos projetos</h3>
           <dl className="text-xs sm:text-sm">
             {lines.map((line) => <div key={line.label} className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5", line.subtotal && "border-t border-ops-ink-foreground/20 mt-1 py-2 font-semibold")}>
-              <dt className="min-w-0 flex-1 text-ops-ink-foreground/80">{line.detail ? <details><summary className="cursor-pointer">{line.label}</summary><dl className="mt-2 space-y-1 text-xs text-ops-ink-foreground/60">
+              <dt className="min-w-0 flex-1 text-ops-ink-foreground/80">{line.alloc ? <details><summary className="cursor-pointer">{line.label}</summary><AllocationBreakdown general={dre.generalBreakdown} performance={dre.performanceIndirect} details={dre.performanceDetails} />{line.note && <p className="mt-2 text-[11px] text-ops-ink-foreground/60">{line.note}</p>}</details> : line.detail ? <details><summary className="cursor-pointer">{line.label}</summary><dl className="mt-2 space-y-1 text-xs text-ops-ink-foreground/60">
                 {[{ label: "Custos variáveis", value: d.variable }, { label: "Viagens", value: d.travel }, { label: "Eventos", value: d.events }, { label: "Materiais", value: d.materials }, { label: "Demais despesas diretas", value: d.otherDirect }].map((item) => <div key={item.label} className="flex justify-between gap-3"><dt>{item.label}</dt><dd className="tabular-nums">{formatBRL(item.value)}</dd></div>)}
               </dl></details> : <>{line.label}{line.note && <span className="block text-[11px] font-normal leading-snug text-ops-ink-foreground/60">{line.note}</span>}</>}</dt>
               <dd className={cn("tabular-nums shrink-0", line.result && resultTone(line.value))}>{"pct" in line ? margin(line.pct ?? null) : line.text ? <span className={cn("font-normal", line.quiet ? "text-ops-ink-foreground/50" : "text-primary")}>{line.text}</span> : formatBRL(line.value)}</dd>

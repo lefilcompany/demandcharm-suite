@@ -24,7 +24,7 @@ function side(gross: number, m: ProjectMonth, hours: number): Side {
   const variable = c(gross * Number(m.variable_rate));
   const r = computeFinance({
     gross, tax, teamCost: Number(m.team_cost), directExpenses: c(Number(m.direct_expenses) + variable),
-    fixedAlloc: Number(m.alloc_fixed), operationalAlloc: Number(m.alloc_operational), adminAlloc: Number(m.alloc_admin), marginTarget: Number(m.margin_target),
+    fixedAlloc: Number(m.alloc_fixed), operationalAlloc: Number(m.alloc_operational), adminAlloc: Number(m.alloc_admin), performanceAlloc: Number(m.alloc_performance ?? 0), marginTarget: Number(m.margin_target),
   });
   return { gross: c(gross), tax, net: c(r.netRevenue), costs: c(r.totalCost), result: c(r.result), margin: r.margin, hours: c(hours) };
 }

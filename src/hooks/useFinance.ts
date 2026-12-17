@@ -117,6 +117,8 @@ export function useInvalidateFinance() {
     qc.invalidateQueries({ queryKey: ["pro-bono-investment"] });
     qc.invalidateQueries({ queryKey: ["allocated-people"] });
     qc.invalidateQueries({ queryKey: ["shared-staff-reconciliation"] });
+    qc.invalidateQueries({ queryKey: ["finance-performance-costs"] });
+    qc.invalidateQueries({ queryKey: ["performance-cost-share"] });
   };
 }
 

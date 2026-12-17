@@ -1,7 +1,7 @@
 // DRE gerencial por projeto: linhas, subtotais e margens a partir dos meses de get_project_finance_overview.
 // O resultado gerencial é o mesmo de projectResult/computeFinance — a DRE só detalha.
 import { computeMargins } from "./engine";
-import type { ProjectMonth } from "./projectRollup";
+import type { PerformanceAllocationDetail, ProjectMonth } from "./projectRollup";
 
 export type DreMonth = ProjectMonth & Partial<{
   team_cost_dedicated: number; team_cost_shared: number; people_dedicated: number; people_shared: number;
@@ -25,6 +25,10 @@ export interface Dre {
   staffMasked: boolean;
   /** base de uma pessoa só: o valor de pessoal não pode ser exibido */
   staffRestricted: boolean;
+  generalIndirect: number;
+  generalBreakdown: { fixed: number; operational: number; admin: number };
+  performanceIndirect: number;
+  performanceDetails: PerformanceAllocationDetail[];
 }
 
 /** Presentation-only grouping: keep every direct cost while the executive model has three expense categories. */
@@ -38,9 +42,16 @@ const c = (v: unknown) => Math.round(Number(v ?? 0) * 100);
 export function computeDre(months: DreMonth[]): Dre {
   const t = { gross: 0, tax: 0, ded: 0, shr: 0, variable: 0, tech: 0, third: 0, travel: 0, events: 0, materials: 0, other: 0, indirect: 0 };
   let pd = 0, ps = 0, undetailed = 0, masked = false, restricted = false;
+  let generalIndirect = 0, performanceIndirect = 0;
+  let generalFixed = 0, generalOperational = 0, generalAdmin = 0;
+  const performanceDetails: PerformanceAllocationDetail[] = [];
   for (const m of months) {
     t.gross += c(m.gross); t.tax += c(m.tax); t.variable += c(m.variable_costs);
-    t.indirect += c(m.alloc_fixed) + c(m.alloc_operational) + c(m.alloc_admin);
+    generalIndirect += c(m.alloc_fixed) + c(m.alloc_operational) + c(m.alloc_admin);
+    generalFixed += c(m.alloc_fixed); generalOperational += c(m.alloc_operational); generalAdmin += c(m.alloc_admin);
+    performanceIndirect += c(m.alloc_performance);
+    t.indirect += c(m.alloc_fixed) + c(m.alloc_operational) + c(m.alloc_admin) + c(m.alloc_performance);
+    for (const detail of m.alloc_performance_details ?? []) performanceDetails.push({ ...detail, amount: Number(detail.amount), competence: m.competence.substring(0, 7) });
     const mm = m as DreMonth & { staff_masked?: boolean; staff_restricted?: boolean };
     if (mm.staff_masked && m.direct_other != null) {
       masked = true; if (mm.staff_restricted) restricted = true;
@@ -79,6 +90,9 @@ export function computeDre(months: DreMonth[]): Dre {
     directMargin: m.directMargin,
     managerialMargin: m.managerialMargin,
     peopleDedicated: pd, peopleShared: ps, undetailedMonths: undetailed, staffMasked: masked, staffRestricted: restricted,
+    generalIndirect: v(generalIndirect),
+    generalBreakdown: { fixed: v(generalFixed), operational: v(generalOperational), admin: v(generalAdmin) },
+    performanceIndirect: v(performanceIndirect), performanceDetails,
   };
 }
 

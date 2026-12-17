@@ -2793,6 +2793,121 @@ export type Database = {
           },
         ]
       }
+      finance_performance_cost_targets: {
+        Row: {
+          performance_id: string
+          version_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          performance_id: string
+          version_id: string
+        }
+        Update: {
+          performance_id?: string
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_performance_cost_targets_performance_id_fkey"
+            columns: ["performance_id"]
+            isOneToOne: false
+            referencedRelation: "team_performances"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_performance_cost_targets_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "finance_performance_cost_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_performance_cost_versions: {
+        Row: {
+          cost_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          monthly_amount: number
+          updated_at: string
+          updated_by: string | null
+          valid_from: string
+        }
+        ComputedFields: never
+        Insert: {
+          cost_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          monthly_amount: number
+          updated_at?: string
+          updated_by?: string | null
+          valid_from: string
+        }
+        Update: {
+          cost_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          monthly_amount?: number
+          updated_at?: string
+          updated_by?: string | null
+          valid_from?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_performance_cost_versions_cost_id_fkey"
+            columns: ["cost_id"]
+            isOneToOne: false
+            referencedRelation: "finance_performance_costs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_performance_costs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          team_id: string
+          updated_at: string
+          updated_by: string | null
+          valid_to: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          team_id: string
+          updated_at?: string
+          updated_by?: string | null
+          valid_to?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          team_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          valid_to?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_performance_costs_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_period_adjustments: {
         Row: {
           amount: number
@@ -6224,6 +6339,10 @@ export type Database = {
           team_cost: number
         }[]
       }
+      _finance_performance_cost_share: {
+        Args: { _comp: string; _team_id: string }
+        Returns: Json
+      }
       _finance_project_active_days: {
         Args: { _comp: string; _project_id: string }
         Returns: number
@@ -6630,6 +6749,10 @@ export type Database = {
         Args: { _contract_id: string }
         Returns: number
       }
+      finance_end_performance_cost: {
+        Args: { _cost_id: string; _end_from: string }
+        Returns: undefined
+      }
       finance_freeze_member_costs: {
         Args: { _month: string; _team_id: string }
         Returns: undefined
@@ -6681,6 +6804,17 @@ export type Database = {
           _rows: Json
           _signed: string
           _total: number
+        }
+        Returns: string
+      }
+      finance_save_performance_cost: {
+        Args: {
+          _cost_id: string
+          _monthly_amount: number
+          _name: string
+          _performance_ids: string[]
+          _team_id: string
+          _valid_from: string
         }
         Returns: string
       }
@@ -6792,6 +6926,10 @@ export type Database = {
         Returns: string[]
       }
       get_my_module_access: { Args: { _team_id: string }; Returns: Json }
+      get_performance_cost_share: {
+        Args: { _competence: string; _team_id: string }
+        Returns: Json
+      }
       get_pro_bono_applicable_allocation: {
         Args: { _from: string; _team_id: string; _to: string }
         Returns: {

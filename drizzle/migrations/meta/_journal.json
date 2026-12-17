@@ -946,6 +946,41 @@
       "when": 1797448716319,
       "tag": "0134_delete_project_releases_demand_attributions",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1797505060305,
+      "tag": "0135_performance_costs_registry_and_share",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1797505131803,
+      "tag": "0136_performance_costs_in_finance_results",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1797505349229,
+      "tag": "0137_performance_cost_in_finance_api",
+      "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1797505510656,
+      "tag": "0138_fix_performance_project_month_sum",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1797505685170,
+      "tag": "0139_performance_cost_end_guard_and_source_ids",
+      "breakpoints": true
     }
   ]
 }
