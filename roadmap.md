@@ -277,3 +277,8 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] 04 (Ana) — CALENDÁRIO 2027 - CASA EM DIA sem nenhuma nota; decidir se o faturamento da RDF (hoje no projeto desligado RDF - AÇÕES CASA EM DIA) deve entrar no resultado
 - [ ] Por cliente em telas de notebook (1280 px): a tabela ainda rola na horizontal (~320 px) por causa do selo de margem largo; avaliar selo de margem compacto e nome do cliente fixo ao rolar
 - [ ] P1 da reunião das 11h43 (05 rótulos de faturamento — em boa parte entregue na 01; 06 meta de 40% só no perfil geral; 07 custos em dólar) — aguardam o pedido do usuário
+
+## Unificar status do projeto e chave do financeiro (18/12/2026)
+- [ ] Uma chave só: "Inativar projeto" tira o projeto dos dois painéis e troca o status no cartão; meses anteriores à data permanecem
+- [x] Lista dos 9 projetos ativos com financeiro desligado enviada ao usuário (18/12) — aguardando a decisão um a um antes de aplicar
+- [ ] Impacto medido: rateio de dezembro divide R$ 32.800,00 entre 14 projetos hoje; com a chave única passaria a 20
