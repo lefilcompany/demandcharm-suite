@@ -541,7 +541,7 @@ async def step_project(run: Run):
               "projeto que nasce inativo não conta pessoal, faturamento, custos nem rateio no mês", str({k: inactive_month[k] for k in (*zero_keys, "active_in_month")}))
 
     await run.open_project_finance()
-    await page.get_by_role("button", name="Ativar projeto", exact=True).click()
+    await page.get_by_role("switch", name="Projeto ativo", exact=True).click()
     await page.get_by_role("alertdialog").get_by_role("button", name="Ativar projeto", exact=True).click()
     await run.toast("Projeto ativado")
     current = api.rows("projects", f"id=eq.{p['id']}&select=status")[0]
@@ -808,7 +808,7 @@ async def step_status(run: Run):
     await run.shot("10b_inativo")
 
     await run.open_project_finance()
-    await page.get_by_role("button", name="Ativar projeto", exact=True).click()
+    await page.get_by_role("switch", name="Projeto ativo", exact=True).click()
     await page.get_by_role("alertdialog").get_by_role("button", name="Ativar projeto", exact=True).click()
     await run.toast("Projeto ativado")
     run.verify("projeto reativado")

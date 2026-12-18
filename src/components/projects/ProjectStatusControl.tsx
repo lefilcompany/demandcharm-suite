@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EFFECTIVE_ERROR_TEXT } from "@/lib/finance/projectValidity";
-import { HeartHandshake, Power } from "lucide-react";
+import { HeartHandshake } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { useProjectProBono } from "@/hooks/useProBonoProjects";
@@ -132,14 +133,19 @@ export function ProjectStatusButton({ project, onDone }: { project: { id: string
   const active = (project.status ?? "active") === "active";
   return (
     <>
-      <button
-        type="button"
-        onClick={() => open({ id: project.id, name: project.name, status: project.status ?? "active" })}
-        className="flex items-center gap-1.5 p-2 md:px-3 md:py-1.5 rounded-lg border border-border/60 hover:bg-muted/60 transition-colors"
-      >
-        <Power className="h-4 w-4 text-muted-foreground" />
-        <span className="hidden md:inline text-xs font-medium text-muted-foreground">{active ? "Inativar projeto" : "Ativar projeto"}</span>
-      </button>
+      <div className="flex shrink-0 items-center gap-2.5 rounded-lg border border-border/60 px-3 py-1.5">
+        <Label htmlFor={`project-status-${project.id}`} className={cn("cursor-pointer text-xs font-medium", active ? "text-primary" : "text-muted-foreground")}>
+          {active ? "Ativo" : "Inativo"}
+        </Label>
+        <Switch
+          id={`project-status-${project.id}`}
+          aria-label="Projeto ativo"
+          title={active ? "Inativar projeto" : "Ativar projeto"}
+          checked={active}
+          onCheckedChange={() => open({ id: project.id, name: project.name, status: project.status ?? "active" })}
+          className="motion-reduce:transition-none [&>span]:motion-reduce:transition-none"
+        />
+      </div>
       {dialog}
     </>
   );
