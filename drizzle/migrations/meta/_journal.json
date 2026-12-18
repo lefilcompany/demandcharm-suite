@@ -1065,6 +1065,13 @@
       "when": 1797515570924,
       "tag": "0151_board_overview_splits_computed_once_per_month",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1797609248650,
+      "tag": "0152_project_status_is_the_single_finance_switch",
+      "breakpoints": true
     }
   ]
 }

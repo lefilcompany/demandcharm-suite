@@ -10,9 +10,8 @@ import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { ProjectStatusBadge } from "@/components/projects/ProjectStatusControl";
+import { ProjectStatusBadge, useProjectStatusToggle } from "@/components/projects/ProjectStatusControl";
 import { cn } from "@/lib/utils";
 import {
   billingReference, contractState, daysUntil, DIRECTORY_INITIAL_ROWS, directoryCounts, directoryPage, EXPIRING_DAYS, ISSUE_LABEL, matchesFilter, projectEnd, setupIssues, sortDirectory, validateValidity,
@@ -38,7 +37,6 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
   const filter = (FILTERS.some((f) => f.v === params.get("filtro")) ? params.get("filtro") : "all") as DirectoryFilter;
   const search = params.get("busca") ?? "";
   const setParam = (k: string, v: string) => setParams((prev) => { const n = new URLSearchParams(prev); if (v) n.set(k, v); else n.delete(k); return n; }, { replace: true });
-  const [toggle, setToggle] = useState<ProjectSetupRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [boardsFor, setBoardsFor] = useState<ProjectSetupRow | null>(null);
   const [validity, setValidity] = useState<{ row: ProjectSetupRow; start: string; end: string } | null>(null);
@@ -78,16 +76,8 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
   useEffect(() => setVisibleCount(DIRECTORY_INITIAL_ROWS), [teamId, filter, search]);
   const page = directoryPage(list, visibleCount);
 
-  const confirmToggle = async () => {
-    if (!toggle) return;
-    setBusy(true);
-    const { error } = await supabase.rpc("set_project_finance_enabled", { _project_id: toggle.project_id, _enabled: !toggle.finance_enabled });
-    setBusy(false);
-    if (error) { toast({ variant: "destructive", title: "Não foi possível alterar o controle financeiro", description: "Tente de novo." }); return; }
-    toast({ title: toggle.finance_enabled ? "Controle financeiro desligado" : "Controle financeiro ligado", description: toggle.name });
-    setToggle(null);
-    invalidate();
-  };
+  // Uma chave só: ativar ou inativar o projeto aqui é o mesmo botão da tela do projeto.
+  const status = useProjectStatusToggle(invalidate);
 
   if (q.isError && String((q.error as any)?.message).includes("FORBIDDEN")) return null;
 
@@ -96,7 +86,7 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3">
         <div className="min-w-0 flex-1">
           <h2 id="projects-directory-title" className="text-sm font-semibold">Projetos da equipe</h2>
-          <p className="text-xs text-muted-foreground">Todos os projetos, com ou sem controle financeiro. "A vencer" = vigência ou contrato termina em até {EXPIRING_DAYS} dias. Projeto com vigência é inativado sozinho no dia seguinte ao fim.</p>
+          <p className="text-xs text-muted-foreground">Todos os projetos da equipe. Só os ativos contam no financeiro; inativar um projeto o tira dos painéis a partir da data. "A vencer" = vigência ou contrato termina em até {EXPIRING_DAYS} dias. Projeto com vigência é inativado sozinho no dia seguinte ao fim.</p>
         </div>
         <div className="relative w-full sm:w-56">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -200,9 +190,10 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
                             <CalendarRange className="h-3.5 w-3.5" />Vigência
                           </Button>
                         )}
-                        {canEdit && (
-                          <Button size="sm" variant={r.finance_enabled ? "ghost" : "default"} className="h-7 px-2.5 text-xs" onClick={() => setToggle(r)}>
-                            {r.finance_enabled ? "Desligar" : "Ligar financeiro"}
+                        {r.can_manage && (
+                          <Button size="sm" variant={r.status === "inactive" ? "default" : "ghost"} className="h-7 whitespace-nowrap px-2.5 text-xs"
+                            onClick={() => status.open({ id: r.project_id, name: r.name, status: r.status ?? "active" })}>
+                            {r.status === "inactive" ? "Ativar projeto" : "Inativar"}
                           </Button>
                         )}
                         {r.can_open && (
@@ -258,22 +249,7 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!toggle} onOpenChange={(o) => !o && !busy && setToggle(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{toggle?.finance_enabled ? "Desligar" : "Ligar"} o controle financeiro de {toggle?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {toggle?.finance_enabled
-                ? "O projeto sai dos números do Painel Financeiro e deixa de receber a divisão dos custos gerais da equipe. Os lançamentos já feitos ficam guardados."
-                : "O projeto passa a aparecer nos números do Painel Financeiro e a receber a parte dele na divisão dos custos gerais da equipe, o que reduz a parte dos outros projetos."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>
-            <AlertDialogAction disabled={busy} onClick={(e) => { e.preventDefault(); confirmToggle(); }}>{toggle?.finance_enabled ? "Desligar" : "Ligar financeiro"}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {status.dialog}
       {boardsFor && <ProjectBoardsDialog projectId={boardsFor.project_id} projectName={boardsFor.name} open onOpenChange={(o) => !o && setBoardsFor(null)} />}
     </section>
   );

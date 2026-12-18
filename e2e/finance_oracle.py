@@ -164,6 +164,11 @@ class Oracle:
             return True
         return any(st == "active" and b_s <= eff < b_e for eff, _c, st in self._hist.get(pid, []))
 
+    def off(self, pid: str, month: date) -> bool:
+        """Chave única: projeto já iniciado e inativo durante o mês inteiro não conta em nada (espelho de `_finance_project_off`)."""
+        m = month_start(month)
+        return self.project_start(pid) < sp_midnight(next_month(m)) and not self.active_in_month(pid, m)
+
     def _has_inactive_history(self, pid: str) -> bool:
         return any(st == "inactive" for _e, _c, st in self._hist.get(pid, []))
 
@@ -330,7 +335,7 @@ class Oracle:
         m = month_start(month)
         end = next_month(m) - timedelta(days=1)
         ets = sp_midnight(next_month(m))
-        proj = {p["id"] for p in self.s.projects if p.get("finance_enabled") and self.project_start(p["id"]) < ets}
+        proj = {p["id"] for p in self.s.projects if p.get("finance_enabled") and self.project_start(p["id"]) < ets and not self.off(p["id"], m)}
         raw = {(pm["project_id"], pm["user_id"]) for pm in self.s.project_members if pm["project_id"] in proj}
         raw |= {(pe["project_id"], pe["user_id"]) for pe in self.s.member_exits
                 if pe["project_id"] in proj and month_start(pe["left_on"]) >= m}
@@ -369,6 +374,8 @@ class Oracle:
             gross = D(0)
         exp = [e for e in self.s.expenses if e.get("project_id") == pid and not e.get("allocation_method") and month_start(e["competence"]) == m]
         direct = sum((D(e["amount"]) for e in exp), D(0))
+        if self.off(pid, m):  # inativo o mês inteiro: sem receita nem custos diretos; pessoal e rateio já saem pelos dias ativos
+            gross = direct = D(0)
         share = _share or self.team_cost_share(m)
         perf = _perf or self.performance_amounts(m)
         staff = [s for s in (_staff if _staff is not None else self.staffing(m)) if s["project_id"] == pid]
@@ -443,7 +450,7 @@ class Oracle:
         for p in self.s.projects:
             pid = p["id"]
             boards = [b for b in self.boards_in_month(pid, m) if b in out]
-            if not boards:
+            if not boards or self.off(pid, m):
                 continue
             n = D(len(boards))
             rates = self.project_rates(pid, m)

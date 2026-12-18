@@ -6380,6 +6380,10 @@ export type Database = {
         }
         Returns: Json
       }
+      _finance_project_off: {
+        Args: { _comp: string; _project_id: string }
+        Returns: boolean
+      }
       _finance_project_rates: {
         Args: { _comp: string; _project_id: string; _team_id: string }
         Returns: {

@@ -279,6 +279,7 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] P1 da reunião das 11h43 (05 rótulos de faturamento — em boa parte entregue na 01; 06 meta de 40% só no perfil geral; 07 custos em dólar) — aguardam o pedido do usuário
 
 ## Unificar status do projeto e chave do financeiro (18/12/2026)
-- [ ] Uma chave só: "Inativar projeto" tira o projeto dos dois painéis e troca o status no cartão; meses anteriores à data permanecem
-- [x] Lista dos 9 projetos ativos com financeiro desligado enviada ao usuário (18/12) — aguardando a decisão um a um antes de aplicar
-- [ ] Impacto medido: rateio de dezembro divide R$ 32.800,00 entre 14 projetos hoje; com a chave única passaria a 20
+- [x] Uma chave só: "Inativar projeto" tira o projeto dos dois painéis e troca o status no cartão; meses anteriores à data permanecem (migration 0152)
+- [x] Decisão do Kelven: custos diluídos entre todos os projetos ATIVOS — os 9 projetos da LeFil com financeiro desligado foram ligados (rateio de dezembro: 14 → 20 projetos)
+- [x] Por projeto: botão Ligar/Desligar financeiro deu lugar a Ativar/Inativar
+- [ ] Textos antigos "financeiro desligado" e o aviso FinanceOffRevenueNotice ficaram sem uso (nunca aparecem); remover quando mexer nessas telas

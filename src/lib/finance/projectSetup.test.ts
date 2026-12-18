@@ -29,8 +29,9 @@ describe("contrato a vencer", () => {
 
 describe("sem configuração financeira", () => {
   it("projeto completo não tem pendência", () => expect(setupIssues(row({}))).toEqual([]));
-  it("lista financeiro desligado, sem faturamento e sem pessoas", () => {
-    expect(setupIssues(row({ finance_enabled: false, has_revenue: false, staff: 0 }))).toEqual(["finance_off", "no_contract", "no_staff"]);
+  it("lista sem faturamento e sem pessoas; a chave antiga do financeiro não é mais pendência", () => {
+    expect(setupIssues(row({ finance_enabled: false, has_revenue: false, staff: 0 }))).toEqual(["no_contract", "no_staff"]);
+    expect(setupIssues(row({ finance_enabled: false }))).toEqual([]);
   });
   it("pró-bono não precisa de faturamento", () => {
     expect(setupIssues(row({ is_pro_bono: true, has_revenue: false }))).toEqual([]);

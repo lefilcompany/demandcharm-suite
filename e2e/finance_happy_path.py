@@ -355,6 +355,11 @@ class Run:
                          f"geral {rs['gross']} / imposto {rs['tax']} × projetos {g_rows} / {t_rows}", "inconsistência")
             out = api.rpc("get_team_unattributed_summary", {"_team_id": t, "_from": comp, "_to": comp})[0]["outside"] or {}
             loose = {k: v for k, v in out.items() if k != "sources" and D(v) != 0}
+            # custo por performance sem nenhum projeto ativo no mês (ex.: único projeto inativado) fica fora dos projetos, com origem identificada
+            idle = r2(o.performance_amounts(date.fromisoformat(comp))["unallocated"])
+            named = sum((D(x["amount"]) for x in (out.get("sources") or []) if x.get("kind") == "performance_cost"), D(0))
+            if idle and r2(D(loose.get("allocated_expenses", 0))) == idle == r2(named):
+                loose.pop("allocated_expenses")
             if loose:
                 rep.fail(f"[{stage}] {comp[:7]} valores 'fora dos projetos' sem lançamento de origem", str(loose), "inconsistência")
         self.expected, self.actual = expected, actual
@@ -739,6 +744,51 @@ async def step_allocation(run: Run):
     back = all(r2(D(run.actual[p][c][k])) == r2(D(before[p][c][k])) for p in before for c in before[p] for k in money)
     rep.check(back, "ao desligar o pró-bono, todos os projetos voltam exatamente aos valores de antes", "algum valor ficou diferente depois de ligar e desligar")
     await run.check_result_panel("pró-bono desligado", run.m0)
+
+
+async def step_status(run: Run):
+    """Chave única: inativar tira o projeto dos painéis a partir da data; os meses anteriores não mudam."""
+    rep, page = run.rep, run.page
+    rep.step("10b. Inativar e ativar o projeto (chave única do financeiro)")
+    pid = run.state["project_id"]
+    money = ("gross", "tax", "variable_costs", "direct_expenses", "alloc_fixed", "alloc_operational", "alloc_admin", "alloc_performance", "team_cost")
+    run.verify("antes de inativar")
+    before = {p: dict(months) for p, months in run.actual.items()}
+
+    await run.open_finance(f"aba=projects&busca={run.project_name}", "Por projeto")
+    row = page.get_by_test_id("project-setup-row").filter(has_text=run.project_name)
+    await expect(row).to_have_count(1)
+    await expect(row.get_by_role("status", name="Projeto ativo", exact=True)).to_be_visible()
+    old = await page.get_by_role("button", name=re.compile(r"^(Ligar financeiro|Desligar)$")).count()
+    rep.check(old == 0, "Por projeto não tem mais o botão separado de ligar/desligar o financeiro", f"{old} botões antigos", "tela")
+    await row.get_by_role("button", name="Inativar", exact=True).click()
+    await page.get_by_role("alertdialog").get_by_role("button", name="Inativar projeto", exact=True).click()
+    await run.toast("Projeto inativado")
+    await expect(row.get_by_role("status", name="Projeto inativo", exact=True)).to_be_visible()
+    run.verify("projeto inativo")
+    past, cur, nxt = run.months[0].isoformat(), run.m0.isoformat(), run.months[2].isoformat()
+    same = all(r2(D(run.actual[pid][past][k])) == r2(D(before[pid][past][k])) for k in money)
+    rep.check(same, "inativo: o mês anterior à inativação continua igual", str({k: (before[pid][past][k], run.actual[pid][past][k]) for k in money}))
+    c = run.actual[pid][cur]
+    rep.check(all(r2(D(c[k])) == r2(D(before[pid][cur][k])) for k in ("gross", "tax", "direct_expenses", "team_cost")),
+              "inativo: no mês da inativação, faturamento, custo direto e pessoal continuam contando", str({k: (before[pid][cur][k], c[k]) for k in ("gross", "team_cost")}))
+    n = run.actual[pid][nxt]
+    rep.check(D(before[pid][nxt]["gross"]) > 0, "o mês seguinte tinha faturamento antes de inativar (senão a conferência não prova nada)", str(before[pid][nxt]["gross"]))
+    rep.check(all(D(n[k]) == 0 for k in money), "inativo: do mês seguinte em diante o projeto não soma faturamento, imposto, custos, pessoal nem rateio", str({k: n[k] for k in money}))
+    summary = run.api.rpc("get_team_revenue_summary_range", {"_team_id": run.team_id, "_from": nxt, "_to": nxt})
+    listed = [x for x in summary["projects"] if x["project_id"] == pid]
+    rep.check(not listed, "inativo: o faturamento do mês seguinte sai do total da equipe", str(listed))
+    stored = run.api.rows("finance_revenues", f"project_id=eq.{pid}&select=id&order=id")
+    rep.eq(len(stored), CONTRACT_MONTHS, "inativo: as parcelas do contrato continuam guardadas", "gravação")
+    await run.shot("10b_inativo")
+
+    await run.open_project_finance()
+    await page.get_by_role("button", name="Ativar projeto", exact=True).click()
+    await page.get_by_role("alertdialog").get_by_role("button", name="Ativar projeto", exact=True).click()
+    await run.toast("Projeto ativado")
+    run.verify("projeto reativado")
+    back = all(r2(D(run.actual[p][c][k])) == r2(D(before[p][c][k])) for p in before for c in before[p] for k in money)
+    rep.check(back, "ao reativar no mesmo dia, todos os projetos voltam exatamente aos valores de antes", "algum valor ficou diferente depois de inativar e ativar")
 
 
 async def step_team_costs(run: Run):
@@ -1154,7 +1204,7 @@ async def flow(run: Run):
         await page.evaluate("id => localStorage.setItem('selectedTeamId', id)", run.team_id)
         try:
             for step in (step_performance, step_people, step_project, step_board, step_revenue, step_direct_cost,
-                         step_performance_costs, step_allocation, step_team_costs, step_target, step_screens, step_month_boundary, step_remove):
+                         step_performance_costs, step_allocation, step_team_costs, step_target, step_status, step_screens, step_month_boundary, step_remove):
                 await step(run)
         except Exception:
             print("FALHOU em", page.url)

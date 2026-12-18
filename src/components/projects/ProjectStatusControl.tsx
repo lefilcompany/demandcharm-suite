@@ -22,8 +22,8 @@ export function ProjectStatusBadge({ status, className }: { status?: string | nu
       role="status"
       aria-label={active ? "Projeto ativo" : "Projeto inativo"}
       title={active
-        ? "Quadros funcionando e o projeto participa da divisão dos custos da equipe"
-        : "Quadros somente leitura para todos e fora da divisão dos custos da equipe"}
+        ? "Projeto ativo: conta no Painel Financeiro e participa da divisão dos custos da equipe (pró-bono não recebe rateio)"
+        : "Projeto inativo: fora do Painel Financeiro e da divisão dos custos desde a inativação; os meses anteriores continuam contando"}
       className={cn(
         "inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full border px-2 text-[11px] font-semibold uppercase leading-none tracking-[0.08em] tabular-nums",
         active ? "border-primary/25 bg-primary/10 text-primary" : "border-border bg-muted/70 text-muted-foreground",
@@ -73,7 +73,11 @@ export function useProjectStatusToggle(onDone?: () => void) {
     }
     toast({ title: next === "active" ? "Projeto ativado" : "Projeto inativado" });
     setTarget(null);
-    for (const k of ["demand-folders", "project-status", "project-status-history", "board-frozen", "finance-table", "project-finance", "project-finance-config"]) qc.invalidateQueries({ queryKey: [k] });
+    for (const k of [
+      "demand-folders", "project-status", "project-status-history", "board-frozen", "finance-table", "project-finance", "project-finance-config",
+      "project-finance-overview", "project-hours-costs", "team-projects-setup", "team-projects-finance", "team-projects-hours", "executive-summary",
+      "performance-finance", "client-finance", "finance-client-projects", "team-revenue-summary", "plan-vs-actual", "pro-bono-investment", "finance-overview",
+    ]) qc.invalidateQueries({ queryKey: [k] });
     onDone?.();
   };
   const dialog = (
@@ -83,8 +87,8 @@ export function useProjectStatusToggle(onDone?: () => void) {
           <AlertDialogTitle>{next === "inactive" ? `Inativar "${target?.name}"?` : `Ativar "${target?.name}"?`}</AlertDialogTitle>
           <AlertDialogDescription>
             {next === "inactive"
-              ? "Os quadros ficam somente leitura e os timers em andamento param. A partir da data escolhida, o projeto deixa de receber custos gerais da equipe; receita e custo de pessoal continuam. Meses fechados não mudam."
-              : "Os quadros voltam a funcionar e, a partir da data escolhida, o projeto volta a receber custos gerais da equipe, proporcional aos dias ativos."}
+              ? "O projeto sai do Painel Financeiro: a partir da data escolhida deixa de receber custos gerais e, do mês seguinte em diante, faturamento, custos e pessoal dele não contam em nenhum painel. Os meses anteriores continuam como estão. Os quadros ficam somente leitura e os timers param, a não ser que outro projeto ativo use o mesmo quadro."
+              : "O projeto volta a contar no Painel Financeiro a partir da data escolhida, recebendo custos gerais proporcionais aos dias ativos, e os quadros voltam a funcionar."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="space-y-3">

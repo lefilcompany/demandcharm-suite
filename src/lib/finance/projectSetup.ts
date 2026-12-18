@@ -35,11 +35,10 @@ export function billingReference(row: Pick<ProjectSetupRow, "billing_model" | "g
 }
 
 export type ContractState = "none" | "ok" | "expiring" | "expired";
-export type SetupIssue = "finance_off" | "no_contract" | "no_staff";
+export type SetupIssue = "no_contract" | "no_staff";
 export type DirectoryFilter = "all" | "expiring" | "expired" | "unconfigured" | "no_board";
 
 export const ISSUE_LABEL: Record<SetupIssue, string> = {
-  finance_off: "Financeiro desligado",
   no_contract: "Sem faturamento",
   no_staff: "Sem pessoas alocadas",
 };
@@ -61,10 +60,9 @@ export function contractState(row: Pick<ProjectSetupRow, "contract_end" | "valid
   return d < 0 ? "expired" : d <= windowDays ? "expiring" : "ok";
 }
 
-/** O que falta para o projeto ter números no painel. Pró-bono não precisa de faturamento. */
-export function setupIssues(row: Pick<ProjectSetupRow, "finance_enabled" | "has_revenue" | "is_pro_bono" | "staff"> & { status?: string }): SetupIssue[] {
+/** O que falta para o projeto ter números no painel. Pró-bono não precisa de faturamento. Quem liga e desliga o projeto no financeiro é só a situação Ativo/Inativo. */
+export function setupIssues(row: Pick<ProjectSetupRow, "has_revenue" | "is_pro_bono" | "staff"> & { status?: string }): SetupIssue[] {
   const out: SetupIssue[] = [];
-  if (!row.finance_enabled) out.push("finance_off");
   if (!row.has_revenue && !row.is_pro_bono) out.push("no_contract");
   // Projeto encerrado pode ficar sem ninguém: as pessoas são retiradas do centro de custo.
   if (!(Number(row.staff) > 0) && row.status !== "inactive") out.push("no_staff");
