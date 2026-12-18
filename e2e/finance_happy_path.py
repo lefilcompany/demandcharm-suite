@@ -537,8 +537,8 @@ async def step_project(run: Run):
     run.verify("projeto criado inativo")
     inactive_month = run.mine(run.m0)
     zero_keys = ("gross", "tax", "variable_costs", "direct_expenses", "alloc_fixed", "alloc_operational", "alloc_admin", "alloc_performance", "team_cost")
-    rep.check(inactive_month["active_days"] == 0 and all(D(inactive_month[k]) == 0 for k in zero_keys),
-              "projeto que nasce inativo não conta pessoal, faturamento, custos nem rateio no mês", str({k: inactive_month[k] for k in zero_keys}))
+    rep.check(not inactive_month["active_in_month"] and all(D(inactive_month[k]) == 0 for k in zero_keys),
+              "projeto que nasce inativo não conta pessoal, faturamento, custos nem rateio no mês", str({k: inactive_month[k] for k in (*zero_keys, "active_in_month")}))
 
     await run.open_project_finance()
     await page.get_by_role("button", name="Ativar projeto", exact=True).click()
