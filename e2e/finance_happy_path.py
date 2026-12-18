@@ -4,7 +4,8 @@
 Roteiro (cada passo é feito na interface e conferido contra o oráculo de `finance_oracle.py`):
   1. cria uma performance de teste              6. lança um custo direto
   2. adiciona pessoas a ela                     7. lança custos por performance (recorrente e de um mês só)
-  3. cria um projeto com essa performance       8. rateio: confere a divisão e liga/desliga o pró-bono
+  3. cria um projeto inativo com essa performance, confere que nada conta e o ativa
+                                               8. rateio: confere a divisão e liga/desliga o pró-bono
   4. vincula um quadro já existente             9. configura os custos gerais do mês
   5. lança o faturamento (contrato mensal)     10. configura a meta de margem do projeto
  11. percorre as telas (projeto, Sumário, Por projeto, Por performance, Custos) comparando os números e simula a
@@ -502,6 +503,13 @@ async def step_project(run: Run):
     await page.goto(f"{BASE}/app/projects", wait_until="domcontentloaded")
     await page.get_by_role("button", name="Novo projeto").first.click()
     dialog = page.get_by_role("dialog", name="Novo projeto")
+    status_switch = dialog.get_by_role("switch", name="Projeto ativo", exact=True)
+    await expect(status_switch).to_have_attribute("aria-checked", "true")
+    rep.ok("situação inicial vem marcada como Ativo")
+    await status_switch.click()
+    await expect(status_switch).to_have_attribute("aria-checked", "false")
+    await expect(dialog.get_by_text("Inativo", exact=True)).to_be_visible()
+    rep.ok("controle da criação permite escolher Inativo")
     await dialog.locator("#folder-name").fill(run.project_name)
     await dialog.get_by_role("combobox", name="Performance").click()
     await page.get_by_role("option", name=run.perf_name, exact=True).click()
@@ -517,15 +525,32 @@ async def step_project(run: Run):
     rep.check(len(rows) == 1, "projeto gravado uma única vez", f"{len(rows)} linhas", "gravação")
     p = rows[0]
     run.save(project_id=p["id"])
-    rep.check(p["finance_enabled"] and not p["is_pro_bono"] and p["status"] == "active", "projeto nasce ativo, comercial e com financeiro ligado", str(p), "regra")
+    rep.check(p["finance_enabled"] and not p["is_pro_bono"] and p["status"] == "inactive", "projeto nasce inativo, comercial e com a chave única coerente", str(p), "regra")
     rep.eq(p["performance_id"], run.state["performance_id"], "projeto ligado à performance de teste", "gravação")
     staff = sorted(m["user_id"] for m in api.rows("project_members", f"project_id=eq.{p['id']}&select=user_id&order=user_id"))
     rep.eq(staff, sorted(run.state["people_ids"]), "integrantes do projeto = pessoas escolhidas", "gravação")
+    history = api.rows("project_status_history", f"project_id=eq.{p['id']}&select=status,effective_at,changed_at,reason&order=effective_at")
+    rep.check(len(history) == 1 and history[0]["status"] == "inactive" and history[0]["reason"] == "Criação do projeto",
+              "situação Inativo da criação fica registrada no histórico", str(history), "gravação")
+    card_content = page.get_by_role("heading", name=run.project_name, exact=True).locator("..")
+    await expect(card_content.get_by_role("status", name="Projeto inativo", exact=True)).to_be_visible()
+    run.verify("projeto criado inativo")
+    inactive_month = run.mine(run.m0)
+    zero_keys = ("gross", "tax", "variable_costs", "direct_expenses", "alloc_fixed", "alloc_operational", "alloc_admin", "alloc_performance", "team_cost")
+    rep.check(inactive_month["active_days"] == 0 and all(D(inactive_month[k]) == 0 for k in zero_keys),
+              "projeto que nasce inativo não conta pessoal, faturamento, custos nem rateio no mês", str({k: inactive_month[k] for k in zero_keys}))
+
+    await run.open_project_finance()
+    await page.get_by_role("button", name="Ativar projeto", exact=True).click()
+    await page.get_by_role("alertdialog").get_by_role("button", name="Ativar projeto", exact=True).click()
+    await run.toast("Projeto ativado")
+    current = api.rows("projects", f"id=eq.{p['id']}&select=status")[0]
+    rep.eq(current["status"], "active", "projeto criado inativo pode ser ativado", "regra")
     await run.shot("03_projeto")
-    exp = run.verify("projeto criado")
+    exp = run.verify("projeto ativado após nascer inativo")
     row = run.mine(run.m0)
     days_left = (add_months(run.m0, 1) - run.today).days
-    rep.eq(row["active_days"], days_left, f"projeto criado hoje conta {days_left} dias ativos no mês (rateio proporcional)")
+    rep.eq(row["active_days"], days_left, f"ao ativar hoje, o projeto conta {days_left} dias ativos no mês (rateio proporcional)")
     rep.check(row["team_cost"] > 0 and row["people_allocated"] == len(staff), "pessoal do projeto entra pelo custo hora/homem das pessoas escolhidas", str(row["team_cost"]))
     rep.check(run.mine(run.months[0])["team_cost"] == 0 and run.mine(run.months[0])["alloc_status"] == "not_applicable",
               "mês anterior à criação não recebe pessoal nem rateio", str(run.mine(run.months[0])))

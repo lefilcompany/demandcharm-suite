@@ -72,7 +72,7 @@ One rule per decision, with the reason.
 
 ## Project activation
 
-- Project status (`projects.status` + `project_status_history`) changes only via RPC `set_project_status` (owner / `projects.edit`); a board whose current projects are all inactive is frozen by trigger `guard_board_frozen` (no new demands/requests, stage moves or timers) so every client, assistant and API obeys it; the UI only mirrors it via `is_board_frozen`.
+- Project status lives in `projects.status` + `project_status_history`: the creation trigger records the initial choice; later changes use only RPC `set_project_status` (owner / `projects.edit`). A board whose current projects are all inactive is frozen by `guard_board_frozen` (no demands/requests, stage moves or timers); the UI mirrors `is_board_frozen`.
 
 ## Team performances
 

@@ -282,4 +282,5 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] Uma chave só: "Inativar projeto" tira o projeto dos dois painéis e troca o status no cartão; meses anteriores à data permanecem (migration 0152)
 - [x] Decisão do Kelven: custos diluídos entre todos os projetos ATIVOS — os 9 projetos da LeFil com financeiro desligado foram ligados (rateio de dezembro: 14 → 20 projetos)
 - [x] Por projeto: botão Ligar/Desligar financeiro deu lugar a Ativar/Inativar
+- [ ] Criação de projeto: controle Situação inicial Ativo/Inativo (padrão Ativo), histórico desde a criação e projeto nascido inativo fora dos cálculos; aguarda o E2E completo e a limpeza do usuário temporário
 - [ ] Textos antigos "financeiro desligado" e o aviso FinanceOffRevenueNotice ficaram sem uso (nunca aparecem); remover quando mexer nessas telas

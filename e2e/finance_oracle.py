@@ -155,12 +155,21 @@ class Oracle:
                 n += 1
         return n
 
+    def _status_at_month_entry(self, pid: str, instant: datetime) -> str:
+        """Situação no início do mês; para cadastro no próprio mês, inclui o registro inicial."""
+        created = ts(self.projects[pid]["created_at"])
+        st = "active"
+        for eff, _chg, status in self._hist.get(pid, []):
+            if eff < instant or eff <= created:
+                st = status
+        return st
+
     def active_in_month(self, pid: str, month: date) -> bool:
         m = month_start(month)
         b_s, b_e = sp_midnight(m), sp_midnight(next_month(m))
         if not self.project_start(pid) < b_e:
             return False
-        if self._status_before(pid, b_s) == "active":
+        if self._status_at_month_entry(pid, b_s) == "active":
             return True
         return any(st == "active" and b_s <= eff < b_e for eff, _c, st in self._hist.get(pid, []))
 

@@ -1072,6 +1072,13 @@
       "when": 1797609248650,
       "tag": "0152_project_status_is_the_single_finance_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1797615419937,
+      "tag": "0153_project_creation_status_history",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { ColorPicker } from "@/components/ColorPicker";
 import { supabase } from "@/integrations/supabase/client";
 import { useFinancePresets } from "@/hooks/useFinancePresets";
@@ -20,6 +21,8 @@ export interface ProjectStaff {
   userIds: string[];
   presetId?: string | null;
   proBono?: boolean;
+  /** Situação inicial; todo projeto ativo participa do financeiro. */
+  status?: "active" | "inactive";
   /** Cliente escolhido na criação (opcional). */
   clientId?: string | null;
   /** Dados revisados do arquivo importado; gravados logo após criar o projeto. */
@@ -63,6 +66,7 @@ export function CreateFolderDialog({
 }: CreateFolderDialogProps) {
   const [name, setName] = useState(initialName);
   const [color, setColor] = useState(initialColor);
+  const [status, setStatus] = useState<"active" | "inactive">("active");
   const [performanceId, setPerformanceId] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const needsStaff = !isEditing && !!teamId;
@@ -73,6 +77,7 @@ export function CreateFolderDialog({
     if (open) {
       setName(initialName);
       setColor(initialColor);
+      setStatus("active");
       setPerformanceId("");
       setSelected(new Set());
     }
@@ -103,7 +108,7 @@ export function CreateFolderDialog({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    onConfirm(name.trim(), color, needsStaff ? { performanceId, userIds: [...selected], presetId: effectivePreset || null, proBono, clientId: clientId || null,
+    onConfirm(name.trim(), color, needsStaff ? { performanceId, userIds: [...selected], presetId: effectivePreset || null, proBono, status, clientId: clientId || null,
       importPayload: draft ? buildPayload(draft, (closingQ.data?.periods ?? []).map((p: any) => String(p.competence)), !!effectivePreset).payload : null } : undefined);
     onOpenChange(false);
   };
@@ -138,6 +143,31 @@ export function CreateFolderDialog({
             />
           </div>
           <ColorPicker value={color} onChange={setColor} label="Cor" />
+
+          {needsStaff && (
+            <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+              <div className="space-y-1">
+                <Label htmlFor="project-active">Situação inicial</Label>
+                <p id="project-status-help" className="text-xs text-muted-foreground">
+                  {status === "active"
+                    ? "O projeto entra no Painel Financeiro desde a criação."
+                    : "O projeto fica fora do Painel Financeiro até ser ativado."}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className={`text-sm font-medium ${status === "active" ? "text-primary" : "text-muted-foreground"}`}>
+                  {status === "active" ? "Ativo" : "Inativo"}
+                </span>
+                <Switch
+                  id="project-active"
+                  aria-label="Projeto ativo"
+                  aria-describedby="project-status-help"
+                  checked={status === "active"}
+                  onCheckedChange={(checked) => setStatus(checked ? "active" : "inactive")}
+                />
+              </div>
+            </div>
+          )}
 
           {needsStaff && presets.length > 0 && (
             <div className="space-y-2">
