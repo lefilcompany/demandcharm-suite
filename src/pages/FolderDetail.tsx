@@ -315,6 +315,8 @@ export default function FolderDetail() {
             <TooltipContent className="md:hidden">Gestão financeira</TooltipContent>
           </Tooltip>
           <ProjectSnapshotDialog
+            projectId={folder.id}
+            teamId={currentTeamId}
             projectName={folder.name}
             authorName={(user?.user_metadata as any)?.full_name || user?.email || "—"}
             filteredDemands={filteredDemands as any}

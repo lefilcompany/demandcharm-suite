@@ -36,10 +36,12 @@ export function downloadFinancePdf(csv: string, title: string, filename: string)
   let y = 70;
   for (const b of blocks.filter((x) => x.length)) {
     const multiCol = b[0].length > 2;
+    const columns = Math.max(...b.map((row) => row.length));
+    const padded = b.map((row) => [...row, ...Array(columns - row.length).fill("")]);
     autoTable(doc, {
       startY: y,
-      head: multiCol ? [b[0]] : undefined,
-      body: multiCol ? b.slice(1) : b,
+      head: multiCol ? [padded[0]] : undefined,
+      body: multiCol ? padded.slice(1) : padded,
       styles: { fontSize: 7, cellPadding: 3, overflow: "linebreak" },
       headStyles: { fillColor: [29, 29, 29], textColor: 255, fontStyle: "bold" },
       alternateRowStyles: { fillColor: [247, 247, 247] },
