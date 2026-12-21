@@ -271,7 +271,7 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
           </div>
 
           {model === "global" ? (
-            <GlobalContractEditor key={`new-${formKey}`} today={today} taxRates={taxRates} parents={parents} busy={saveGlobal.isPending} submitLabel="Lançar projeto"
+            <GlobalContractEditor key={`new-${formKey}`} today={today} taxRates={taxRates} parents={parents} busy={saveGlobal.isPending} submitLabel="Lançar Faturamento"
               onSubmit={(v) => saveGlobal.mutate({ contractId: null, v }, { onSuccess: () => { toast({ title: "Projeto lançado", description: `Valor global ${formatBRL(v.total)} em ${v.parcels.length} parcela(s).` }); setFormKey(formKey + 1); list.refetch(); }, onError: fail })} />
           ) : (
             <form className="grid overflow-hidden rounded-xl border lg:grid-cols-[minmax(0,1fr)_17rem]" onSubmit={(e) => { e.preventDefault();
