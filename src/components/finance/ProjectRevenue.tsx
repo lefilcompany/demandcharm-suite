@@ -1,7 +1,7 @@
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Trash2, Pencil, ChevronDown, Check, Lock, AlertTriangle, CalendarRange, Repeat } from "lucide-react";
+import { Trash2, Pencil, ChevronDown, Check, Lock, AlertTriangle, CalendarRange, Repeat, Plus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/hooks/use-toast";
@@ -97,6 +97,7 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
   const [picked, setPicked] = useState<BillingModel | null>(null);
   const model: BillingModel = picked ?? billingModelOf(null, clientKind);
   const [f, setF] = useState({ start: today, monthly: "", duration: "", unit: "months" as ContractUnit, description: "", parent: "" });
+  const [showNew, setShowNew] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<Edit | null>(null);
   const [formKey, setFormKey] = useState(0);
@@ -209,8 +210,48 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
 
   return (
     <div className="space-y-4 pt-2">
-      {canManage && (
-        <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold">Contratos e parcelas</p>
+          <p className="mt-1 text-xs text-muted-foreground">Confira o faturamento bruto e acompanhe o que já foi realizado.</p>
+        </div>
+        {canManage && <Button size="sm" variant={showNew ? "outline" : "default"} aria-expanded={showNew} aria-controls="new-project-contract" onClick={() => setShowNew(!showNew)}>
+          {showNew ? "Fechar novo contrato" : <><Plus className="mr-1.5 h-4 w-4" />Novo contrato</>}
+        </Button>}
+      </div>
+
+      <section className="space-y-4">
+
+        {billing.model && (
+          <dl aria-label="Referência do faturamento" className="grid overflow-hidden rounded-xl border bg-muted/20 sm:grid-cols-2 lg:grid-cols-3">
+            {(billing.model === "global" || billing.model === "mixed") && (
+              <div className="px-4 py-3 sm:[&:not(:first-child)]:border-l">
+                <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Valor global do projeto</dt>
+                <dd className="text-xl font-semibold tabular-nums">{formatBRL(billing.globalTotal)}</dd>
+                <dd className="text-xs text-muted-foreground">{billing.signed && billing.delivery ? `Vigência de ${br(billing.signed)} a ${br(billing.delivery)}` : "Projeto sazonal"}</dd>
+              </div>
+            )}
+            {(billing.model === "monthly" || billing.model === "mixed") && (
+              <div className="px-4 py-3 sm:[&:not(:first-child)]:border-l">
+                <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Faturamento bruto mensal</dt>
+                <dd className="text-xl font-semibold tabular-nums">{formatBRL(billing.monthlyReference ?? 0)}</dd>
+                <dd className="text-xs text-muted-foreground">{billing.referenceMonth ? `Referência de ${mmFull(billing.referenceMonth)}` : "Contrato mensal"}</dd>
+              </div>
+            )}
+            {groups.length > 0 && <div className="border-t px-4 py-3 sm:border-l sm:border-t-0">
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Previsto no contrato</dt>
+              <dd className="text-xl font-semibold tabular-nums">{formatBRL(totals.forecast)}</dd>
+              <dd className="text-xs text-muted-foreground">Soma das parcelas · antes do imposto</dd>
+            </div>}
+            {groups.length > 0 && <div className="border-t bg-primary/5 px-4 py-3 sm:border-l sm:border-t-0">
+              <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Realizado</dt>
+              <dd className="text-xl font-semibold tabular-nums text-primary">{formatBRL(totals.realized)}</dd>
+              <dd className="text-xs text-muted-foreground">Parcelas marcadas como realizadas</dd>
+            </div>}
+          </dl>
+        )}
+      {canManage && showNew && (
+        <div id="new-project-contract" className="space-y-3 rounded-xl border border-primary/25 bg-primary/[0.025] p-3 sm:p-4">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <p className="text-xs font-medium text-muted-foreground">Novo contrato</p>
             <div role="radiogroup" aria-label="Modelo de faturamento" className="flex overflow-hidden rounded-md border">
@@ -295,39 +336,17 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
           )}
         </div>
       )}
-
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <OpsLabel>Faturamento do projeto</OpsLabel>
-          {groups.length > 0 && (
-            <p className="text-xs text-muted-foreground">Previsto no contrato <b className="tabular-nums text-foreground">{formatBRL(totals.forecast)}</b> · Realizado <b className="tabular-nums text-foreground">{formatBRL(totals.realized)}</b></p>
-          )}
+        <div className="flex items-center justify-between gap-2">
+          <OpsLabel>Faturamento lançado</OpsLabel>
+          <span className="text-xs text-muted-foreground">{groups.length} {groups.length === 1 ? "contrato / lançamento" : "contratos / lançamentos"}</span>
         </div>
-        {billing.model && (
-          <dl aria-label="Referência do faturamento" className="grid overflow-hidden rounded-xl border sm:grid-cols-2">
-            {(billing.model === "global" || billing.model === "mixed") && (
-              <div className="px-4 py-3 sm:[&:not(:first-child)]:border-l">
-                <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Valor global do projeto</dt>
-                <dd className="text-xl font-semibold tabular-nums">{formatBRL(billing.globalTotal)}</dd>
-                <dd className="text-xs text-muted-foreground">{billing.signed && billing.delivery ? `Vigência de ${br(billing.signed)} a ${br(billing.delivery)}` : "Projeto sazonal"}</dd>
-              </div>
-            )}
-            {(billing.model === "monthly" || billing.model === "mixed") && (
-              <div className="px-4 py-3 sm:[&:not(:first-child)]:border-l">
-                <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Faturamento bruto mensal</dt>
-                <dd className="text-xl font-semibold tabular-nums">{formatBRL(billing.monthlyReference ?? 0)}</dd>
-                <dd className="text-xs text-muted-foreground">{billing.referenceMonth ? `Referência de ${mmFull(billing.referenceMonth)}` : "Contrato mensal"}</dd>
-              </div>
-            )}
-          </dl>
-        )}
         {list.isError ? (
           <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/40 p-3 text-sm text-destructive">
             <AlertTriangle className="h-4 w-4" />Não foi possível carregar o faturamento.
             <Button variant="ghost" size="sm" className="ml-auto h-7" onClick={() => list.refetch()}>Tentar de novo</Button>
           </p>
-        ) : !groups.length ? <p className="text-sm text-muted-foreground">Nenhum faturamento lançado para este projeto.</p> : (
-          <ul className="divide-y rounded-xl border">{mains.flatMap((g) => [g, ...childrenOf(g.key)]).map(({ key, rows, head }) => {
+        ) : list.isLoading ? <p role="status" className="rounded-xl border p-6 text-sm text-muted-foreground">Carregando faturamento…</p> : !groups.length ? <div className="rounded-xl border border-dashed p-6 text-center"><CalendarRange className="mx-auto mb-2 h-6 w-6 text-muted-foreground" /><p className="text-sm font-medium">Nenhum faturamento lançado para este projeto.</p><p className="mt-1 text-xs text-muted-foreground">{canManage ? "Abra Novo contrato para informar o valor, a vigência e as parcelas." : "Os contratos aparecerão aqui quando forem lançados."}</p></div> : (
+          <ul aria-label="Contratos de faturamento" className="space-y-3">{mains.flatMap((g) => [g, ...childrenOf(g.key)]).map(({ key, rows, head }) => {
             const isContract = !!head.contract_id;
             const isChild = !!head.parent_contract_id && groups.some((x) => x.key === head.parent_contract_id);
             const gModel = billingModelOf(head.billing_model, clientKind);
@@ -340,22 +359,22 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
             const end = isContract ? contractEnd(head.contract_start, head.contract_duration, head.contract_unit) : null;
             const amended = editing && editing.mode === "total" ? splitContract(Number(editing.total) || 0, head.contract_start, Math.max(0, Math.floor(Number(editing.duration) || 0)), editing.unit) : [];
             return (
-              <li key={key} className={cn("p-3 text-sm", isChild && "pl-8 bg-muted/20")}>
-                <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">
+              <li key={key} className={cn("min-w-0 rounded-xl border p-3 text-sm sm:p-4", isChild && "ml-3 border-l-2 border-l-primary/40 bg-muted/20 sm:ml-6")}>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words font-semibold">
                     {isChild && <span className="mr-1 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">Adicional</span>}
                     {head.description || (isGlobal ? "Projeto" : "Faturamento")}
                     {isContract && <span className="ml-1.5 rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">{BILLING_MODEL_LABEL[gModel].short}</span>}
                     {single && <span className="ml-1.5 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-700 dark:text-amber-400">Valor em um único mês</span>}
                   </span>
-                  <span className="block text-xs text-muted-foreground">
+                  <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
                     {!isContract ? `${mm(String(head.competence))} · lançamento mensal`
                       : isGlobal ? `Assinatura ${br(head.contract_start)} · entrega final ${br(end!)} · ${rows.length} ${rows.length === 1 ? "parcela" : "parcelas"}${closedRows.length ? ` · ${closedRows.length} em mês fechado` : ""}`
                       : `${head.contract_duration} ${unitLabel(head.contract_unit, head.contract_duration)} · ${br(head.contract_start)} até ${br(end!)} · ${rows.length} ${rows.length === 1 ? "mês" : "meses"}${closedRows.length ? ` · ${closedRows.length} fechado${closedRows.length > 1 ? "s" : ""}` : ""}`}
                   </span>
                 </span>
-                <span className="flex items-center gap-1 shrink-0">
+                <span className="flex flex-wrap items-center justify-between gap-1 sm:max-w-[50%] sm:justify-end">
                   {isGlobal ? (
                     <span className="mr-1 text-right leading-tight">
                       <span className="block tabular-nums font-semibold">{formatBRL(Number(head.contract_total ?? sum))}</span>
@@ -367,7 +386,7 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
                       <span className="block text-[11px] tabular-nums text-muted-foreground">total {formatBRL(Number(head.contract_total))}</span>
                     </span>
                   ) : <span className="tabular-nums font-semibold">{formatBRL(isContract ? Number(head.contract_total) : sum)}</span>}
-                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={isGlobal ? "Ver parcelas" : "Ver meses"} aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)}><ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open === key && "rotate-180")} /></Button>
+                  <Button size="sm" variant="outline" className="h-8 gap-1.5 px-2 text-xs" aria-label={isGlobal ? "Ver parcelas" : "Ver meses"} aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)}>{isGlobal ? "Parcelas" : "Meses"}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open === key && "rotate-180")} /></Button>
                   {canManage && isContract && <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={isGlobal ? "Alterar parcelas" : "Alterar contrato"} onClick={() => startEdit(key, rows, head, gModel)}><Pencil className="h-3.5 w-3.5" /></Button>}
                   {canManage && <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Remover faturamento" onClick={() => del.mutate(key, {
                     onSuccess: (kept: any) => { if (kept) toast({ title: `${kept} ${kept === 1 ? "mês fechado foi mantido" : "meses fechados foram mantidos"}`, description: "Meses fechados não podem ser removidos." }); list.refetch(); }, onError: fail })}><Trash2 className="h-3.5 w-3.5" /></Button>}
@@ -405,20 +424,20 @@ export function ProjectRevenue({ projectId, teamId, canManage }: { projectId: st
                   </form>
                 )}
                 {open === key && (
-                  <ul className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">{rows.map((r) => {
+                  <ul aria-label={isGlobal ? "Parcelas do contrato" : "Meses do contrato"} className="mt-4 overflow-hidden rounded-lg border divide-y">
+                    <li aria-hidden="true" className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_7rem] gap-3 bg-muted/50 px-3 py-2 text-[11px] font-medium text-muted-foreground sm:grid"><span>{isGlobal ? "Data da parcela" : "Competência"}</span><span className="text-right">Faturamento bruto</span><span className="text-right">Imposto</span><span className="text-right">Situação</span></li>{rows.map((r) => {
                     const done = r.status === "realized"; const locked = isClosed(r.competence);
                     const rate = taxRateFor(String(r.competence), taxRates);
                     return (
-                      <li key={r.id} className="flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-xs">
-                        <span className="min-w-0 tabular-nums">
-                          {isGlobal && r.due_date ? br(String(r.due_date)) : mm(String(r.competence))} · {formatBRL(Number(r.gross_amount))}
-                          {rate != null && <span className="block text-[11px] text-muted-foreground">imposto {pct(rate)} · {formatBRL(parcelTax(Number(r.gross_amount), rate))}</span>}
-                        </span>
-                        <span className="flex items-center gap-1">
+                      <li key={r.id} className="grid grid-cols-2 items-center gap-x-3 gap-y-2 px-3 py-3 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_7rem]">
+                        <span className="min-w-0 tabular-nums font-medium">{isGlobal && r.due_date ? br(String(r.due_date)) : mmFull(String(r.competence))}</span>
+                        <span className="text-right tabular-nums font-semibold">{formatBRL(Number(r.gross_amount))}</span>
+                        <span className="text-muted-foreground sm:text-right"><span className="sm:hidden">Imposto </span>{rate != null ? <>{pct(rate)} · <span className="tabular-nums">{formatBRL(parcelTax(Number(r.gross_amount), rate))}</span></> : "Sem alíquota no mês"}</span>
+                        <span className="flex items-center justify-end gap-1">
                           {locked && <Lock className="h-3 w-3 text-muted-foreground" aria-label="Mês fechado" />}
                           <button type="button" disabled={!canManage || locked || mark.isPending} aria-pressed={done}
                             onClick={() => mark.mutate({ id: r.id, realized: !done }, { onSuccess: () => list.refetch(), onError: fail })}
-                            className={cn("flex items-center gap-1 rounded-full px-2 py-0.5 font-medium", done ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground", canManage && !locked && "hover:ring-1 hover:ring-border")}>
+                            className={cn("flex items-center gap-1 rounded-full px-2.5 py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default", done ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground", canManage && !locked && "hover:ring-1 hover:ring-border")}>
                             {done && <Check className="h-3 w-3" />}{done ? "Realizado" : "Previsto"}</button>
                         </span>
                       </li>);
