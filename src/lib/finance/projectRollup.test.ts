@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectResult, revenueComposition, settingsFor, sumMonths, type ProjectMonth } from "./projectRollup";
+import { projectResult, revenueComposition, settingsFor, sumMonths, weightedMarginTarget, type ProjectMonth } from "./projectRollup";
 
 const m = (p: Partial<ProjectMonth>): ProjectMonth => ({
   project_id: "p", competence: "2026-10-01", period_status: "open", board_ids: [], tax_rate: 0.21, variable_rate: 0, margin_target: 0.4,
@@ -8,6 +8,30 @@ const m = (p: Partial<ProjectMonth>): ProjectMonth => ({
 });
 
 describe("project rollup", () => {
+  it("a meta consolidada é a média das metas ponderada pela receita líquida, não a do último projeto da lista", () => {
+    // projeto A: líquida 9.000 com meta 40%; projeto B: líquida 1.000 com meta 20% → (9.000×40% + 1.000×20%) ÷ 10.000 = 38%
+    const a = m({ project_id: "a", gross: 10000, tax: 1000, margin_target: 0.4 });
+    const b = m({ project_id: "b", gross: 1250, tax: 250, margin_target: 0.2 });
+    expect(weightedMarginTarget([a, b])).toBe(0.38);
+    expect(weightedMarginTarget([b, a])).toBe(0.38);
+    expect(sumMonths([a, b]).marginTarget).toBe(0.38);
+    // bater exatamente a meta em cada projeto é bater a meta consolidada
+    const hit = projectResult([{ ...a, team_cost: 9000 * 0.6 }, { ...b, team_cost: 1000 * 0.8 }]);
+    expect(hit.margin).toBeCloseTo(0.38, 9);
+    expect(hit.status).toBe("rentavel");
+  });
+
+  it("meses sem receita líquida não pesam na meta; sem nenhuma receita vale a do mês mais recente", () => {
+    const proBono = m({ gross: 0, tax: 0, margin_target: 0.1 });
+    expect(weightedMarginTarget([m({ gross: 5000, tax: 1000, margin_target: 0.35 }), proBono])).toBe(0.35);
+    expect(weightedMarginTarget([m({ margin_target: 0.3 }), m({ margin_target: 0.25 })])).toBe(0.25);
+    expect(weightedMarginTarget([])).toBe(0.4);
+  });
+
+  it("a meta de um projeto só não muda quando todos os meses têm a mesma meta", () => {
+    expect(sumMonths([m({ gross: 7000, tax: 1470 }), m({ gross: 3333.33, tax: 700 }), m({ gross: 12239.22, tax: 2570.24 })]).marginTarget).toBe(0.4);
+  });
+
   it("sums cents exactly across months", () => {
     expect(sumMonths([m({ gross: 0.1 }), m({ gross: 0.2 })]).gross).toBe(0.3);
     expect(sumMonths([m({ alloc_fixed: 33.33 }), m({ alloc_fixed: 33.33 }), m({ alloc_fixed: 33.34 })]).fixed).toBe(100);

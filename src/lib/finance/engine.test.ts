@@ -85,6 +85,23 @@ describe("finance engine", () => {
     expect(s.progress).toBe(0);
     expect(s.text).toContain("Margem indisponível");
   });
+
+  it("o desvio da régua usa uma casa decimal, como o selo de margem", () => {
+    expect(marginGoalState(0.374, 0.4).text).toContain("Faltam 2,6 p.p.");
+    expect(marginBand(100, 0.374, 0.4).deviationPp).toBe(-2.6);
+    expect(marginGoalState(0.427, 0.4).text).toContain("2,7 p.p. acima");
+    expect(marginBand(100, 0.427, 0.4).deviationPp).toBe(2.7);
+  });
+
+  it("margem na fronteira da meta dá o mesmo veredito no status, no selo e na régua", () => {
+    // 0,1 + 0,2 = 0,30000000000000004 em ponto flutuante: a meta é a mesma de 30%
+    const target = 0.1 + 0.2;
+    const r = computeFinance({ gross: 1000, tax: 0, teamCost: 700, directExpenses: 0, marginTarget: target });
+    expect(r.margin).toBeLessThan(target);
+    expect(r.status).toBe("rentavel");
+    expect(marginBand(r.result, r.margin, target).band).toBe("meta_atingida");
+    expect(marginGoalState(r.margin, target).tone).toBe("success");
+  });
 });
 
 describe("faixas de margem (1.1-03)", () => {

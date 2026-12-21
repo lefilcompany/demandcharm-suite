@@ -62,14 +62,30 @@ export interface ProjectAdjustment {
 
 const cents = (v: number) => Math.round(v * 100) / 100;
 
-/** Sum months (cent-exact) into one input set; target = latest month's target. */
+/**
+ * Meta de margem de um conjunto de meses (um projeto em vários meses, uma performance, um cliente, a operação):
+ * média das metas de cada mês ponderada pela receita líquida — Σ (meta × líquida) ÷ Σ líquida. Assim, bater a meta em
+ * cada projeto equivale a bater a meta consolidada, e a ordem da lista nunca decide qual meta aparece.
+ * Sem receita líquida positiva no período, vale a meta do mês mais recente.
+ */
+export function weightedMarginTarget(months: { gross: number | string; tax: number | string; margin_target: number | string }[], fallback = 0.4): number {
+  let weight = 0, acc = 0;
+  for (const m of months) {
+    const net = Math.round(Number(m.gross ?? 0) * 100) - Math.round(Number(m.tax ?? 0) * 100);
+    if (net > 0) { weight += net; acc += net * Number(m.margin_target); }
+  }
+  if (weight > 0) return Math.round((acc / weight) * 1e6) / 1e6;
+  return months.length ? Number(months[months.length - 1].margin_target) : fallback;
+}
+
+/** Sum months (cent-exact) into one input set; target = net-revenue-weighted target of the months. */
 export function sumMonths(months: ProjectMonth[]) {
   const s = (k: keyof ProjectMonth) => cents(months.reduce((a, m) => a + Math.round(Number(m[k] ?? 0) * 100), 0) / 100);
   return {
     gross: s("gross"), tax: s("tax"), variable: s("variable_costs"), direct: s("direct_expenses"),
     fixed: s("alloc_fixed"), operational: s("alloc_operational"), admin: s("alloc_admin"), performance: s("alloc_performance"),
     teamCost: s("team_cost"), hours: s("hours"), hoursWithoutCost: s("hours_without_cost"),
-    marginTarget: months.length ? Number(months[months.length - 1].margin_target) : 0.4,
+    marginTarget: weightedMarginTarget(months),
   };
 }
 

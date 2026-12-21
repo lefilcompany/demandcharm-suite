@@ -1079,6 +1079,20 @@
       "when": 1797615419937,
       "tag": "0153_project_creation_status_history",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1797848813506,
+      "tag": "0154_finance_calc_consistency_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1797849106009,
+      "tag": "0155_hours_costs_direct_expense_rule",
+      "breakpoints": true
     }
   ]
 }

@@ -33,6 +33,7 @@ import { ProjectsPortfolioSummary } from "@/components/finance/ProjectsPortfolio
 import { TeamRevenueTotal } from "@/components/finance/TeamRevenueTotal";
 import { ExportReportButton } from "@/components/finance/ExportReportButton";
 import { computeFinance, FinanceResult, formatBRL, formatPct, resultLegendTones, resultTone, STATUS_LABEL } from "@/lib/finance/engine";
+import { weightedMarginTarget } from "@/lib/finance/projectRollup";
 import { OpsLabel } from "@/components/ops/OpsParts";
 import { MonthRangeField } from "@/components/ops/MonthRangeField";
 
@@ -53,7 +54,7 @@ function aggregate(rows: OverviewRow[]): Agg {
     gross: a.gross + r.gross, tax: a.tax + r.tax, teamCost: a.teamCost + r.team_cost, directExpenses: a.directExpenses + r.direct_expenses, allocated: a.allocated + r.allocated_expenses,
     hoursRealized: a.hoursRealized + r.hours_realized, hoursPlanned: a.hoursPlanned + r.hours_planned, hoursWithoutCost: a.hoursWithoutCost + r.hours_without_cost,
   }), { gross: 0, tax: 0, teamCost: 0, directExpenses: 0, allocated: 0, hoursRealized: 0, hoursPlanned: 0, hoursWithoutCost: 0 });
-  const target = rows[0]?.margin_target ?? 0.4;
+  const target = weightedMarginTarget(rows);
   return { ...computeFinance({ ...s, operationalAlloc: s.allocated, marginTarget: target }), ...s, boardId: rows[0]?.board_id ?? "", name: rows[0]?.board_name ?? "", target };
 }
 

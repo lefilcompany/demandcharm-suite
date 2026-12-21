@@ -139,9 +139,12 @@ class Oracle:
         return min(cands)
 
     def _status_before(self, pid: str, instant: datetime) -> str:
+        """Situação em um instante. O registro da criação vale desde o início do projeto: com contrato retroativo,
+        os dias anteriores ao cadastro seguem a escolha Ativo/Inativo feita ao criar (espelho de `_finance_project_active_days`)."""
+        created = ts(self.projects[pid]["created_at"])
         st = "active"
         for eff, _chg, status in self._hist.get(pid, []):
-            if eff < instant:
+            if eff < instant or eff <= created:
                 st = status
         return st
 
@@ -157,12 +160,7 @@ class Oracle:
 
     def _status_at_month_entry(self, pid: str, instant: datetime) -> str:
         """Situação no início do mês; para cadastro no próprio mês, inclui o registro inicial."""
-        created = ts(self.projects[pid]["created_at"])
-        st = "active"
-        for eff, _chg, status in self._hist.get(pid, []):
-            if eff < instant or eff <= created:
-                st = status
-        return st
+        return self._status_before(pid, instant)
 
     def active_in_month(self, pid: str, month: date) -> bool:
         m = month_start(month)

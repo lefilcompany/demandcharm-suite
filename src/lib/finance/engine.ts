@@ -45,6 +45,9 @@ export interface FinanceResult {
   status: FinanceStatus;
 }
 
+/** Folga de ponto flutuante ao comparar margem e meta: a mesma em todo selo e status, para nunca divergirem na fronteira. */
+export const TARGET_EPSILON = 1e-9;
+
 export const DEFAULT_TAX_RATE = 0.21;
 export const DEFAULT_MARGIN_TARGET = 0.4;
 
@@ -63,7 +66,7 @@ export function computeFinance(i: FinanceInputs): FinanceResult {
   else if (i.gross <= 0 && totalCost <= 0) status = "sem_dados";
   else if (result < 0) status = "prejuizo";
   else if (margin === null) status = "sem_dados";
-  else status = margin >= i.marginTarget ? "rentavel" : "atencao";
+  else status = margin >= i.marginTarget - TARGET_EPSILON ? "rentavel" : "atencao";
   return { gross: i.gross, tax: i.tax, netRevenue, contributionMargin, totalCost, result, directResult: contributionMargin, directMargin, margin, deviationPp, status };
 }
 
@@ -107,13 +110,15 @@ export type MarginGoalTone = "muted" | "destructive" | "primary" | "success";
 export function marginGoalState(margin: number | null, target: number): { tone: MarginGoalTone; progress: number; text: string } {
   if (margin === null)
     return { tone: "muted", progress: 0, text: "Margem indisponível — sem receita líquida no período." };
-  const pp = Math.round((margin - target) * 100);
+  // uma casa decimal, como o selo de margem (marginBand): "Faltam 2,6 p.p." aqui e "−2,6 p.p." no selo
+  const pp = Math.round((margin - target) * 1000) / 10;
+  const f = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
   const progress = target > 0 ? Math.max(0, Math.min(1, margin / target)) : 1;
   if (margin < 0)
-    return { tone: "destructive", progress: 0, text: `Prejuízo: os custos passaram o faturamento. Faltam ${-pp} p.p. para a meta de lucro.` };
-  if (margin >= target)
-    return { tone: "success", progress: 1, text: `Meta de lucro batida: ${pp} p.p. acima dos ${formatPct(target)} pedidos.` };
-  return { tone: "primary", progress, text: `Faltam ${-pp} p.p. para a meta de lucro de ${formatPct(target)}.` };
+    return { tone: "destructive", progress: 0, text: `Prejuízo: os custos passaram o faturamento. Faltam ${f(-pp)} p.p. para a meta de lucro.` };
+  if (margin >= target - TARGET_EPSILON)
+    return { tone: "success", progress: 1, text: `Meta de lucro batida: ${f(pp)} p.p. acima dos ${formatPct(target)} pedidos.` };
+  return { tone: "primary", progress, text: `Faltam ${f(-pp)} p.p. para a meta de lucro de ${formatPct(target)}.` };
 }
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -135,7 +140,7 @@ export function marginBand(result: number, margin: number | null, target: number
   if (proBono) band = "pro_bono";
   else if (margin === null || !Number.isFinite(margin)) band = result < 0 ? "prejuizo" : "sem_dados";
   else if (result < 0 || margin < 0) band = "prejuizo";
-  else band = margin >= target - 1e-9 ? "meta_atingida" : "abaixo_meta";
+  else band = margin >= target - TARGET_EPSILON ? "meta_atingida" : "abaixo_meta";
   const tone = band === "prejuizo" ? "destructive" : band === "abaixo_meta" ? "primary" : band === "meta_atingida" ? "success" : "muted";
   const deviationPp = band === "pro_bono" || margin === null || !Number.isFinite(margin) ? null : Math.round((margin - target) * 1000) / 10;
   const label = BAND_LABEL[band];

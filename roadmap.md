@@ -1,5 +1,21 @@
 # Roadmap
 
+## Revisão dos cálculos do financeiro (21/12/2026)
+- [x] Conferência na LeFil (somente leitura): 900 meses de projeto (2025–2027) iguais ao recálculo independente; rateio geral e por performance fecham com a origem; 75 telas de Horas e custos iguais ao Resultado. Relatório nos Arquivos.
+- [x] Fechamento do mês destravado: a conferência de totais acusava diferença falsa (R$ 31.247,20 em 11/2026) por comparar despesas lançadas com a distribuição por quadro; agora compara custos lançados com projetos + fora dos projetos (R$ 0,00 em 10 e 11/2026). Mês termina na virada de São Paulo.
+- [x] Aba Pró-bono abria com erro no ano inteiro (consulta acima de 8 s); agora 0,8 s para 12 meses.
+- [x] Horas de Pessoas, por quadro e do fechamento pela regra dos projetos (mês trabalhado, 16 h por dia): 09/2026 em Pessoas de 27.790 h para 1.786,8 h.
+- [x] Despesa direta em Horas e custos pela regra do Resultado (VARZEA - COMUNIDADE 12/2026: R$ 0,00 → R$ 578,00).
+- [x] Meta dos totais (Sumário, performance, cliente, quadros) = média ponderada pela receita líquida; régua e selo com o mesmo arredondamento e a mesma fronteira.
+- [x] Projeto criado inativo com contrato retroativo não recebe rateio nos meses anteriores ao cadastro.
+- [x] Decisões do Kelven: pessoal fora de projeto continua fora do resultado; fechamento trava com qualquer pessoa com horas sem custo (externos do cliente não contam).
+- [ ] Centavos: soma das partes de pessoal nos projetos difere da folha em até R$ 0,03 por mês (arredondamento por projeto) e o imposto por quadro em R$ 0,08 no ano; dar o resíduo à maior parte, como no rateio.
+- [ ] Visão por quadro, exportação de rentabilidade e fotografia por quadro do fechamento não mostram projetos sem quadro (OFB - TRAFEGO PAGO, VARZEA - COMUNIDADE, COMUNIDADE - PORTO DIGITAL: R$ 132.000,00 de faturamento em 2026); avisar na tela ou vincular os quadros (pendência de vínculos abaixo).
+- [ ] Previsto × Realizado (aba oculta): parcela marcada como realizada ainda aparece em mês em que o projeto está inativo.
+- [ ] Lançamento antigo preso só ao quadro de um projeto inativo: a despesa conta como "fora dos projetos" e a receita não (sem ocorrência na LeFil).
+- [ ] Resultado por cabeça por performance conta a pessoa exclusiva de outro projeto (sem exclusivos na LeFil hoje).
+- [ ] Dados da LeFil: 9 timers ligados, o mais antigo desde 10/07 (uma pessoa soma 496 h em 10/2026); pessoas alocadas sem custo cadastrado de janeiro a novembro; OFB e RDF ativos em 2027 sem faturamento; 3 projetos ativos sem faturamento nem equipe recebendo R$ 1.848,73 de rateio por mês.
+
 ## Teste de ponta a ponta do financeiro (17/12/2026)
 - [x] Roteiro `e2e/finance_happy_path.py` na equipe LIMA TESTES: performance, pessoas, projeto, quadro, faturamento, custo direto, custos por performance, rateio (dias ativos e pró-bono), custos gerais e meta, tudo pela tela, com recálculo independente (`e2e/finance_oracle.py`) a cada passo e remoção ao final.
 - [x] Falhas achadas e corrigidas: meta do projeto não salvava (auditoria do banco); cartão Por projeto e total de despesas em Horas e custos sem os custos por performance; mensagem errada ao excluir performance com custos.
@@ -283,5 +299,5 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] Decisão do Kelven: custos diluídos entre todos os projetos ATIVOS — os 9 projetos da LeFil com financeiro desligado foram ligados (rateio de dezembro: 14 → 20 projetos)
 - [x] Por projeto: botão Ligar/Desligar financeiro deu lugar a Ativar/Inativar
 - [x] Criação de projeto: controle Situação inicial Ativo/Inativo (padrão Ativo), histórico desde a criação e projeto nascido inativo fora dos cálculos; visual conferido, 630 testes passaram e E2E com 197 conferências, zero falhas. Projeto, performance e lançamentos de teste removidos; números da LIMA TESTES restaurados.
-- [ ] Retirar o acesso da conta temporária E2E Financeiro (agent-test+225f5184@example.com) da LIMA TESTES: a sessão encerrou e a renovação para essa conta foi recusada; depende de um administrador remover a participação pela tela. Não alterar a conta anterior nem seus registros, conforme orientação da ferramenta de autenticação.
+- [ ] Retirar da LIMA TESTES as duas contas temporárias E2E Financeiro de 18/12 (agent-test+225f5184@example.com e agent-test+1a709a95@example.com): seguem como participantes porque a sessão delas encerrou; depende de um administrador da equipe remover pela tela Participantes. A conta de 21/12 (agent-test+e1ed18ae@example.com) já saiu da equipe pela própria sessão; restou só o perfil de acesso padrão dela, que não concede nada a quem não participa.
 - [ ] Textos antigos "financeiro desligado" e o aviso FinanceOffRevenueNotice ficaram sem uso (nunca aparecem); remover quando mexer nessas telas
