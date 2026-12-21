@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, RotateCw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, RotateCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { formatBRL, formatPct } from "@/lib/finance/engine";
@@ -8,6 +8,7 @@ import { useTeamProjectsFinance } from "@/hooks/useTeamProjectsFinance";
 import { OpsLabel } from "@/components/ops/OpsParts";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
 interface Summary {
@@ -26,7 +27,7 @@ const notesLabel = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "not
  * "Sem projeto", para que o total nunca conte nada duas vezes. A conferência compara as notas elegíveis
  * com o resultado dos projetos, projeto a projeto.
  */
-export function TeamRevenueTotal({ teamId, from, to }: { teamId: string | null; from: string; to: string }) {
+export function TeamRevenueTotal({ teamId, from, to, compactView = false }: { teamId: string | null; from: string; to: string; compactView?: boolean }) {
   const { user } = useAuth();
   const ml = (m: string) => `${m.substring(5, 7)}/${m.substring(0, 4)}`;
   const label = from === to ? ml(from) : `${ml(from)} a ${ml(to)}`;
@@ -76,7 +77,12 @@ export function TeamRevenueTotal({ teamId, from, to }: { teamId: string | null; 
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nenhum faturamento lançado neste período.</p>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <Collapsible defaultOpen={!compactView}>
+          {compactView && <CollapsibleTrigger className="group flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            Detalhar faturamento por projeto ({rows.length})<ChevronDown className="h-3.5 w-3.5 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none" aria-hidden />
+          </CollapsibleTrigger>}
+          <CollapsibleContent>
+        <ul className={cn("divide-y rounded-lg border", compactView && "mt-2 max-h-80 overflow-y-auto overscroll-contain")} aria-label="Faturamento por projeto" tabIndex={compactView ? 0 : undefined}>
           {rows.map((r) => {
             const outside = !!check && !(r.project_id && inResults.has(r.project_id));
             return (
@@ -96,6 +102,8 @@ export function TeamRevenueTotal({ teamId, from, to }: { teamId: string | null; 
             );
           })}
         </ul>
+          </CollapsibleContent>
+        </Collapsible>
       )}
     </section>
   );

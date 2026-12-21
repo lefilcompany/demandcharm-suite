@@ -42,6 +42,7 @@ import { MarginRuler, DeviationTag } from "@/components/finance/MarginRuler";
 import { FinanceManage } from "@/components/finance/FinanceManage";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -330,12 +331,23 @@ export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: 
         );
       case "byProject":
         return (
-          <div className="space-y-4">
-            <ProjectsDirectory teamId={selectedTeamId} canEdit={fin.can("finance.manage_settings")} />
-            <TeamBoardsCheck teamId={selectedTeamId} />
-            <TeamRevenueTotal teamId={selectedTeamId} from={from} to={to} />
-            <TeamProjectsFinance teamId={selectedTeamId} from={from} to={to} limit={2} />
-          </div>
+          <Tabs value={["analysis", "boards"].includes(params.get("visao") ?? "") ? params.get("visao")! : "list"}
+            onValueChange={(value) => setParams((prev) => { const next = new URLSearchParams(prev); if (value === "list") next.delete("visao"); else next.set("visao", value); return next; }, { replace: true })}
+            className="space-y-3">
+            <TabsList aria-label="Visões por projeto" className="grid h-auto w-full grid-cols-3 sm:inline-flex sm:w-auto">
+              <TabsTrigger value="list" className="gap-1.5 px-2 text-xs sm:px-4 sm:text-sm"><Building2 className="hidden h-3.5 w-3.5 sm:block" />Lista de projetos</TabsTrigger>
+              <TabsTrigger value="analysis" className="gap-1.5 px-2 text-xs sm:px-4 sm:text-sm"><PieChart className="hidden h-3.5 w-3.5 sm:block" />Análise financeira</TabsTrigger>
+              <TabsTrigger value="boards" className="gap-1.5 px-2 text-xs sm:px-4 sm:text-sm">Quadros e vínculos</TabsTrigger>
+            </TabsList>
+            <TabsContent value="list" className="mt-0">
+              <ProjectsDirectory teamId={selectedTeamId} canEdit={fin.can("finance.manage_settings")} />
+            </TabsContent>
+            <TabsContent value="analysis" className="mt-0 space-y-3">
+              <TeamRevenueTotal teamId={selectedTeamId} from={from} to={to} compactView />
+              <TeamProjectsFinance teamId={selectedTeamId} from={from} to={to} limit={2} compactView />
+            </TabsContent>
+            <TabsContent value="boards" className="mt-0"><TeamBoardsCheck teamId={selectedTeamId} /></TabsContent>
+          </Tabs>
         );
       case "byPerformance":
         return <PerformanceFinance teamId={selectedTeamId} from={from} to={to} />;

@@ -18,7 +18,7 @@ function Head({ children, hint, right = true }: { children: React.ReactNode; hin
   );
 }
 
-export function ProfitabilityTable({ items }: { items: ProfitInput[] }) {
+export function ProfitabilityTable({ items, bounded = false }: { items: ProfitInput[]; bounded?: boolean }) {
   const { rows, total, coverage, completeCount } = profitability(items);
   const sorted = [...rows].sort((a, b) => (b.margin ?? -Infinity) - (a.margin ?? -Infinity));
   return (
@@ -33,9 +33,9 @@ export function ProfitabilityTable({ items }: { items: ProfitInput[] }) {
           <div className="text-lg font-semibold tabular-nums">{pct(coverage)} <span className="text-xs font-normal text-muted-foreground">({completeCount} de {rows.length})</span></div>
         </div>
       </header>
-      <div className="overflow-x-auto">
+      <div className={cn("overflow-x-auto", bounded && "max-h-[420px] overflow-y-auto overscroll-contain")} role={bounded ? "region" : undefined} aria-label={bounded ? "Tabela de rentabilidade" : undefined} tabIndex={bounded ? 0 : undefined}>
         <table className="w-full text-sm">
-          <thead className="border-y bg-muted/40">
+          <thead className={cn("border-y bg-muted/40", bounded && "sticky top-0 z-10 bg-muted")}>
             <tr>
               <Head right={false}>Projeto</Head>
               <Head hint="Faturamento menos impostos. “Sem lançamento” = nenhuma nota no período (dado ausente, não zero).">Receita líquida</Head>
@@ -67,7 +67,7 @@ export function ProfitabilityTable({ items }: { items: ProfitInput[] }) {
               </tr>
             ))}
           </tbody>
-          <tfoot className="border-t-2 bg-muted/40 font-semibold">
+          <tfoot className={cn("border-t-2 bg-muted/40 font-semibold", bounded && "sticky bottom-0 bg-muted")}>
             <tr>
               <td className="px-3 py-2 whitespace-nowrap">Total da equipe</td>
               <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{formatBRL(total.netRevenue)}</td>

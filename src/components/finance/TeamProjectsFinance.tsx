@@ -1,8 +1,9 @@
-import { ArrowRight, Lock, RotateCw } from "lucide-react";
+import { ArrowRight, ChevronDown, Lock, RotateCw } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTeamProjectsFinance, type TeamProjectFinance } from "@/hooks/useTeamProjectsFinance";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import { formatBRL, formatPct, resultLegendTones, resultTone, STATUS_LABEL } from "@/lib/finance/engine";
 import { projectResult, revenueComposition } from "@/lib/finance/projectRollup";
@@ -19,7 +20,7 @@ type TeamProject = TeamProjectFinance;
 
 export interface BoardAgg { boardId: string; name: string; gross: number; result: number; margin: number | null; target: number; hoursRealized: number }
 
-export function TeamProjectsFinance({ teamId, from, to, limit }: { teamId: string | null; from: string; to: string; limit?: number; boards?: BoardAgg[]; boardsLoading?: boolean; onBoard?: (id: string) => void }) {
+export function TeamProjectsFinance({ teamId, from, to, limit, compactView = false }: { teamId: string | null; from: string; to: string; limit?: number; compactView?: boolean; boards?: BoardAgg[]; boardsLoading?: boolean; onBoard?: (id: string) => void }) {
   const q = useTeamProjectsFinance(teamId, from, to);
 
   const proBonoQ = useProBonoProjects(teamId);
@@ -54,12 +55,14 @@ export function TeamProjectsFinance({ teamId, from, to, limit }: { teamId: strin
     <div className="space-y-5">
       <AllocGapNotice months={rows.flatMap((p) => p.months)} teamId={teamId} />
       <FinanceOffRevenueNotice teamId={teamId} from={from} to={to} />
-      <ProfitabilityTable items={rows.map((p) => ({ id: p.project_id, name: p.name, gross: p.r.gross, netRevenue: p.r.netRevenue, totalCost: p.r.totalCost, hours: p.r.totals.hours, result: p.r.result, hoursWithoutCost: p.r.totals.hoursWithoutCost, proBono: p.proBono,
+      <ProfitabilityTable bounded={compactView} items={rows.map((p) => ({ id: p.project_id, name: p.name, gross: p.r.gross, netRevenue: p.r.netRevenue, totalCost: p.r.totalCost, hours: p.r.totals.hours, result: p.r.result, hoursWithoutCost: p.r.totals.hoursWithoutCost, proBono: p.proBono,
         noRevenue: revenuePresence(p.months, p.proBono) === "missing", noStaff: staffPresence(p.months) === "missing" }))} />
       {rows.length > 1 && (
-        <section className="rounded-xl border bg-card p-4">
+        <AnalysisDisclosure compact={compactView} title="Comparar receita e custo" description={`${rows.length} projetos · do melhor para o pior resultado`}>
+        <section className={cn("bg-card p-4", !compactView && "rounded-xl border")}>
           <h3 className="text-sm font-semibold">Receita líquida × custo por projeto</h3>
           <p className="text-xs text-muted-foreground mb-3">Ordenados do melhor para o pior resultado no período.</p>
+          <div className={cn(compactView && "max-h-[360px] overflow-y-auto overscroll-contain")} role={compactView ? "region" : undefined} aria-label={compactView ? "Gráfico de comparação dos projetos" : undefined} tabIndex={compactView ? 0 : undefined}>
           <div style={{ height: Math.max(180, compare.length * 46 + 30) }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={compare} layout="vertical" margin={{ left: 8, right: 16, top: 4 }} barGap={4}>
@@ -75,9 +78,12 @@ export function TeamProjectsFinance({ teamId, from, to, limit }: { teamId: strin
               </BarChart>
             </ResponsiveContainer>
           </div>
+          </div>
         </section>
+        </AnalysisDisclosure>
       )}
 
+      <AnalysisDisclosure compact={compactView} title="Detalhes dos projetos" description="Composição dos custos e evolução do resultado">
       <div className="grid gap-4 xl:grid-cols-2">
         {(limit ? ranked.slice(0, limit) : ranked).map((p) => <ProjectCard key={p.project_id} {...p} />)}
       </div>
@@ -88,7 +94,21 @@ export function TeamProjectsFinance({ teamId, from, to, limit }: { teamId: strin
           </Button>
         </div>
       )}
+      </AnalysisDisclosure>
     </div>
+  );
+}
+
+function AnalysisDisclosure({ compact, title, description, children }: { compact: boolean; title: string; description: string; children: React.ReactNode }) {
+  if (!compact) return <>{children}</>;
+  return (
+    <Collapsible className="overflow-hidden rounded-xl border bg-card">
+      <CollapsibleTrigger className="group flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-muted-foreground">{description}</span></span>
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none" aria-hidden />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="border-t"><div className={cn(title === "Detalhes dos projetos" && "space-y-3 p-4")}>{children}</div></CollapsibleContent>
+    </Collapsible>
   );
 }
 
