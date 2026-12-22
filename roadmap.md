@@ -1,5 +1,11 @@
 # Roadmap
 
+## GitHub → demandas do quadro (22/12/2026)
+- [x] Plano aprovado: qualquer equipe conecta a própria conta; um quadro por repositório; importar issues abertas; estado e título vêm do GitHub; issue removida manda demanda para a Lixeira.
+- [ ] Vincular o aplicativo OAuth do GitHub — cartão recusado; aguarda o usuário autorizar o cadastro/vínculo. Não reutilizar a conta da Ana para outras equipes.
+- [ ] Após o vínculo: dados e permissões, autorização por usuário, importação/avisos assinados, aba GitHub e selos nas demandas.
+- [ ] Testar abertura, fechamento, reabertura, remoção, duplicidade e isolamento na LIMA TESTES, limpando o teste ao final.
+
 ## Revisão dos cálculos do financeiro (21/12/2026)
 - [x] Conferência na LeFil (somente leitura): 900 meses de projeto (2025–2027) iguais ao recálculo independente; rateio geral e por performance fecham com a origem; 75 telas de Horas e custos iguais ao Resultado. Relatório nos Arquivos.
 - [x] Fechamento do mês destravado: a conferência de totais acusava diferença falsa (R$ 31.247,20 em 11/2026) por comparar despesas lançadas com a distribuição por quadro; agora compara custos lançados com projetos + fora dos projetos (R$ 0,00 em 10 e 11/2026). Mês termina na virada de São Paulo.
