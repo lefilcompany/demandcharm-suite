@@ -58,6 +58,7 @@ const ERROR_TEXT: Record<string, string> = {
   invalid_stage: "Escolha uma etapa ativa do quadro que não seja Entregue.",
   forbidden: "Apenas quem administra o quadro pode alterar a ligação com o GitHub.",
   github_not_configured: "A integração com o GitHub ainda não foi configurada.",
+  unauthorized: "Sua sessão no SoMA expirou. Entre novamente e repita a conexão.",
   link_not_found: "Este quadro não está ligado a um repositório.",
 };
 
@@ -145,15 +146,21 @@ function waitForOAuthCompletion(popup: Window) {
         event.origin !== window.location.origin ||
         event.source !== popup ||
         event.data?.connectorId !== GITHUB_CONNECTOR_ID ||
-        (type !== "appUserConnectorOAuthComplete" && type !== "appUserConnectorOAuthFailed")
+        (type !== "appUserConnectorOAuthCode" && type !== "appUserConnectorOAuthFailed")
       ) return;
       cleanup();
-      if (type === "appUserConnectorOAuthComplete") {
-        resolve();
+      popup.close();
+      if (type === "appUserConnectorOAuthFailed") {
+        reject(new Error(event.data?.reason ?? "A autorização no GitHub não foi concluída."));
         return;
       }
-      popup.close();
-      reject(new Error(event.data?.reason ?? "A autorização no GitHub não foi concluída."));
+      const code = event.data?.code;
+      if (typeof code !== "string" || !code) {
+        reject(new Error("O GitHub não devolveu o código de conclusão."));
+        return;
+      }
+      // This window holds the session, so it stores the connection for the signed-in user.
+      invoke<{ ok: true }>("github-oauth-complete", { code }).then(() => resolve(), reject);
     };
     window.addEventListener("message", onMessage);
     poll = window.setInterval(() => {

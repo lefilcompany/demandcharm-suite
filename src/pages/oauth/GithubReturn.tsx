@@ -38,16 +38,25 @@ export default function GithubReturn() {
       notifyOpenerAndClose("appUserConnectorOAuthFailed");
       return;
     }
+    // The window that opened this popup is the signed-in one: it finishes the connection.
+    // (Inside the Lovable preview this popup has no session of its own.)
+    if (window.opener) {
+      window.opener.postMessage(
+        { type: "appUserConnectorOAuthCode", connectorId: CONNECTOR_ID, code },
+        window.location.origin,
+      );
+      return;
+    }
     void supabase.functions
       .invoke("github-oauth-complete", { body: { code } })
       .then(({ error }) => {
         if (error) throw error;
-        notifyOpenerAndClose("appUserConnectorOAuthComplete");
+        setBusy(false);
+        setMessage("Conta do GitHub conectada. Você já pode fechar esta janela.");
       })
       .catch(() => {
         setBusy(false);
-        setMessage("Não foi possível concluir a conexão com o GitHub.");
-        notifyOpenerAndClose("appUserConnectorOAuthFailed");
+        setMessage("Não foi possível concluir a conexão com o GitHub. Feche esta janela e tente de novo.");
       });
   }, []);
 
