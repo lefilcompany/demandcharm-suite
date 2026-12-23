@@ -1,4 +1,7 @@
 import { useState, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { IntegrationKeysSection } from "@/components/admin/IntegrationKeysSection";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -19,6 +22,13 @@ import {
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 
 export default function AdminProfile() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get("tab") === "integration-keys" ? "integration-keys" : "profile";
+  const changeTab = (next: string) => setSearchParams((prev) => {
+    const params = new URLSearchParams(prev);
+    if (next === "profile") params.delete("tab"); else params.set("tab", next);
+    return params;
+  }, { replace: true });
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const {
@@ -237,11 +247,21 @@ export default function AdminProfile() {
     <div className="max-w-3xl mx-auto space-y-6 animate-fade-in">
       <SEOHead title="Admin - Perfil" />
       <div>
-        <h1 className="text-2xl font-bold">Meu Perfil</h1>
+        <h1 className="text-2xl font-bold">Configurações da conta</h1>
         <p className="text-muted-foreground text-sm">
-          Gerencie suas informações pessoais e credenciais
+          Gerencie suas informações pessoais, credenciais e chaves de integração
         </p>
       </div>
+
+      <Tabs value={tab} onValueChange={changeTab} className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="profile">Meu perfil</TabsTrigger>
+          <TabsTrigger value="integration-keys">Chaves de integração</TabsTrigger>
+        </TabsList>
+        <TabsContent value="integration-keys" className="mt-0">
+          <IntegrationKeysSection />
+        </TabsContent>
+        <TabsContent value="profile" className="mt-0 space-y-6">
 
       {/* Avatar & Basic Info */}
       <Card>
@@ -635,6 +655,8 @@ export default function AdminProfile() {
           Salvar Alterações
         </Button>
       </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

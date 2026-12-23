@@ -1,6 +1,6 @@
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { ThemeProvider } from "next-themes";
 import { AuthProvider } from "@/lib/auth";
@@ -96,7 +96,6 @@ const AdminDemoRequests = lazy(() => import("./pages/admin/AdminDemoRequests"));
 const AdminReleaseTest = lazy(() => import("./pages/admin/AdminReleaseTest"));
 const AdminFinance = lazy(() => import("./pages/admin/AdminFinance"));
 const AdminReleases = lazy(() => import("./pages/admin/AdminReleases"));
-const AdminIntegrationKeys = lazy(() => import("./pages/admin/AdminIntegrationKeys"));
 const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 const McpDocs = lazy(() => import("./pages/McpDocs"));
 const Landing = lazy(() => import("./pages/Landing"));
@@ -196,7 +195,7 @@ const App = () => {
                                 <Route path="release-test" element={<AdminReleaseTest />} />
                                 <Route path="releases" element={<AdminReleases />} />
                                 <Route path="finance" element={<AdminFinance />} />
-                                <Route path="integration-keys" element={<AdminIntegrationKeys />} />
+                                <Route path="integration-keys" element={<Navigate to="/admin/profile?tab=integration-keys" replace />} />
                               </Route>
 
                               <Route path="/app/welcome" element={<RequireAuth><Welcome /></RequireAuth>} />

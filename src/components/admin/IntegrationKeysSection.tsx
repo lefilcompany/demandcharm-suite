@@ -10,7 +10,6 @@ import { AlertTriangle, Copy, KeyRound, Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { SEOHead } from "@/components/SEOHead";
 
 export const INTEGRATION_API_BASE = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/integration-api-v1`;
 
@@ -27,7 +26,7 @@ type PlatformKey = {
 
 const when = (iso: string | null, empty: string) => (iso ? format(new Date(iso), "dd/MM/yyyy HH:mm", { locale: ptBR }) : empty);
 
-export default function AdminIntegrationKeys() {
+export function IntegrationKeysSection() {
   const qc = useQueryClient();
   const [name, setName] = useState("");
   const [created, setCreated] = useState<string | null>(null);
@@ -75,10 +74,9 @@ export default function AdminIntegrationKeys() {
   const trimmed = name.trim();
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
-      <SEOHead title="Chaves de integração | SoMA Admin" description="Chaves de plataforma para integrações entre sistemas." />
+    <div className="w-full space-y-6">
       <header className="space-y-1">
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight"><KeyRound className="h-6 w-6 text-primary" />Chaves de integração</h1>
+        <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight"><KeyRound className="h-5 w-5 text-primary" />Chaves de integração</h2>
         <p className="text-sm text-muted-foreground">Uma chave permite que outro sistema leia a lista de <strong>todas as equipes</strong> e de <strong>todos os projetos</strong> do SoMA+. Somente leitura; cada acesso fica registrado.</p>
       </header>
 

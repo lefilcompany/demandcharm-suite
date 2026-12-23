@@ -1,4 +1,4 @@
-import { LayoutDashboard, Ticket, Building2, Users, CreditCard, MailCheck, BellRing, ScrollText, Rocket, MessageSquareText, Wallet, KeyRound } from "lucide-react";
+import { LayoutDashboard, Ticket, Building2, Users, CreditCard, MailCheck, BellRing, ScrollText, Rocket, MessageSquareText, Wallet } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
 import {
@@ -22,7 +22,6 @@ const navItems = [
   { to: "/admin/teams", icon: Building2, label: "Equipes" },
   { to: "/admin/finance", icon: Wallet, label: "Painel Financeiro" },
   { to: "/admin/users", icon: Users, label: "Usuários" },
-  { to: "/admin/integration-keys", icon: KeyRound, label: "Chaves de integração" },
   { to: "/admin/email-test", icon: MailCheck, label: "Teste de e-mail" },
   { to: "/admin/push-test", icon: BellRing, label: "Teste de push" },
   { to: "/admin/email-logs", icon: ScrollText, label: "Logs de e-mail" },

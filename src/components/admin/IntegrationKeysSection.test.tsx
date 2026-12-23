@@ -14,16 +14,15 @@ vi.mock("@/integrations/supabase/client", () => ({
     rpc: (...args: unknown[]) => state.rpc(...args),
   },
 }));
-vi.mock("@/components/SEOHead", () => ({ SEOHead: () => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import AdminIntegrationKeys from "./AdminIntegrationKeys";
+import { IntegrationKeysSection } from "./IntegrationKeysSection";
 
 const row = (over = {}) => ({ id: "k1", name: "Sistema de pedidos", key_prefix: "sk_int_abcde", is_active: true, expires_at: null, last_used_at: null, created_at: "2026-12-23T12:00:00Z", revoked_at: null, ...over });
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MemoryRouter><AdminIntegrationKeys /></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MemoryRouter><IntegrationKeysSection /></MemoryRouter></QueryClientProvider>);
 }
 
 describe("Chaves de integração", () => {

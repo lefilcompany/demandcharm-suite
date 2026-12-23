@@ -2,7 +2,7 @@
 
 ## API de integração: equipes e projetos (23/12/2026)
 - [x] Chave de plataforma (só administrador do sistema), listas GET /teams e GET /projects somente leitura, registro de chamadas. Conferido ao vivo com chave temporária (15 verificações), depois apagada.
-- [x] Tela "Chaves de integração" no painel de administração (/admin/integration-keys) e contrato em docs/api-integracao-v1.md.
+- [x] Tela "Chaves de integração" como aba nas configurações da conta de administrador do sistema (/admin/profile?tab=integration-keys) e contrato em docs/api-integracao-v1.md.
 - [ ] Aguardando o outro sistema: confirmar o contrato contra o docs/soma-lovable.md (não recebido).
 - [ ] Aguardando administrador do sistema: criar a chave real na tela (Kelven não é administrador do sistema).
 

@@ -6,7 +6,7 @@ Somente leitura. Serve para outro sistema sincronizar **equipes** (clientes) e *
 
 - Base: `https://erxhxmetrvkigjwxchbj.supabase.co/functions/v1/integration-api-v1`
 - Cabeçalho: `Authorization: Bearer sk_int_...`
-- A chave é criada por um administrador do sistema em **Admin → Chaves de integração**, aparece uma única vez e pode ser revogada a qualquer momento. Ela enxerga todas as equipes.
+- A chave é criada por um administrador do sistema em **menu da conta → Configurações da conta → aba Chaves de integração**, aparece uma única vez e pode ser revogada a qualquer momento. Ela enxerga todas as equipes.
 - Guarde a chave apenas no servidor do sistema integrado (`SOMA_API_KEY`); `SOMA_API_URL` é a base acima.
 
 ## GET /teams

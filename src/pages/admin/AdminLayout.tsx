@@ -95,7 +95,7 @@ export default function AdminLayout() {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => navigate("/admin/profile")}>
                     <User className="h-4 w-4 mr-2" />
-                    Meu Perfil
+                    Configurações da conta
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
