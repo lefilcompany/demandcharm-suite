@@ -6,7 +6,7 @@ import { appUserReconnectRequired } from "../_shared/appUserConnector.ts";
 import { getConnectionKeyForUser } from "../_shared/appUserConnections.ts";
 import {
   adminClient, applyIssue, assertGithubOk, emptyCounts, errorResponse, github, GITHUB_CONNECTOR_ID, HttpError,
-  importOpenIssues, json, requireBoardAdmin, requireUser,
+  importOpenIssues, json, requireBoardGithubAccess, requireUser,
 } from "../_shared/github/common.ts";
 import { issueToAction } from "../_shared/github/issueRules.ts";
 
@@ -20,7 +20,7 @@ Deno.serve(async (req) => {
     if (!parsed.success) return json({ error: parsed.error.flatten().fieldErrors }, 400);
 
     const admin = adminClient();
-    await requireBoardAdmin(admin, userId, parsed.data.board_id);
+    await requireBoardGithubAccess(admin, userId, parsed.data.board_id);
     const { data: link } = await admin.from("board_github_links").select("*").eq("board_id", parsed.data.board_id).maybeSingle();
     if (!link) throw new HttpError(404, "link_not_found");
 

@@ -4,6 +4,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { appUserReconnectRequired, callAsAppUser } from "../appUserConnector.ts";
 import { GITHUB_SCOPES } from "../appUserScopes.ts";
 import { issueToAction, type IssueSyncAction } from "./issueRules.ts";
+import { canManageBoardGithub } from "./permissions.ts";
 
 export const GATEWAY_BASE_URL = "https://connector-gateway.lovable.dev";
 export const GITHUB_CONNECTOR_ID = "github";
@@ -49,16 +50,18 @@ export async function requireUser(req: Request): Promise<string> {
   return data.user.id;
 }
 
-/** Only who administers the board (board admin or team owner) may manage its GitHub link. */
-export async function requireBoardAdmin(admin: SupabaseClient, userId: string, boardId: string) {
+/** Board administrators, team administrators and board agents may manage the link. */
+export async function requireBoardGithubAccess(admin: SupabaseClient, userId: string, boardId: string) {
   const { data: board, error } = await admin.from("boards").select("id, team_id, name").eq("id", boardId).maybeSingle();
   if (error) throw error;
   if (!board) throw new HttpError(404, "board_not_found");
-  const [{ data: teamAdmin }, { data: boardAdmin }] = await Promise.all([
+  const [teamAdminResult, memberResult] = await Promise.all([
     admin.rpc("is_team_admin", { _user_id: userId, _team_id: board.team_id }),
-    admin.rpc("has_board_role", { _user_id: userId, _board_id: boardId, _role: "admin" }),
+    admin.from("board_members").select("role").eq("board_id", boardId).eq("user_id", userId).maybeSingle(),
   ]);
-  if (!teamAdmin && !boardAdmin) throw new HttpError(403, "forbidden");
+  if (teamAdminResult.error) throw teamAdminResult.error;
+  if (memberResult.error) throw memberResult.error;
+  if (!canManageBoardGithub(memberResult.data?.role, teamAdminResult.data === true)) throw new HttpError(403, "forbidden");
   return board as { id: string; team_id: string; name: string };
 }
 

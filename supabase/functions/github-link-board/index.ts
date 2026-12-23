@@ -6,7 +6,7 @@ import { getConnectionKeyForUser } from "../_shared/appUserConnections.ts";
 import { encryptConnectionKey } from "../_shared/connectionKeyCrypto.ts";
 import {
   adminClient, assertGithubOk, emptyCounts, errorResponse, github, GITHUB_CONNECTOR_ID, HttpError,
-  importOpenIssues, json, requireBoardAdmin, requireUser, webhookUrl,
+  importOpenIssues, json, requireBoardGithubAccess, requireUser, webhookUrl,
 } from "../_shared/github/common.ts";
 
 const Body = z.object({
@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
     const { board_id, repo_full_name } = parsed.data;
 
     const admin = adminClient();
-    const board = await requireBoardAdmin(admin, userId, board_id);
+    const board = await requireBoardGithubAccess(admin, userId, board_id);
 
     const key = await getConnectionKeyForUser(userId, GITHUB_CONNECTOR_ID);
     if (!key) throw new HttpError(409, "not_connected");

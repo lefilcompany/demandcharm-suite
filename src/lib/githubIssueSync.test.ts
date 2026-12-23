@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { githubPendingLabel, issueToAction, webhookToAction } from "./githubIssueSync";
+import { canManageBoardGithub, githubPendingLabel, issueToAction, webhookToAction } from "./githubIssueSync";
+
+describe("acesso à conexão GitHub do quadro", () => {
+  it("permite agentes do quadro", () => {
+    expect(canManageBoardGithub("executor")).toBe(true);
+  });
+  it("preserva acesso de administradores do quadro e da equipe", () => {
+    expect(canManageBoardGithub("admin")).toBe(true);
+    expect(canManageBoardGithub(null, true)).toBe(true);
+  });
+  it("não libera solicitantes, não participantes ou outros papéis", () => {
+    expect(canManageBoardGithub("requester")).toBe(false);
+    expect(canManageBoardGithub(null)).toBe(false);
+    expect(canManageBoardGithub(undefined)).toBe(false);
+    expect(canManageBoardGithub("moderator")).toBe(false);
+  });
+});
 
 const issue = (over: Record<string, unknown> = {}) => ({
   id: 9001,

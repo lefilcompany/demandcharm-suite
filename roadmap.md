@@ -1,9 +1,14 @@
 # Roadmap
 
+## GitHub no quadro para agentes (23/12/2026)
+- [x] Mesma tela GitHub no quadro disponível para agentes, sem promover seu papel nem liberar outras configurações administrativas.
+- [x] Conectar/reconectar, sincronizar e desligar autorizados também para agentes participantes do quadro; solicitantes e não participantes continuam bloqueados.
+- [x] Conferido: 13 testes da regra, 4 testes da autorização no servidor e navegador com papéis simulados de agente e solicitante, sem mudar vínculos reais.
+
 ## GitHub → demandas do quadro (22/12/2026)
 - [x] Plano aprovado: qualquer equipe conecta a própria conta; um quadro por repositório; importar issues abertas; estado e título vêm do GitHub; issue removida manda demanda para a Lixeira.
 - [x] Aplicativo OAuth do GitHub vinculado ao projeto (23/12/2026).
-- [x] Construído: dados e permissões, autorização por usuário, importação, aviso assinado do GitHub, aba GitHub do quadro (só administradores) e selo da issue no cartão e no detalhe.
+- [x] Construído: dados e permissões, autorização por usuário, importação, aviso assinado do GitHub, aba GitHub do quadro (administradores e agentes) e selo da issue no cartão e no detalhe.
 - [x] Conferido sem GitHub real: regra de sincronização no banco (LIMA TESTES, ligação fictícia removida), 10 testes da regra, 5 da assinatura, endereço público recusando chamadas sem assinatura.
 - [ ] Teste de ponta a ponta com repositório real na LIMA TESTES (ligar, importar, abrir, fechar, reabrir, apagar issue, desligar) — depende de o Kelven autorizar a própria conta do GitHub na aba do quadro.
 

@@ -1,5 +1,6 @@
 // Rules that turn a GitHub issue or webhook event into a SoMA action.
 // The single source lives with the server code so both sides apply the same rule.
+export { canManageBoardGithub } from "../../supabase/functions/_shared/github/permissions";
 export {
   issueToAction,
   webhookToAction,

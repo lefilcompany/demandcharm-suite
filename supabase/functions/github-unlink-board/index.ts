@@ -2,7 +2,7 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { getConnectionKeyForUser } from "../_shared/appUserConnections.ts";
-import { adminClient, errorResponse, github, GITHUB_CONNECTOR_ID, HttpError, json, requireBoardAdmin, requireUser } from "../_shared/github/common.ts";
+import { adminClient, errorResponse, github, GITHUB_CONNECTOR_ID, HttpError, json, requireBoardGithubAccess, requireUser } from "../_shared/github/common.ts";
 
 const Body = z.object({ board_id: z.string().uuid() });
 
@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
     if (!parsed.success) return json({ error: parsed.error.flatten().fieldErrors }, 400);
 
     const admin = adminClient();
-    await requireBoardAdmin(admin, userId, parsed.data.board_id);
+    await requireBoardGithubAccess(admin, userId, parsed.data.board_id);
     const { data: link } = await admin.from("board_github_links").select("*").eq("board_id", parsed.data.board_id).maybeSingle();
     if (!link) throw new HttpError(404, "link_not_found");
 

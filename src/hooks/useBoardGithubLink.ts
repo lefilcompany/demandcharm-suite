@@ -56,7 +56,7 @@ const ERROR_TEXT: Record<string, string> = {
   repo_already_linked: "Esse repositório já está ligado a outro quadro.",
   board_already_linked: "Este quadro já está ligado a outro repositório. Desligue antes de trocar.",
   invalid_stage: "Escolha uma etapa ativa do quadro que não seja Entregue.",
-  forbidden: "Apenas quem administra o quadro pode alterar a ligação com o GitHub.",
+  forbidden: "Apenas administradores e agentes deste quadro podem alterar a ligação com o GitHub.",
   github_not_configured: "A integração com o GitHub ainda não foi configurada.",
   unauthorized: "Sua sessão no SoMA expirou. Entre novamente e repita a conexão.",
   link_not_found: "Este quadro não está ligado a um repositório.",
