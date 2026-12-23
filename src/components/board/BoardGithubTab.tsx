@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -199,11 +200,32 @@ export function BoardGithubTab({ boardId }: { boardId: string }) {
                 <Button variant="outline" size="sm" onClick={() => account.refetch()}>Tentar novamente</Button>
               </div>
             ) : connected ? (
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  <Check className="h-4 w-4 text-primary" aria-hidden /> Conectado como @{account.data?.login ?? "GitHub"}
-                </span>
-                <Button variant="ghost" size="sm" onClick={handleConnect} disabled={connecting}>Trocar conta</Button>
+              <div className="flex max-w-2xl flex-wrap items-center gap-4 rounded-xl border border-primary/20 bg-primary/5 p-4 sm:flex-nowrap sm:p-5">
+                <div className="relative shrink-0">
+                  <Avatar className="h-14 w-14 rounded-xl border border-border bg-background shadow-sm">
+                    {account.data?.login && (
+                      <AvatarImage
+                        src={`https://github.com/${encodeURIComponent(account.data.login)}.png?size=128`}
+                        alt={`Foto de @${account.data.login} no GitHub`}
+                        className="object-cover"
+                        referrerPolicy="no-referrer"
+                      />
+                    )}
+                    <AvatarFallback className="rounded-xl bg-background text-muted-foreground"><Github className="h-7 w-7" aria-hidden /></AvatarFallback>
+                  </Avatar>
+                  <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground">
+                    <Check className="h-3 w-3" aria-hidden />
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-xs font-medium text-muted-foreground">Conta conectada</p>
+                  <p className="break-all text-base font-semibold tracking-tight">@{account.data?.login ?? "GitHub"}</p>
+                  <p className="text-xs text-muted-foreground">Pronta para escolher um repositório</p>
+                </div>
+                <Button variant="outline" size="sm" className="ml-auto w-full shrink-0 gap-2 bg-background sm:w-auto" onClick={handleConnect} disabled={connecting}>
+                  {connecting ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+                  Trocar conta
+                </Button>
               </div>
             ) : (
               <div className="space-y-2">
