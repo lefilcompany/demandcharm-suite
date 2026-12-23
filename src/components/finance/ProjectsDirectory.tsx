@@ -108,7 +108,7 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
         </div>
         <div className="relative w-full sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setParam("busca", e.target.value)} placeholder="Projeto, cliente ou performance" aria-label="Buscar projeto" className={cn("h-9 bg-muted/30 pl-9 text-sm", search && "pr-9")} />
+          <Input value={search} onChange={(e) => setParam("busca", e.target.value)} placeholder="Projeto, cliente ou motor" aria-label="Buscar projeto" className={cn("h-9 bg-muted/30 pl-9 text-sm", search && "pr-9")} />
           {search && (
             <Button type="button" variant="ghost" size="icon" className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 text-muted-foreground" aria-label="Limpar busca" onClick={() => setParam("busca", "")}>
               <X className="h-3.5 w-3.5" aria-hidden />
@@ -179,9 +179,9 @@ export function ProjectsDirectory({ teamId, canEdit }: { teamId: string | null; 
                           <span className="truncate" title={r.client_name ?? "Sem cliente"}>{r.client_name ?? "Sem cliente"}</span>
                         </div>
                         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                          <span className="flex min-w-0 items-center gap-1.5" title={r.performance_name ?? "Sem performance"}>
+                          <span className="flex min-w-0 items-center gap-1.5" title={r.performance_name ?? "Sem motor"}>
                             <Layers3 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                            <span className="max-w-56 truncate">{r.performance_name ?? "Sem performance"}</span>
+                            <span className="max-w-56 truncate">{r.performance_name ?? "Sem motor"}</span>
                           </span>
                           <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
                             <Users className="h-3.5 w-3.5" aria-hidden />

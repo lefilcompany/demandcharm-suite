@@ -21,7 +21,7 @@ export function rollupByPerformance(projects: PerfProjectInput[], perfs: PerfInf
     const info = byId.get(id);
     const r = projectResult(list.flatMap((p) => p.months), { proBono: list.length > 0 && list.every((p) => p.proBono) });
     return {
-      id, name: info?.name ?? "Sem performance", color: info?.color ?? "hsl(var(--muted-foreground))",
+      id, name: info?.name ?? "Sem motor", color: info?.color ?? "hsl(var(--muted-foreground))",
       legacy: id === NO_PERFORMANCE,
       projectCount: list.length, activeCount: list.filter((p) => p.active).length,
       r, projects: list.map((p) => ({ ...p, r: projectResult(p.months, { proBono: p.proBono }) })),

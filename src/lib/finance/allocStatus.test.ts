@@ -52,7 +52,7 @@ describe("demanda 07 — situação do rateio indireto", () => {
     const s = allocSummary([m("2026-12-01", "not_applicable", 0, { alloc_reason: "pro_bono", is_pro_bono: true, alloc_performance: 200, performance_active_days: 15, days_in_month: 30 })]);
     expect(s.total).toBe(200);
     expect(allocValueText(s)).toBeNull();
-    expect(allocNote(s)).toContain("Pró-bono não recebe custos gerais; custos da performance entram no rateio");
+    expect(allocNote(s)).toContain("Pró-bono não recebe custos gerais; custos do motor entram no rateio");
     expect(allocNote(s)).toContain("Proporcional a 15 de 30 dias ativos");
   });
 

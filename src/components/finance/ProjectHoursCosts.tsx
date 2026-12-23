@@ -259,7 +259,7 @@ export function ProjectHoursCosts({ projectId, teamId, canExport, canRemove, foc
                 </li>
                 {performanceShare > 0 && (
                   <li className="flex items-baseline justify-between gap-2">
-                    <span className="flex items-center gap-1.5"><CircleDot className="h-3 w-3 text-muted-foreground" />Rateio de custos por performance</span>
+                    <span className="flex items-center gap-1.5"><CircleDot className="h-3 w-3 text-muted-foreground" />Rateio de custos por motor</span>
                     <span className="tabular-nums font-medium">{brl(performanceShare)}</span>
                   </li>
                 )}

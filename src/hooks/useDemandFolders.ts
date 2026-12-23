@@ -307,9 +307,9 @@ export function useCreateFolder() {
     },
     onError: (e: any) => {
       const m = String(e?.message ?? "");
-      if (m.includes("MEMBER_NOT_IN_PERFORMANCE")) toast.error("Algum integrante não faz parte da performance escolhida");
-      else if (m.includes("PERFORMANCE_REQUIRED")) toast.error("Escolha a performance que vai atuar no projeto");
-      else if (m.includes("PROJECT_MEMBERS_REQUIRED")) toast.error("Escolha ao menos um integrante da performance");
+      if (m.includes("MEMBER_NOT_IN_PERFORMANCE")) toast.error("Algum integrante não faz parte do motor escolhido");
+      else if (m.includes("PERFORMANCE_REQUIRED")) toast.error("Escolha o motor que vai atuar no projeto");
+      else if (m.includes("PROJECT_MEMBERS_REQUIRED")) toast.error("Escolha ao menos um integrante do motor");
       else toast.error("Erro ao criar projeto");
     },
 

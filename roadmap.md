@@ -1,5 +1,9 @@
 # Roadmap
 
+## Nomenclatura Motor e cadastro AEIOU (23/12/2026)
+- [x] Trocar Performance(s) por Motor/Motores nos textos do recurso, sem alterar cálculos ou identificadores internos.
+- [x] Criar o motor AEIOU na LeFil Company e conferir sua disponibilidade em Projetos e no Painel Financeiro.
+
 ## GitHub: administração do quadro e conta privada (23/12/2026)
 - [x] Substituir a permissão anterior de agentes: somente o dono/administradores do quadro configuram a ligação, inclusive nas chamadas diretas.
 - [x] Lista de repositórios exige administração do quadro e usa exclusivamente a conta autorizada pelo próprio usuário; chave de consulta separada por usuário e quadro.

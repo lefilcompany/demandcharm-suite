@@ -212,7 +212,7 @@ export function CreateFolderDialog({
           {needsStaff && (
             <>
               <div className="space-y-2">
-                <Label>Performance que atua no projeto *</Label>
+                <Label>Motor que atua no projeto *</Label>
                 <Select
                   value={performanceId}
                   onValueChange={(v) => {
@@ -220,8 +220,8 @@ export function CreateFolderDialog({
                     setSelected(new Set());
                   }}
                 >
-                  <SelectTrigger aria-label="Performance">
-                    <SelectValue placeholder={perfLoading ? "Carregando..." : "Escolha a performance"} />
+                  <SelectTrigger aria-label="Motor">
+                    <SelectValue placeholder={perfLoading ? "Carregando..." : "Escolha o motor"} />
                   </SelectTrigger>
                   <SelectContent>
                     {performances.map((p) => (
@@ -236,7 +236,7 @@ export function CreateFolderDialog({
                 </Select>
                 {!perfLoading && performances.length === 0 && (
                   <p className="text-xs text-destructive">
-                    Nenhuma performance criada. Crie uma em Equipe → Performances antes de criar o projeto.
+                    Nenhum motor criado. Crie um em Equipe → Motores antes de criar o projeto.
                   </p>
                 )}
               </div>
@@ -251,7 +251,7 @@ export function CreateFolderDialog({
                   <ul className="max-h-48 overflow-y-auto rounded-lg border divide-y">
                     {staffLoading && <li className="p-3 text-sm text-muted-foreground">Carregando...</li>}
                     {!staffLoading && staff.length === 0 && (
-                      <li className="p-3 text-sm text-destructive">Essa performance não tem membros.</li>
+                      <li className="p-3 text-sm text-destructive">Esse motor não tem membros.</li>
                     )}
                     {staff.map((m) => (
                       <li key={m.userId}>

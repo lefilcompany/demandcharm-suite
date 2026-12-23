@@ -95,7 +95,7 @@ function MonthlyLegend({ payload, resultTones }: { payload?: { value?: string; c
 const SECTIONS = [
   { v: "overview", label: "Sumário", hint: "Visão consolidada da equipe", icon: LayoutDashboard },
   { v: "byProject", label: "Por projeto", hint: "Faturamento e resultado de cada projeto", icon: PieChart },
-  { v: "byPerformance", label: "Por performance", hint: "Projetos, receita e custos por performance", icon: Gauge },
+  { v: "byPerformance", label: "Por motor", hint: "Projetos, receita e custos por motor", icon: Gauge },
   { v: "byClient", label: "Por cliente", hint: "Receita, custos e resultado por cliente", icon: Building2 },
   { v: "clients", label: "Clientes", hint: "Cadastro de clientes e projetos de cada um", icon: Contact },
   { v: "planVsActual", label: "Previsto × Realizado", hint: "Receita, horas, custos e resultado por competência", icon: GitCompareArrows },

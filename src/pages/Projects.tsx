@@ -567,7 +567,7 @@ function ProjectCard({ project, clientName, clientLoading, performance, onAssign
 
       <div className="mt-4 pt-4 border-t space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Performance</span>
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Motor</span>
           {performance ? (
             <span
               className="inline-flex max-w-[65%] items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold"
@@ -584,10 +584,10 @@ function ProjectCard({ project, clientName, clientLoading, performance, onAssign
               className="h-7 text-xs"
               onClick={(e) => { e.stopPropagation(); onAssignPerformance(); }}
             >
-              Definir performance
+              Definir motor
             </Button>
           ) : (
-            <span className="text-xs italic text-muted-foreground">Não definida</span>
+            <span className="text-xs italic text-muted-foreground">Não definido</span>
           )}
         </div>
         <div className="flex items-center justify-between gap-3">

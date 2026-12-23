@@ -77,9 +77,9 @@ export function CreatePositionDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:p-0 sm:max-w-2xl">
         <DialogHeader className="space-y-1 border-b px-6 py-4 text-left">
-          <DialogTitle>{isEditing ? "Editar performance" : "Criar performance"}</DialogTitle>
+          <DialogTitle>{isEditing ? "Editar motor" : "Criar motor"}</DialogTitle>
           <DialogDescription>
-            {isEditing ? "Altere as informações da performance." : "Agrupe membros internos da equipe. Uma pessoa pode estar em várias."}
+            {isEditing ? "Altere as informações do motor." : "Agrupe membros internos da equipe. Uma pessoa pode estar em vários."}
           </DialogDescription>
         </DialogHeader>
 
@@ -104,7 +104,7 @@ export function CreatePositionDialog({
               <div className="space-y-2">
                 <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Prévia</span>
                 <div className="flex min-h-20 items-center justify-center rounded-lg border bg-background px-3">
-                  <PositionBadge name={name || "Performance"} color={color} textColor={textColor} />
+                  <PositionBadge name={name || "Motor"} color={color} textColor={textColor} />
                 </div>
               </div>
               <div className="space-y-2">
@@ -132,7 +132,7 @@ export function CreatePositionDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isLoading}>Cancelar</Button>
             <Button type="submit" disabled={!name.trim() || isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {isEditing ? "Salvar alterações" : "Criar performance"}
+              {isEditing ? "Salvar alterações" : "Criar motor"}
             </Button>
           </DialogFooter>
         </form>

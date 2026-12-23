@@ -22,8 +22,8 @@ export function performanceProjectsWarning(projects: { name: string }[]): string
   const names = projects.slice(0, 3).map((p) => `"${p.name}"`).join(", ");
   const more = projects.length > 3 ? ` e mais ${projects.length - 3}` : "";
   return projects.length === 1
-    ? `1 projeto usa esta performance e vai ficar sem performance: ${names}.`
-    : `${projects.length} projetos usam esta performance e vão ficar sem performance: ${names}${more}.`;
+    ? `1 projeto usa este motor e vai ficar sem motor: ${names}.`
+    : `${projects.length} projetos usam este motor e vão ficar sem motor: ${names}${more}.`;
 }
 
 /** Ao trocar a performance do projeto, só continua nele quem faz parte da nova performance. */

@@ -40,7 +40,7 @@ describe("cadastro de custos por performance", () => {
     fireEvent.change(screen.getByLabelText("Nome do custo"), { target: { value: "Licenças" } });
     fireEvent.change(screen.getByLabelText("Valor mensal"), { target: { value: "120000" } });
     fireEvent.click(screen.getByRole("button", { name: "Cadastrar custo" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Selecione pelo menos uma performance");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Selecione pelo menos um motor");
     expect(mocks.rpc.mock.calls.some(([name]) => name === "finance_save_performance_cost_recurrence")).toBe(false);
   });
 
@@ -125,7 +125,7 @@ describe("cadastro de custos por performance", () => {
 
   it("não oferece escrita para quem só consulta", async () => {
     open(false);
-    await screen.findByText("Nenhum custo por performance cadastrado");
+    await screen.findByText("Nenhum custo por motor cadastrado");
     expect(screen.queryByRole("button", { name: "Novo custo" })).not.toBeInTheDocument();
   });
 });

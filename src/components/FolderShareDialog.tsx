@@ -91,7 +91,7 @@ export function FolderShareDialog({ open, onOpenChange, folderId, folderName, te
   const handleSave = async () => {
     if (perf && staffLoading) return;
     if (perf && keptIds.length === 0) {
-      toast.error("Marque ao menos um integrante da performance");
+      toast.error("Marque ao menos um integrante do motor");
       return;
     }
     setSaving(true);
@@ -127,7 +127,7 @@ export function FolderShareDialog({ open, onOpenChange, folderId, folderName, te
       onOpenChange(false);
     } catch (e: any) {
       const m = String(e?.message ?? "");
-      toast.error(m.includes("EXCLUSIVE_CONFLICT") || m.includes("project_members_one_exclusive") ? "Essa pessoa já é exclusiva de outro projeto" : m.includes("EXCLUSIVE_FROM_REQUIRED") ? "Informe desde quando a pessoa é exclusiva" : m.includes("MEMBER_NOT_IN_PERFORMANCE") ? "Algum integrante não faz parte da performance" : m.includes("PERFORMANCE_CHANGE_FORBIDDEN") ? "Só o dono da equipe ou o gestor financeiro pode trocar a performance" : m.includes("FORBIDDEN") ? "Só o proprietário do projeto pode alterar o acesso" : "Erro ao salvar acesso");
+      toast.error(m.includes("EXCLUSIVE_CONFLICT") || m.includes("project_members_one_exclusive") ? "Essa pessoa já é exclusiva de outro projeto" : m.includes("EXCLUSIVE_FROM_REQUIRED") ? "Informe desde quando a pessoa é exclusiva" : m.includes("MEMBER_NOT_IN_PERFORMANCE") ? "Algum integrante não faz parte do motor" : m.includes("PERFORMANCE_CHANGE_FORBIDDEN") ? "Só o dono da equipe ou o gestor financeiro pode trocar o motor" : m.includes("FORBIDDEN") ? "Só o proprietário do projeto pode alterar o acesso" : "Erro ao salvar acesso");
     } finally {
       setSaving(false);
     }
@@ -148,10 +148,10 @@ export function FolderShareDialog({ open, onOpenChange, folderId, folderName, te
         )}
 
         <section className="space-y-2">
-          <h4 className="flex items-center gap-2 text-sm font-semibold"><Users className="h-4 w-4" /> Performance e integrantes</h4>
+          <h4 className="flex items-center gap-2 text-sm font-semibold"><Users className="h-4 w-4" /> Motor e integrantes</h4>
           {canPickPerf ? (
             <Select value={perf} onValueChange={setPerf} disabled={saving || !performances.length}>
-              <SelectTrigger aria-label="Performance do projeto"><SelectValue placeholder="Escolha a performance" /></SelectTrigger>
+              <SelectTrigger aria-label="Motor do projeto"><SelectValue placeholder="Escolha o motor" /></SelectTrigger>
               <SelectContent>{performances.map((p) => (
                 <SelectItem key={p.id} value={p.id}><span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.color }} />{p.name}</span></SelectItem>
               ))}</SelectContent>
@@ -163,23 +163,23 @@ export function FolderShareDialog({ open, onOpenChange, folderId, folderName, te
             </div>
           ) : (
             <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              Este projeto não tem performance definida; os integrantes não podem ser alterados.
+              Este projeto não tem motor definido; os integrantes não podem ser alterados.
             </p>
           )}
           {isOwner && project?.performanceId && !project.canChangePerformance && (
-            <p className="text-xs text-muted-foreground">Só o dono da equipe ou o gestor financeiro troca a performance.</p>
+            <p className="text-xs text-muted-foreground">Só o dono da equipe ou o gestor financeiro troca o motor.</p>
           )}
           {perfChanged && (
             <p role="status" className="rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-xs text-foreground">
-              Ao salvar, o projeto inteiro passa a contar em <strong>{currentPerf?.name}</strong> na visão por performance, inclusive os meses anteriores.
-              {leaving > 0 && ` ${leaving} integrante${leaving === 1 ? "" : "s"} de fora dessa performance ${leaving === 1 ? "sai" : "saem"} do projeto.`}
+              Ao salvar, o projeto inteiro passa a contar em <strong>{currentPerf?.name}</strong> na visão por motor, inclusive os meses anteriores.
+              {leaving > 0 && ` ${leaving} integrante${leaving === 1 ? "" : "s"} de fora desse motor ${leaving === 1 ? "sai" : "saem"} do projeto.`}
               {" "}Marque quem vai atuar nele.
             </p>
           )}
           {perf && (
             <ul className="max-h-72 overflow-y-auto rounded-lg border divide-y">
               {staffLoading && <li className="p-3 text-sm text-muted-foreground">Carregando...</li>}
-              {!staffLoading && staff.length === 0 && <li className="p-3 text-sm text-muted-foreground">Essa performance não tem membros.</li>}
+              {!staffLoading && staff.length === 0 && <li className="p-3 text-sm text-muted-foreground">Esse motor não tem membros.</li>}
               {staff.map((m) => { const e = excl.get(m.userId); const on = staffSel.has(m.userId);
                 const setE = (v: Excl | null) => {
                   const n = new Map(excl);
@@ -219,8 +219,8 @@ export function FolderShareDialog({ open, onOpenChange, folderId, folderName, te
         </section>
 
         {!!project?.history.length && (
-          <section className="space-y-1.5" aria-label="Histórico de performance">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Histórico de performance</h4>
+          <section className="space-y-1.5" aria-label="Histórico de motor">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Histórico de motor</h4>
             <ul className="space-y-1 text-xs text-muted-foreground">
               {project.history.map((h) => (
                 <li key={h.changed_at}>

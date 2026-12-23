@@ -52,7 +52,7 @@ export function PerformanceFinance({ teamId, from, to }: { teamId: string | null
   if (q.isError || perfs.isError)
     return (
       <div className="rounded-xl border p-6 text-center space-y-2">
-        <p className="text-sm">Não foi possível carregar os números por performance.</p>
+        <p className="text-sm">Não foi possível carregar os números por motor.</p>
         <Button size="sm" variant="outline" onClick={() => { q.refetch(); perfs.refetch(); }}><RotateCw className="h-4 w-4 mr-1" />Tentar de novo</Button>
       </div>
     );
@@ -61,7 +61,7 @@ export function PerformanceFinance({ teamId, from, to }: { teamId: string | null
   const perfInfo = (perfs.data ?? []).map((p) => ({ id: p.id, name: p.name, color: p.color }));
   const projects = q.data ?? [];
   const groups = rollupByPerformance(projects, perfInfo);
-  if (!groups.length) return <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhuma performance cadastrada e nenhum projeto com controle financeiro nesta equipe.</p>;
+  if (!groups.length) return <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhum motor cadastrado e nenhum projeto com controle financeiro nesta equipe.</p>;
 
   const rec = reconcile(groups, projects);
   const legacy = groups.find((g) => g.legacy);
@@ -71,12 +71,12 @@ export function PerformanceFinance({ teamId, from, to }: { teamId: string | null
     <div className="space-y-4">
       <AllocGapNotice months={projects.flatMap((p) => p.months)} teamId={teamId} />
       {legacy && (
-        <section className="rounded-xl border border-primary/40 bg-primary/5 p-4" aria-label="Projetos sem performance">
+        <section className="rounded-xl border border-primary/40 bg-primary/5 p-4" aria-label="Projetos sem motor">
           <div className="flex flex-wrap items-start gap-3">
             <AlertTriangle className="h-5 w-5 text-primary shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">
-              <h3 className="text-sm font-semibold">{legacy.projectCount} projeto{legacy.projectCount === 1 ? "" : "s"} sem performance</h3>
-              <p className="text-xs text-muted-foreground">Criados antes da escolha obrigatória ou com a performance excluída. Somam {formatBRL(legacy.r.gross)} de receita bruta e {formatBRL(legacy.r.result)} de resultado no período. Defina a performance para que entrem no motor certo.</p>
+              <h3 className="text-sm font-semibold">{legacy.projectCount} projeto{legacy.projectCount === 1 ? "" : "s"} sem motor</h3>
+              <p className="text-xs text-muted-foreground">Criados antes da escolha obrigatória ou com o motor excluído. Somam {formatBRL(legacy.r.gross)} de receita bruta e {formatBRL(legacy.r.result)} de resultado no período. Defina o motor para que entrem no grupo certo.</p>
             </div>
           </div>
           <ul className="mt-3 divide-y divide-primary/15 rounded-lg border border-primary/20 bg-card">
@@ -84,7 +84,7 @@ export function PerformanceFinance({ teamId, from, to }: { teamId: string | null
               <li key={p.project_id} className="flex items-center gap-3 px-3 py-2 text-sm">
                 <Link to={`/app/projects/${p.project_id}/finance`} className="flex-1 truncate hover:underline">{p.name}</Link>
                 <span className="hidden sm:inline text-xs text-muted-foreground tabular-nums">{formatBRL(p.r.gross)}</span>
-                {canFix && <Button size="sm" variant="outline" className="h-7" onClick={() => setFixing(p)}>Definir performance</Button>}
+                {canFix && <Button size="sm" variant="outline" className="h-7" onClick={() => setFixing(p)}>Definir motor</Button>}
               </li>
             ))}
           </ul>
@@ -94,7 +94,7 @@ export function PerformanceFinance({ teamId, from, to }: { teamId: string | null
       <section className="rounded-xl border bg-card overflow-hidden">
         <header className="flex flex-wrap items-end justify-between gap-2 px-4 pt-4 pb-3">
           <div>
-            <h3 className="text-sm font-semibold">Placar por performance</h3>
+            <h3 className="text-sm font-semibold">Placar por motor</h3>
             <p className="text-xs text-muted-foreground">Margem sobre a receita líquida. Clique numa linha para ver os projetos.</p>
           </div>
           {!rec.ok && <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive"><AlertTriangle className="h-3.5 w-3.5" />Diferença de {formatBRL(rec.diff.result)} no resultado</span>}
@@ -103,7 +103,7 @@ export function PerformanceFinance({ teamId, from, to }: { teamId: string | null
           <table className="w-full text-sm">
             <thead>
               <tr className="border-y bg-muted/40 text-xs text-muted-foreground">
-                <th className="px-4 py-2 text-left font-medium">Performance</th>
+                <th className="px-4 py-2 text-left font-medium">Motor</th>
                 <th className="px-3 py-2 text-right font-medium">Receita bruta</th>
                 <th className="px-3 py-2 text-right font-medium">Receita líquida</th>
                 <th className="px-3 py-2 text-right font-medium">Resultado gerencial</th>
@@ -130,7 +130,7 @@ export function PerformanceFinance({ teamId, from, to }: { teamId: string | null
 
       {chart.length > 0 && (
         <section className="rounded-xl border bg-card p-4">
-          <h3 className="text-sm font-semibold">Resultado gerencial por performance</h3>
+          <h3 className="text-sm font-semibold">Resultado gerencial por motor</h3>
           <p className="text-xs text-muted-foreground mb-3">Verde quando positivo, vermelho quando negativo.</p>
           <div style={{ height: Math.max(140, chart.length * 40 + 30) }}><ResponsiveContainer width="100%" height="100%">
             <BarChart data={chart} layout="vertical" margin={{ left: 8, right: 16 }}>

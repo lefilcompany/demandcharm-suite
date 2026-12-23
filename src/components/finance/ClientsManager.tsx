@@ -137,7 +137,7 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
       <section className="rounded-xl border bg-card overflow-hidden">
         <header className="px-4 pt-4 pb-3">
           <h3 className="text-sm font-semibold">Projetos e clientes</h3>
-          <p className="text-xs text-muted-foreground">Um cliente pode ter vários projetos (produtos), cada um com o próprio faturamento. Cada projeto pertence a um único cliente; a performance do projeto não muda.</p>
+          <p className="text-xs text-muted-foreground">Um cliente pode ter vários projetos (produtos), cada um com o próprio faturamento. Cada projeto pertence a um único cliente; o motor do projeto não muda.</p>
         </header>
         {projects.data!.length === 0 ? <p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">Esta equipe ainda não tem projetos.</p> : (
           <ul className="divide-y border-t">

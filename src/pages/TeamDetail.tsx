@@ -202,7 +202,7 @@ export default function TeamDetail() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       ref={memberSearchRef}
-                      placeholder="Buscar por nome ou cargo..."
+                      placeholder="Buscar por nome, motor ou papel..."
                       value={memberSearch}
                       onChange={(e) => setMemberSearch(e.target.value)}
                       className="pl-9 h-9 pr-8 w-[200px] sm:w-[260px]"

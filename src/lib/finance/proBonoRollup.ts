@@ -39,7 +39,7 @@ export function rollupProBono(projects: ProBonoProjectInput[], perfs: PerfInfo[]
   });
   const known = new Set(perfs.map((p) => p.id));
   const key = (p: ProBonoProjectInput) => (p.performance_id && known.has(p.performance_id) ? p.performance_id : NO_PERFORMANCE);
-  const groups = [...perfs.map((p) => ({ id: p.id, name: p.name, color: p.color })), { id: NO_PERFORMANCE, name: "Sem performance", color: "" }]
+  const groups = [...perfs.map((p) => ({ id: p.id, name: p.name, color: p.color })), { id: NO_PERFORMANCE, name: "Sem motor", color: "" }]
     .map((g) => {
       const list = rows.filter((p) => key(p) === g.id);
       return { ...g, projects: list, totals: list.reduce((a, p) => add(a, p.totals), ZERO) };

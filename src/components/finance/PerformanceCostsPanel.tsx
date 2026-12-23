@@ -48,7 +48,7 @@ const latestVersion = (cost: PerformanceCost) => [...cost.versions].sort((a, b) 
 
 function friendlyError(error: unknown, operation: "salvar" | "excluir" = "salvar") {
   const message = String((error as any)?.message ?? error ?? "");
-  if (message.includes("PERFORMANCE_REQUIRED")) return "Selecione pelo menos uma performance.";
+  if (message.includes("PERFORMANCE_REQUIRED")) return "Selecione pelo menos um motor.";
   if (message.includes("PERIOD_CLOSED")) return "O período escolhido tem mês fechado. Use uma vigência que comece depois dele.";
   if (message.includes("FORBIDDEN")) return "Você não tem permissão para alterar estes custos.";
   if (message.includes("ALREADY_ENDED")) return "Este custo já estava encerrado nesse período.";
@@ -141,11 +141,11 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
     if (!name.trim()) return setFormError("Informe um nome para identificar o custo.");
     if (amount === "" || !Number.isFinite(Number(amount)) || Number(amount) < 0) return setFormError("Informe um valor válido.");
     if (!validMonth(validFrom)) return setFormError("Informe o mês de início.");
-    if (!selected.length) return setFormError("Selecione pelo menos uma performance.");
+    if (!selected.length) return setFormError("Selecione pelo menos um motor.");
     setFormError(null);
     save.mutate(undefined, {
       onSuccess: () => {
-        toast({ title: editing ? "Nova vigência salva" : "Custo por performance cadastrado" });
+        toast({ title: editing ? "Nova vigência salva" : "Custo por motor cadastrado" });
         setFormOpen(false); costs.refetch(); share.refetch();
       },
       onError: (error) => setFormError(friendlyError(error)),
@@ -189,25 +189,25 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
           <label htmlFor="performance-cost-month" className="text-sm font-semibold">Mês da distribuição</label>
           <Input id="performance-cost-month" type="month" className="w-full sm:w-44" value={month} disabled={save.isPending || end.isPending} onChange={(event) => selectMonth(event.target.value)} />
         </div>
-        <p className="w-full max-w-xl text-xs text-muted-foreground sm:flex-1">O valor mensal é dividido igualmente entre as performances escolhidas e, dentro de cada uma, pelos dias ativos dos projetos. Pró-bono participa deste rateio.</p>
+        <p className="w-full max-w-xl text-xs text-muted-foreground sm:flex-1">O valor mensal é dividido igualmente entre os motores escolhidos e, dentro de cada um, pelos dias ativos dos projetos. Pró-bono participa deste rateio.</p>
         {canEdit && <Button className="w-full gap-1.5 sm:w-auto" onClick={openNew} disabled={!performances.data?.length}><Plus className="h-4 w-4" />Novo custo</Button>}
       </div>
 
       {!canEdit && <p className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs text-muted-foreground"><Eye className="h-3.5 w-3.5" />Somente leitura — só o dono e o gestor financeiro alteram os custos.</p>}
-      {!performances.data?.length && <p className="rounded-xl border border-primary/40 bg-primary/5 p-4 text-sm">Cadastre uma performance da equipe antes de direcionar custos a ela.</p>}
+      {!performances.data?.length && <p className="rounded-xl border border-primary/40 bg-primary/5 p-4 text-sm">Cadastre um motor da equipe antes de direcionar custos a ele.</p>}
 
-      <section aria-label="Custos cadastrados por performance" className="space-y-3">
+      <section aria-label="Custos cadastrados por motor" className="space-y-3">
         <div><h3 className="text-sm font-semibold">Custos cadastrados</h3><p className="text-xs text-muted-foreground">Cada alteração cria uma vigência nova; meses anteriores não são reescritos.</p></div>
         {!costs.data?.length ? (
           <div className="rounded-xl border border-dashed p-8 text-center">
             <Users className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
-            <p className="text-sm font-medium">Nenhum custo por performance cadastrado</p>
-            <p className="mt-1 text-xs text-muted-foreground">Use este espaço para ferramentas, serviços e demais custos comuns a uma performance inteira.</p>
+            <p className="text-sm font-medium">Nenhum custo por motor cadastrado</p>
+            <p className="mt-1 text-xs text-muted-foreground">Use este espaço para ferramentas, serviços e demais custos comuns a um motor inteiro.</p>
           </div>
         ) : costs.data.map((cost) => {
           const inForce = performanceCostVersion<CostVersion>(cost.versions, month, cost.valid_to);
           const shown = inForce ?? latestVersion(cost);
-          const names = shown?.targets.map((target) => performanceNames.get(target.performance_id) ?? "Performance removida") ?? [];
+          const names = shown?.targets.map((target) => performanceNames.get(target.performance_id) ?? "Motor removido") ?? [];
           const firstMonth = [...cost.versions].sort((a, b) => a.valid_from.localeCompare(b.valid_from))[0]?.valid_from.substring(0, 7);
           return (
             <article key={cost.id} className="rounded-xl border bg-card p-4">
@@ -236,10 +236,10 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
         })}
       </section>
 
-      <section className="rounded-xl bg-ops-ink text-ops-ink-foreground p-4 sm:p-5 space-y-4" aria-label="Conferência do rateio por performance">
+      <section className="rounded-xl bg-ops-ink text-ops-ink-foreground p-4 sm:p-5 space-y-4" aria-label="Conferência do rateio por motor">
         <div className="flex items-start justify-between gap-3"><div><h3 className="text-sm font-semibold">Conferência de {monthLabel(month)}</h3><p className="text-xs opacity-70">Origem = distribuído + não distribuído.</p></div>{share.isFetching && <span className="text-xs opacity-70">Atualizando…</span>}</div>
         {share.isError ? <div className="text-sm">Não foi possível conferir este mês. <Button size="sm" variant="outline" className="ml-2" onClick={() => share.refetch()}>Tentar de novo</Button></div> : share.isLoading || !data ? <Skeleton className="h-28 w-full bg-ops-ink-foreground/10" /> : !data.configured ? (
-          <p className="text-sm opacity-75">Nenhum custo de performance vigente neste mês.</p>
+          <p className="text-sm opacity-75">Nenhum custo de motor vigente neste mês.</p>
         ) : <>
           <div className="grid gap-4 sm:grid-cols-4">
             {[
@@ -254,11 +254,11 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
                 <summary className="cursor-pointer list-none">
                   <span className="font-medium">{performance.cost_name} · {performance.performance_name}</span>
                   <span className="float-right tabular-nums">{formatBRL(Number(performance.amount))}</span>
-                  <span className="mt-0.5 block text-xs opacity-65">Parte igual da performance · {projects.length} {projects.length === 1 ? "projeto" : "projetos"}</span>
+                  <span className="mt-0.5 block text-xs opacity-65">Parte igual do motor · {projects.length} {projects.length === 1 ? "projeto" : "projetos"}</span>
                 </summary>
                 {projects.length ? <ul className="mt-2 divide-y divide-ops-ink-foreground/10 border-t border-ops-ink-foreground/10">
                   {projects.map((project) => <li key={project.project_id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
-                    <span>{project.project_name}<span className="block text-xs opacity-65">{project.days} de {performance.total_days} dias ativos na performance</span></span>
+                    <span>{project.project_name}<span className="block text-xs opacity-65">{project.days} de {performance.total_days} dias ativos no motor</span></span>
                     <span className="tabular-nums">{formatBRL(Number(project.amount))}</span>
                   </li>)}
                 </ul> : <p className="mt-2 border-t border-ops-ink-foreground/10 pt-2 text-xs text-primary">Nenhum projeto elegível: {formatBRL(Number(performance.unallocated))} ficou não distribuído.</p>}
@@ -271,7 +271,7 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="max-w-xl max-h-[90dvh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{editing ? "Alterar custo a partir de um mês" : "Novo custo por performance"}</DialogTitle><DialogDescription>Selecione pelo menos uma performance. A divisão entre elas será igual.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>{editing ? "Alterar custo a partir de um mês" : "Novo custo por motor"}</DialogTitle><DialogDescription>Selecione pelo menos um motor. A divisão entre eles será igual.</DialogDescription></DialogHeader>
           <form id="performance-cost-form" className="space-y-4" onSubmit={submit}>
             <div className="space-y-1.5"><label htmlFor="performance-cost-name" className="text-sm font-medium">Nome do custo</label><Input id="performance-cost-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} placeholder="Ex.: Licenças de design" /></div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -285,13 +285,13 @@ export function PerformanceCostsPanel({ teamId, canEdit }: { teamId: string; can
               </div>
               <Switch id="performance-cost-recurring" aria-describedby="performance-cost-recurring-hint" checked={recurring} onCheckedChange={setRecurring} disabled={save.isPending} />
             </div>
-            <fieldset className="space-y-2"><legend className="text-sm font-medium">Performances que recebem o custo</legend>
+            <fieldset className="space-y-2"><legend className="text-sm font-medium">Motores que recebem o custo</legend>
               <div className="grid gap-2 sm:grid-cols-2">{(performances.data ?? []).map((performance) => <label key={performance.id} htmlFor={`performance-${performance.id}`} className="flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm hover:bg-muted/50">
                 <input id={`performance-${performance.id}`} type="checkbox" className="h-4 w-4 accent-[hsl(var(--primary))]" checked={selected.includes(performance.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, performance.id] : current.filter((id) => id !== performance.id))} />
                 <span>{performance.name}</span>
               </label>)}</div>
             </fieldset>
-            {amount !== "" && selected.length > 0 && <p className="rounded-lg bg-primary/5 px-3 py-2 text-sm"><strong>{formatBRL(Number(amount))}</strong> ÷ {selected.length} {selected.length === 1 ? "performance" : "performances"} = <strong>{formatBRL(round2(Number(amount) / selected.length))}</strong> para cada uma.</p>}
+            {amount !== "" && selected.length > 0 && <p className="rounded-lg bg-primary/5 px-3 py-2 text-sm"><strong>{formatBRL(Number(amount))}</strong> ÷ {selected.length} {selected.length === 1 ? "motor" : "motores"} = <strong>{formatBRL(round2(Number(amount) / selected.length))}</strong> para cada um.</p>}
             {formError && <p role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{formError}</p>}
           </form>
           <DialogFooter><Button type="button" variant="ghost" onClick={() => setFormOpen(false)}>Cancelar</Button><Button type="submit" form="performance-cost-form" disabled={save.isPending}>{save.isPending ? "Salvando…" : editing ? "Salvar nova vigência" : "Cadastrar custo"}</Button></DialogFooter>

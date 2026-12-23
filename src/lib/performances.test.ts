@@ -46,8 +46,8 @@ describe("excluir performance em uso: permitir e avisar", () => {
     expect(performanceProjectsWarning([])).toBeNull();
   });
   it("diz quantos projetos ficam sem performance", () => {
-    expect(performanceProjectsWarning([{ name: "Site" }])).toContain("1 projeto usa esta performance e vai ficar sem performance");
-    expect(performanceProjectsWarning([{ name: "A" }, { name: "B" }])).toContain("2 projetos usam esta performance");
+    expect(performanceProjectsWarning([{ name: "Site" }])).toContain("1 projeto usa este motor e vai ficar sem motor");
+    expect(performanceProjectsWarning([{ name: "A" }, { name: "B" }])).toContain("2 projetos usam este motor");
   });
   it("lista até três nomes e conta os demais", () => {
     const text = performanceProjectsWarning(["A", "B", "C", "D", "E"].map((name) => ({ name })))!;

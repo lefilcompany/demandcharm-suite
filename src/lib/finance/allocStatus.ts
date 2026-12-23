@@ -109,7 +109,7 @@ export function allocNote(s: AllocSummary): string | null {
   if (s.zero.length) out.push(`Custos gerais cadastrados como R$ 0,00 em ${formatMonthList(s.zero)}`);
   if (s.proRata.length === 1 && s.allocated.length + s.partial.length + s.performanceProBono.length === 1) out.push(`Proporcional a ${s.proRata[0].days} de ${s.proRata[0].of} dias ativos`);
   else if (s.proRata.length) out.push(`Proporcional aos dias ativos em ${formatMonthList(s.proRata.map((p) => p.month))}`);
-  if (s.performanceProBono.length) out.push(`Pró-bono não recebe custos gerais; custos da performance entram no rateio em ${formatMonthList(s.performanceProBono)}`);
+  if (s.performanceProBono.length) out.push(`Pró-bono não recebe custos gerais; custos do motor entram no rateio em ${formatMonthList(s.performanceProBono)}`);
   if (s.notApplicable.length && s.status === "not_applicable") out.push(s.reason === "pro_bono" ? "Pró-bono não recebe rateio" : "Projeto não iniciado ou inativo no período");
   else if (s.notApplicable.length && s.reason === "inactive") out.push(`Fora do rateio em ${formatMonthList(s.notApplicable)} (não iniciado ou inativo)`);
   if (s.unknown.length && !out.length) out.push(`Situação do rateio não registrada em ${formatMonthList(s.unknown)}`);

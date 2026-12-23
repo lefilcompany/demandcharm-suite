@@ -504,7 +504,7 @@ export function TeamDemandsFilters({ teamId, filters, onChange }: TeamDemandsFil
             {positions && positions.length > 0 && (
               <div className="space-y-1">
                 <label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide h-4 flex items-center gap-1">
-                  <Briefcase className="h-3 w-3" /> Cargo
+                  <Briefcase className="h-3 w-3" /> Motor
                 </label>
                 <NativeSelect
                   value={filters.position}

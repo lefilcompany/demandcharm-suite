@@ -16,22 +16,22 @@ export interface TeamPosition {
 }
 export type TeamPerformance = TeamPosition;
 
-const dupMsg = "Já existe uma performance com este nome nesta equipe";
+const dupMsg = "Já existe um motor com este nome nesta equipe";
 
 export function friendlyPerformanceError(e: any): string {
   const m = String(e?.message ?? "");
-  if (m.includes("PERFORMANCE_MEMBER_NOT_INTERNAL")) return "Só membros internos podem fazer parte de uma performance";
-  if (m.includes("PERFORMANCE_MEMBER_IS_OWNER")) return "O dono da equipe não faz parte de performances";
+  if (m.includes("PERFORMANCE_MEMBER_NOT_INTERNAL")) return "Só membros internos podem fazer parte de um motor";
+  if (m.includes("PERFORMANCE_MEMBER_IS_OWNER")) return "O dono da equipe não faz parte de motores";
   if (m.includes("PERFORMANCE_MEMBER_OTHER_TEAM")) return "Essa pessoa não é desta equipe";
   if (e?.code === "23505") return dupMsg;
-  return m || "Erro ao salvar performance";
+  return m || "Erro ao salvar motor";
 }
 
-/** Motivo real de uma exclusão recusada: custos ainda direcionados à performance, falta de permissão ou falha de rede. */
+/** Motivo real de uma exclusão recusada: custos ainda direcionados ao motor, falta de permissão ou falha de rede. */
 export function performanceDeleteError(e: any): string {
-  if (e?.code === "23503") return "Esta performance ainda recebe custos em Painel Financeiro › Custos › Por performance. Encerre e exclua esses custos antes de excluí-la.";
-  if (e?.code === "42501" || e?.message === "NOT_DELETED") return "Só o dono da equipe pode excluir performances";
-  return "Não foi possível excluir a performance. Tente novamente.";
+  if (e?.code === "23503") return "Este motor ainda recebe custos em Painel Financeiro › Custos › Por motor. Encerre e exclua esses custos antes de excluí-lo.";
+  if (e?.code === "42501" || e?.message === "NOT_DELETED") return "Só o dono da equipe pode excluir motores";
+  return "Não foi possível excluir o motor. Tente novamente.";
 }
 
 export function useTeamPositions(teamId: string | null | undefined) {
@@ -116,7 +116,7 @@ export function useUpdatePosition() {
   });
 }
 
-/** Projetos que usam uma performance: mostrados antes de excluí-la, porque eles ficam sem performance. */
+/** Projetos que usam um motor: mostrados antes de excluí-lo, porque eles ficam sem motor. */
 export function usePerformanceProjects(performanceId: string | null | undefined, enabled = true) {
   return useQuery({
     queryKey: ["performance-projects", performanceId],

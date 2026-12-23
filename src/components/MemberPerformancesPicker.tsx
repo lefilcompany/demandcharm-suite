@@ -25,7 +25,7 @@ export function MemberPerformancesPicker({ teamId, member, performances, canMana
   const onToggle = (performanceId: string, add: boolean) =>
     toggle.mutate(
       { performanceId, memberId: member.id, add, teamId },
-      { onError: (e: any) => toast.error(e?.message || "Não foi possível alterar a performance") },
+      { onError: (e: any) => toast.error(e?.message || "Não foi possível alterar o motor") },
     );
 
   return (
@@ -42,12 +42,12 @@ export function MemberPerformancesPicker({ teamId, member, performances, canMana
               className="h-6 rounded-full border border-dashed border-input px-2 text-xs font-medium text-muted-foreground hover:border-primary hover:bg-transparent hover:text-primary"
             >
               <Plus className="h-3 w-3" />
-              {member.performances.length === 0 ? "Performance" : ""}
+              {member.performances.length === 0 ? "Motor" : ""}
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-60 p-2" align="center">
             <p className="mb-1.5 flex items-center gap-1.5 px-1 text-xs font-semibold text-muted-foreground">
-              <Users className="h-3 w-3" /> Performances
+              <Users className="h-3 w-3" /> Motores
             </p>
             <div className="max-h-64 space-y-0.5 overflow-y-auto">
               {performances.map((p) => {

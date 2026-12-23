@@ -5,8 +5,8 @@ Recalcula, só a partir das tabelas de origem (lançamentos, vigências, alocaç
 do banco: quando o oráculo e o painel discordam, um dos dois está errado.
 
 Regras espelhadas (src/lib/finance/AGENTS.md): início do projeto, dias ativos, alíquotas e meta,
-rateio dos custos gerais por dias ativos (pró-bono fora), custos por performance (partes iguais entre
-performances, dias ativos dentro de cada uma, pró-bono dentro), pessoal por partes iguais ou exclusivo,
+rateio dos custos gerais por dias ativos (pró-bono fora), custos por motor (partes iguais entre
+motores, dias ativos dentro de cada um, pró-bono dentro), pessoal por partes iguais ou exclusivo,
 margens sobre a receita líquida. Valores em Decimal, arredondamento "meio para cima" como o numeric do Postgres.
 """
 from __future__ import annotations

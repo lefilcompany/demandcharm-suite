@@ -16,7 +16,7 @@ export const CHECKLIST_TEXT: Record<ChecklistCode, { label: string; help: string
   hours_without_cost: { label: "Colaboradores sem custo/hora", help: "Pessoas com horas apontadas no mês e sem custo/hora configurado (externos do cliente não entram). Configure a hora/homem da pessoa — o valor vale para todos os meses." },
   incomplete_allocations: { label: "Rateios incompletos", help: "Despesas compartilhadas cujo filtro de quadros está vazio ou aponta para quadros de fora da equipe." },
   unallocated_amount: { label: "Valores não distribuídos", help: "Parte de despesas compartilhadas que não encontrou base (horas ou faturamento) para ser dividida." },
-  totals_mismatch: { label: "Inconsistência nos totais", help: "Diferença entre os custos lançados no mês (gerais, por performance e diretos) e o que foi distribuído nos projetos ou ficou fora deles." },
+  totals_mismatch: { label: "Inconsistência nos totais", help: "Diferença entre os custos lançados no mês (gerais, por motor e diretos) e o que foi distribuído nos projetos ou ficou fora deles." },
   boards_without_revenue: { label: "Quadros com custo e sem faturamento", help: "Quadros que tiveram custos no mês mas nenhuma receita lançada." },
 };
 

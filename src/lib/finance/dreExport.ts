@@ -53,7 +53,7 @@ export function dreRows(d: Dre, ded: Deductions, hours: number, months: DreMonth
     { l: "Outros custos diretos", v: otherDirectCosts(d), sign: "−", detail: true, ...absent(otherDirectCosts(d)), h: "Custos variáveis, viagens, eventos, materiais e demais despesas diretas. Pessoal, tecnologia e terceiros não entram novamente." },
     { l: "Resultado direto", v: x.directResult, sign: "=", total: true, h: "Receita líquida menos os custos diretos." },
     { l: "Margem direta", v: 0, sign: "=", margin: d.directMargin, h: "Resultado direto dividido pela receita líquida. Indisponível quando a receita líquida é zero ou negativa." },
-    { l: "Rateio indireto", v: x.indirect, sign: "−", alloc: true, valueText: allocValueText(alloc) ?? undefined, note: allocNote(alloc) ?? undefined, h: `Custos gerais da equipe e custos por performance divididos entre ${active || "os"} projetos ativos. Abra a linha para ver cada origem.` },
+    { l: "Rateio indireto", v: x.indirect, sign: "−", alloc: true, valueText: allocValueText(alloc) ?? undefined, note: allocNote(alloc) ?? undefined, h: `Custos gerais da equipe e custos por motor divididos entre ${active || "os"} projetos ativos. Abra a linha para ver cada origem.` },
     { l: "Resultado gerencial", v: x.managerialResult, sign: "=", total: true, h: "Resultado direto menos o rateio indireto." },
     { l: "Margem gerencial", v: 0, sign: "=", margin: d.managerialMargin, h: "Resultado gerencial dividido pela receita líquida. Indisponível quando a receita líquida é zero ou negativa." },
   ];
@@ -83,7 +83,7 @@ export function dreCsv(months: DreMonth[], ded: Deductions, hours: number, meta:
   const rows = dreRows(d, ded, hours, months);
   const closed = months.filter((m) => m.period_status !== "open").length;
   const out: string[] = [];
-  out.push(line(["Projeto", meta.project]), line(["Cliente", meta.client || "Sem cliente"]), line(["Performance", meta.performance || "Sem performance"]),
+  out.push(line(["Projeto", meta.project]), line(["Cliente", meta.client || "Sem cliente"]), line(["Motor", meta.performance || "Sem motor"]),
     line(["Período", `${mm(meta.from)} a ${mm(meta.to)}`]), line(["Meses", `${months.length} (${closed} fechado${closed === 1 ? "" : "s"}, ${months.length - closed} aberto${months.length - closed === 1 ? "" : "s"})`]),
     line(["Gerado em", (meta.generatedAt ?? new Date()).toLocaleString("pt-BR")]), line(["Gerado por", meta.generatedBy || "—"]), "");
   out.push(line(["Sinal", "Linha", "Valor"]));
@@ -94,7 +94,7 @@ export function dreCsv(months: DreMonth[], ded: Deductions, hours: number, meta:
     line(["", "Custo geral fixo", formatBRL(-d.generalBreakdown.fixed)]),
     line(["", "Custo geral operacional", formatBRL(-d.generalBreakdown.operational)]),
     line(["", "Custo geral administrativo", formatBRL(-d.generalBreakdown.admin)]),
-    line(["", "Custos por performance", formatBRL(-d.performanceIndirect)]));
+    line(["", "Custos por motor", formatBRL(-d.performanceIndirect)]));
   d.performanceDetails.forEach((detail) => out.push(line(["", `${mm(detail.competence ?? "")} · ${detail.cost_name} · ${detail.performance_name} · ${detail.project_name} · ${detail.days}/${detail.total_days} dias`, formatBRL(-Number(detail.amount))])));
   out.push("");
   const tgt = meta.marginTarget;

@@ -31,14 +31,14 @@ export function FinanceManage({ teamId, can }: Props) {
   return (
     <div className="space-y-4">
       <div role="tablist" aria-label="Tipos de custo" className="flex gap-1 rounded-xl border bg-muted/40 p-1 w-fit">
-        {([{ id: "general", label: "Custos gerais" }, { id: "performance", label: "Por performance" }] as const).map((tab) => (
+        {([{ id: "general", label: "Custos gerais" }, { id: "performance", label: "Por motor" }] as const).map((tab) => (
           <button key={tab.id} type="button" role="tab" aria-selected={shown === tab.id} onClick={() => select(tab.id)}
             className={cn("rounded-lg px-4 py-2 text-sm font-medium transition-colors", shown === tab.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
             {tab.label}
           </button>
         ))}
       </div>
-      <div role="tabpanel" aria-label={shown === "general" ? "Custos gerais" : "Custos por performance"}>
+      <div role="tabpanel" aria-label={shown === "general" ? "Custos gerais" : "Custos por motor"}>
         {shown === "general" ? <TeamCostsPanel teamId={teamId} canEdit={canEdit} /> : <PerformanceCostsPanel teamId={teamId} canEdit={canEdit} />}
       </div>
     </div>

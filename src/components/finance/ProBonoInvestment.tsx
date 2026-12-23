@@ -88,7 +88,7 @@ export function ProBonoInvestment({ teamId, from, to }: { teamId: string | null;
     { label: "Investimento no período", value: formatBRL(r.total.investment), strong: true },
     { label: "Pessoal", value: formatBRL(r.total.dedicated + r.total.shared), hint: `Dedicado ${formatBRL(r.total.dedicated)} · compartilhado ${formatBRL(r.total.shared)}` },
     { label: "Outros custos diretos", value: formatBRL(r.total.otherDirect) },
-    { label: "Custos da performance", value: formatBRL(r.total.performance), hint: "Rateio real recebido" },
+    { label: "Custos do motor", value: formatBRL(r.total.performance), hint: "Rateio real recebido" },
     { label: "Rateio geral aplicável", value: formatBRL(r.total.applicable) },
     { label: "Verba de marketing", value: r.budget > 0 ? formatBRL(r.budget) : "Não informada", hint: r.budget > 0 ? `Saldo ${formatBRL(r.balance)}` : undefined, tone: r.budget > 0 ? (r.balance < 0 ? "text-destructive" : "text-success") : "" },
   ];
@@ -107,7 +107,7 @@ export function ProBonoInvestment({ teamId, from, to }: { teamId: string | null;
 
       <p className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        Custos da performance são o rateio real recebido por estes projetos. Rateio geral aplicável é a parte hipotética dos custos gerais que receberiam se participassem dessa divisão; já está nos projetos comerciais e só é somada aqui para mostrar o investimento completo. Nada entra como receita.
+        Custos do motor são o rateio real recebido por estes projetos. Rateio geral aplicável é a parte hipotética dos custos gerais que receberiam se participassem dessa divisão; já está nos projetos comerciais e só é somada aqui para mostrar o investimento completo. Nada entra como receita.
       </p>
 
       <div className="rounded-xl border p-3">
@@ -130,11 +130,11 @@ export function ProBonoInvestment({ teamId, from, to }: { teamId: string | null;
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-xs text-muted-foreground">
             <tr>
-              <th className="px-3 py-2 text-left font-medium">Performance / projeto</th>
+              <th className="px-3 py-2 text-left font-medium">Motor / projeto</th>
               <th className="px-3 py-2 text-right font-medium">Pessoal dedicado</th>
               <th className="px-3 py-2 text-right font-medium">Pessoal compartilhado</th>
               <th className="px-3 py-2 text-right font-medium">Outros custos diretos</th>
-              <th className="px-3 py-2 text-right font-medium">Custos da performance</th>
+              <th className="px-3 py-2 text-right font-medium">Custos do motor</th>
               <th className="px-3 py-2 text-right font-medium">Rateio geral aplicável</th>
               <th className="px-3 py-2 text-right font-medium">Investimento</th>
             </tr>

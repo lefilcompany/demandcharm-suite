@@ -93,7 +93,7 @@ function setup() {
 }
 
 async function openAssignment() {
-  fireEvent.click(await screen.findByRole("button", { name: "Definir performance" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Definir motor" }));
   return screen.getByRole("dialog");
 }
 
@@ -102,7 +102,7 @@ async function selectPerformance() {
   await waitFor(() => expect(within(dialog).getByRole("combobox")).toBeEnabled());
   fireEvent.keyDown(within(dialog).getByRole("combobox"), { key: "Enter" });
   fireEvent.click(await screen.findByRole("option", { name: "Criação" }));
-  return within(dialog).getByRole("button", { name: "Definir performance" });
+  return within(dialog).getByRole("button", { name: "Definir motor" });
 }
 
 describe("definir performance no card de Projetos", () => {
@@ -111,7 +111,7 @@ describe("definir performance no card de Projetos", () => {
     setup();
     const dialog = await openAssignment();
     expect(state.navigate).not.toHaveBeenCalled();
-    expect(within(dialog).getByText(/podem trocar a performance depois/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/podem trocar o motor depois/)).toBeInTheDocument();
     state.rpc.mockImplementationOnce(async () => {
       state.loadProjects.mockResolvedValue([{ ...project, performance_id: performance.id }]);
       return { error: null };
@@ -122,7 +122,7 @@ describe("definir performance no card de Projetos", () => {
       _project_id: project.id, _performance_id: performance.id,
     });
     expect(await screen.findByText("Criação")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Definir performance" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Definir motor" })).not.toBeInTheDocument();
     for (const key of ["demand-folders", "performance-finance", "executive-summary"]) {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: [key] });
     }
@@ -136,7 +136,7 @@ describe("definir performance no card de Projetos", () => {
     state.loadProjects.mockResolvedValue([{ ...project, is_owner: true, created_by: state.userId }]);
     setup();
     await screen.findByText("Website");
-    expect(screen.queryByRole("button", { name: "Definir performance" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Definir motor" })).not.toBeInTheDocument();
     expect(state.rpc).not.toHaveBeenCalled();
   });
 
@@ -145,7 +145,7 @@ describe("definir performance no card de Projetos", () => {
     state.loadPerformances.mockReturnValue(new Promise(() => {}));
     setup();
     await screen.findByText("Website");
-    expect(screen.queryByRole("button", { name: "Definir performance" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Definir motor" })).not.toBeInTheDocument();
   });
 
   it("cancelar não grava e reabrir exige uma nova seleção", async () => {
@@ -155,16 +155,16 @@ describe("definir performance no card de Projetos", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     expect(state.rpc).not.toHaveBeenCalled();
     const reopened = await openAssignment();
-    expect(within(reopened).getByRole("button", { name: "Definir performance" })).toBeDisabled();
+    expect(within(reopened).getByRole("button", { name: "Definir motor" })).toBeDisabled();
   });
 
   it("distingue carregamento de uma lista vazia", async () => {
     state.loadPerformances.mockReturnValue(new Promise(() => {}));
     setup();
     const dialog = await openAssignment();
-    expect(within(dialog).getByRole("status")).toHaveTextContent("Carregando performances");
+    expect(within(dialog).getByRole("status")).toHaveTextContent("Carregando motores");
     expect(within(dialog).getByRole("combobox")).toBeDisabled();
-    expect(within(dialog).queryByText(/ainda não tem performances/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/ainda não tem motores/)).not.toBeInTheDocument();
   });
 
   it("oferece nova tentativa após falha de busca", async () => {
@@ -172,19 +172,19 @@ describe("definir performance no card de Projetos", () => {
     setup();
     const dialog = await openAssignment();
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Não foi possível carregar");
-    expect(within(dialog).queryByText(/ainda não tem performances/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/ainda não tem motores/)).not.toBeInTheDocument();
     state.loadPerformances.mockResolvedValue([performance]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Tentar novamente" }));
     await selectPerformance();
-    expect(within(dialog).getByRole("button", { name: "Definir performance" })).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: "Definir motor" })).toBeEnabled();
   });
 
   it("orienta cadastrar performances quando a equipe não tem nenhuma", async () => {
     state.loadPerformances.mockResolvedValue([]);
     setup();
     const dialog = await openAssignment();
-    expect(await within(dialog).findByText(/Crie em Equipe › Performances/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Definir performance" })).toBeDisabled();
+    expect(await within(dialog).findByText(/Crie em Equipe › Motores/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Definir motor" })).toBeDisabled();
   });
 
   it.each(["FORBIDDEN", "INVALID_PERFORMANCE", "PERFORMANCE_ALREADY_SET", "network"])("mantém o diálogo utilizável após %s", async (error) => {
@@ -197,10 +197,10 @@ describe("definir performance no card de Projetos", () => {
     fireEvent.click(await selectPerformance());
     await waitFor(() => expect(state.toast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" })));
     expect(dialog).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Definir performance" })).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: "Definir motor" })).toBeEnabled();
     expect(state.navigate).not.toHaveBeenCalled();
     if (error === "network") {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Definir performance" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Definir motor" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       expect(state.rpc).toHaveBeenCalledTimes(2);
     }
@@ -235,7 +235,7 @@ describe("definir performance no card de Projetos", () => {
     state.userId = "user-1";
     view.rerender(<QueryClientProvider client={client}><Projects /></QueryClientProvider>);
     const dialog = await openAssignment();
-    expect(within(dialog).getByRole("button", { name: "Definir performance" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Definir motor" })).toBeDisabled();
   });
 
   it("uma resposta antiga não fecha o diálogo de outro projeto", async () => {
@@ -251,7 +251,7 @@ describe("definir performance no card de Projetos", () => {
     const view = render(renderDialog("old"));
     fireEvent.click(await selectPerformance());
     view.rerender(renderDialog("new"));
-    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Definir performance" })).toBeDisabled();
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Definir motor" })).toBeDisabled();
     resolveSave({ error: null });
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["demand-folders"] }));
     expect(screen.getByRole("dialog")).toHaveTextContent("new");

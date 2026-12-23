@@ -244,7 +244,7 @@ export function MemberCard({
                 <AlertDialogTitle>Promover a Dono</AlertDialogTitle>
                 <AlertDialogDescription>
                   Tem certeza que deseja promover <strong>{member.profile.full_name}</strong> a Dono da equipe?
-                  Donos podem gerenciar membros, quadros, performances e aceitar solicitações.
+                  Donos podem gerenciar membros, quadros, motores e aceitar solicitações.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

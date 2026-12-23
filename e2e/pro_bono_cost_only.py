@@ -65,7 +65,7 @@ async def main():
             await page.get_by_role("button", name="Novo projeto").first.click()
             dialog = page.get_by_role("dialog")
             await dialog.locator("#folder-name").fill(TAG)
-            await dialog.get_by_role("combobox", name="Performance").click()
+            await dialog.get_by_role("combobox", name="Motor").click()
             await page.get_by_role("option", name="Comunidade", exact=True).click()
             member = dialog.locator("label").filter(has_text="Usuário").last
             await member.get_by_role("checkbox").click()

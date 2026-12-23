@@ -54,8 +54,8 @@ export const listTeamMembersTool = defineTool({
 
 export const listTeamPositionsTool = defineTool({
   name: "list_team_positions",
-  title: "List team performances",
-  description: "List the performances (groups of internal members) of a team, with their member ids. A member can belong to several.",
+  title: "List team motors",
+  description: "List the motors (groups of internal members) of a team, with their member ids. A member can belong to several.",
   inputSchema: { team_id: zUuid },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ team_id }, ctx) => {

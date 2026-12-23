@@ -9,8 +9,8 @@ import type { PerfInfo } from "@/lib/finance/performanceRollup";
 
 const ERR: Record<string, string> = {
   FORBIDDEN: "Você não tem permissão para editar este projeto.",
-  PERFORMANCE_ALREADY_SET: "Este projeto já tem performance definida.",
-  INVALID_PERFORMANCE: "Escolha uma performance desta equipe.",
+  PERFORMANCE_ALREADY_SET: "Este projeto já tem motor definido.",
+  INVALID_PERFORMANCE: "Escolha um motor desta equipe.",
   NOT_FOUND: "Este projeto não está mais disponível.",
 };
 
@@ -61,7 +61,7 @@ function PerformanceAssignment({ project, perfs, onOpenChange, isLoading = false
       }
       // An operation from an old project/team must not close a newly opened dialog.
       if (!mounted.current) return;
-      toast({ title: "Performance definida", description: `${project.name} agora conta em ${perfs.find((p) => p.id === perf)?.name}.` });
+      toast({ title: "Motor definido", description: `${project.name} agora conta em ${perfs.find((p) => p.id === perf)?.name}.` });
       setPerf("");
       onOpenChange(false);
     } catch (error) {
@@ -73,7 +73,7 @@ function PerformanceAssignment({ project, perfs, onOpenChange, isLoading = false
       }
       if (!mounted.current) return;
       const key = Object.keys(ERR).find((k) => message.includes(k));
-      toast({ title: "Performance não definida", description: key ? ERR[key] : "Tente de novo em instantes.", variant: "destructive" });
+      toast({ title: "Motor não definido", description: key ? ERR[key] : "Tente de novo em instantes.", variant: "destructive" });
     } finally {
       inFlight.current = false;
       if (mounted.current) setSaving(false);
@@ -84,26 +84,26 @@ function PerformanceAssignment({ project, perfs, onOpenChange, isLoading = false
     <Dialog open={!!project} onOpenChange={changeOpen}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Definir performance</DialogTitle>
-          <DialogDescription>{project?.name} foi criado antes da escolha obrigatória. O dono da equipe e o gestor financeiro podem trocar a performance depois, em Adicionar Participantes.</DialogDescription>
+          <DialogTitle>Definir motor</DialogTitle>
+          <DialogDescription>{project?.name} foi criado antes da escolha obrigatória. O dono da equipe e o gestor financeiro podem trocar o motor depois, em Adicionar Participantes.</DialogDescription>
         </DialogHeader>
         <Select value={perf} onValueChange={setPerf} disabled={saving || isLoading || isError || !perfs.length}>
-          <SelectTrigger aria-label="Performance"><SelectValue placeholder="Escolha a performance" /></SelectTrigger>
+          <SelectTrigger aria-label="Motor"><SelectValue placeholder="Escolha o motor" /></SelectTrigger>
           <SelectContent>{perfs.map((p) => (
             <SelectItem key={p.id} value={p.id}><span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: p.color }} />{p.name}</span></SelectItem>
           ))}</SelectContent>
         </Select>
         {isLoading ? (
-          <p role="status" className="text-sm text-muted-foreground">Carregando performances…</p>
+          <p role="status" className="text-sm text-muted-foreground">Carregando motores…</p>
         ) : isError ? (
           <div role="alert" className="space-y-2">
-            <p className="text-sm text-destructive">Não foi possível carregar as performances.</p>
+            <p className="text-sm text-destructive">Não foi possível carregar os motores.</p>
             {onRetry && <Button type="button" variant="outline" size="sm" onClick={onRetry}>Tentar novamente</Button>}
           </div>
-        ) : !perfs.length && <p className="text-xs text-muted-foreground">A equipe ainda não tem performances. Crie em Equipe › Performances.</p>}
+        ) : !perfs.length && <p className="text-xs text-muted-foreground">A equipe ainda não tem motores. Crie em Equipe › Motores.</p>}
         <DialogFooter>
           <Button variant="outline" onClick={() => changeOpen(false)} disabled={saving}>Cancelar</Button>
-          <Button onClick={save} disabled={!canSave || saving}>{saving ? "Salvando…" : "Definir performance"}</Button>
+          <Button onClick={save} disabled={!canSave || saving}>{saving ? "Salvando…" : "Definir motor"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

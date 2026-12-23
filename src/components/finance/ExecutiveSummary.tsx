@@ -116,8 +116,8 @@ export function ExecutiveSummary({ teamId, from, to }: { teamId: string | null; 
     <PerHeadCard months={heads.data} error={heads.isError} result={operation.result} groups={summary.groups} period={`${ml(from)}${from !== to ? ` a ${ml(to)}` : ""}`} />
     <RevenuePerHeadCard months={heads.data} gross={operation.gross} net={operation.netRevenue} groups={summary.groups} period={`${ml(from)}${from !== to ? ` a ${ml(to)}` : ""}`} />
     {summary.incompleteMonths.length > 0 && <FinanceNotice tone="warn">Fechamentos antigos sem registro dos valores fora dos projetos: {summary.incompleteMonths.map(ml).join(", ")}. O total exibido inclui apenas os valores preservados; esses meses não foram recalculados.</FinanceNotice>}
-    {!summary.check.ok && <FinanceNotice tone="error">A soma das performances diverge dos projetos: receita bruta {formatBRL(summary.check.diff.gross)}, receita líquida {formatBRL(summary.check.diff.netRevenue)}, resultado {formatBRL(summary.check.diff.result)}.</FinanceNotice>}
-    <p className="text-xs text-muted-foreground">Projetos {formatBRL(pr.result)} · Performances {formatBRL(summary.check.total.result)} · Resultado gerencial</p>
+    {!summary.check.ok && <FinanceNotice tone="error">A soma dos motores diverge dos projetos: receita bruta {formatBRL(summary.check.diff.gross)}, receita líquida {formatBRL(summary.check.diff.netRevenue)}, resultado {formatBRL(summary.check.diff.result)}.</FinanceNotice>}
+    <p className="text-xs text-muted-foreground">Projetos {formatBRL(pr.result)} · Motores {formatBRL(summary.check.total.result)} · Resultado gerencial</p>
     {(summary.hasOutside || summary.adjustments.length > 0) && <section className="border-y py-4 space-y-3" aria-label="Fora dos projetos">
       <h3 className="text-sm font-semibold">Fora dos projetos e ajustes</h3>
       <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-sm">

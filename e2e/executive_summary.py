@@ -65,8 +65,8 @@ async def main():
             assert money(cells[4]) == result
             print('OK: Por projeto total equals Sumário DRE')
 
-            await page.get_by_role('tab', name='Por performance', exact=True).click()
-            perf = page.locator('section').filter(has=page.get_by_role('heading', name='Placar por performance', exact=True)).locator('table')
+            await page.get_by_role('tab', name='Por motor', exact=True).click()
+            perf = page.locator('section').filter(has=page.get_by_role('heading', name='Placar por motor', exact=True)).locator('table')
             await expect(perf.locator('tfoot')).to_be_visible(timeout=30000)
             cells = await perf.locator('tfoot td').all_text_contents()
             assert money(cells[1]) == gross

@@ -43,7 +43,7 @@ async def main():
       await expect(dlg.get_by_label("Fornecedor").nth(1)).to_have_attribute("placeholder","Fornecedor *")
       await dlg.get_by_label("Fornecedor").nth(1).fill("Estúdio Traço"); print("3b ok: fornecedor exigido e preenchido")
       await pg.screenshot(path=str(S/"review.png"))
-      await dlg.get_by_label("Performance").click(); await pg.get_by_role("option",name="Plataformas").click()
+      await dlg.get_by_label("Motor").click(); await pg.get_by_role("option",name="Plataformas").click()
       await dlg.locator("ul label").filter(has_text="Ana Ribeiro").click()
       btn=dlg.get_by_role("button",name="Criar e confirmar importação"); await expect(btn).to_be_enabled(); await btn.click()
       await expect(pg.get_by_role("dialog")).to_have_count(0)

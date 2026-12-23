@@ -21,7 +21,7 @@ export function PositionSelector({
   value,
   onChange,
   disabled = false,
-  placeholder = "Selecionar cargo",
+  placeholder = "Selecionar motor",
 }: PositionSelectorProps) {
   return (
     <Select
@@ -48,7 +48,7 @@ export function PositionSelector({
         <SelectItem value="none">
           <span className="flex items-center gap-2 text-muted-foreground">
             <X className="h-3 w-3" />
-            Sem cargo
+            Sem motor
           </span>
         </SelectItem>
         {positions.map((position) => (

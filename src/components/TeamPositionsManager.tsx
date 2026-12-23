@@ -26,7 +26,7 @@ interface Props {
   isAdmin: boolean;
 }
 
-/** Performances: grupos de membros internos da equipe; uma pessoa pode estar em várias. */
+/** Motores: grupos de membros internos da equipe; uma pessoa pode estar em vários. */
 export function TeamPositionsManager({ teamId, canManage }: Props) {
   const { data: performances, isLoading } = useTeamPositions(teamId);
   const { data: members } = useTeamMembers(teamId);
@@ -80,15 +80,15 @@ export function TeamPositionsManager({ teamId, canManage }: Props) {
     try {
       if (editing) {
         await update.mutateAsync({ positionId: editing.id, teamId, ...data });
-        toast.success("Performance atualizada");
+        toast.success("Motor atualizado");
       } else {
         await create.mutateAsync({ teamId, ...data });
-        toast.success("Performance criada");
+        toast.success("Motor criado");
       }
       setDialogOpen(false);
       setEditing(null);
     } catch (e: any) {
-      toast.error(e.message || "Erro ao salvar performance");
+      toast.error(e.message || "Erro ao salvar motor");
     }
   };
 
@@ -104,21 +104,21 @@ export function TeamPositionsManager({ teamId, canManage }: Props) {
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle className="flex min-w-0 items-center gap-2">
             <Users className="h-5 w-5 shrink-0" />
-            Performances
+            Motores
           </CardTitle>
           {canManage && (performances?.length ?? 0) > 0 && (
             <Button onClick={() => { setEditing(null); setDialogOpen(true); }} variant="outline" size="sm" className="h-7 gap-1.5 px-2.5 text-xs">
-              <Plus className="h-3 w-3" /> Criar performance
+              <Plus className="h-3 w-3" /> Criar motor
             </Button>
           )}
         </CardHeader>
         <CardContent>
           {!performances || performances.length === 0 ? (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-border/70 px-3 py-2.5">
-              <p className="text-sm text-muted-foreground">Nenhuma performance criada</p>
+              <p className="text-sm text-muted-foreground">Nenhum motor criado</p>
               {canManage && (
                 <Button onClick={() => { setEditing(null); setDialogOpen(true); }} variant="outline" size="sm" className="h-7 shrink-0 gap-1.5 px-2.5 text-xs">
-                  <Plus className="h-3 w-3" /> Criar performance
+                  <Plus className="h-3 w-3" /> Criar motor
                 </Button>
               )}
             </div>
@@ -236,7 +236,7 @@ export function TeamPositionsManager({ teamId, canManage }: Props) {
                   </Button>
                 </div>
               )}
-              <p className="text-[11px] text-muted-foreground">Somente membros internos podem fazer parte de performances. O dono da equipe gerencia todas, mas não entra nelas.</p>
+              <p className="text-[11px] text-muted-foreground">Somente membros internos podem fazer parte de motores. O dono da equipe gerencia todos, mas não entra neles.</p>
             </>
           )}
         </SheetContent>
@@ -245,19 +245,19 @@ export function TeamPositionsManager({ teamId, canManage }: Props) {
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir performance?</AlertDialogTitle>
+            <AlertDialogTitle>Excluir motor?</AlertDialogTitle>
             <AlertDialogDescription>As pessoas continuam na equipe, só deixam de fazer parte de "{open?.name}".</AlertDialogDescription>
           </AlertDialogHeader>
           {inUse.isLoading ? (
-            <p className="text-sm text-muted-foreground" aria-live="polite">Conferindo os projetos desta performance…</p>
+            <p className="text-sm text-muted-foreground" aria-live="polite">Conferindo os projetos deste motor…</p>
           ) : inUse.isError ? (
             <p role="alert" className="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
-              Não foi possível conferir se há projetos nesta performance. Se houver, eles vão ficar sem performance.
+              Não foi possível conferir se há projetos neste motor. Se houver, eles vão ficar sem motor.
             </p>
           ) : inUseWarning && (
             <div role="alert" className="flex items-start gap-2 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              <p><strong>{inUseWarning}</strong> Eles continuam existindo, com faturamento e custos, mas saem da visão Por performance do Painel Financeiro até alguém escolher outra performance para eles.</p>
+              <p><strong>{inUseWarning}</strong> Eles continuam existindo, com faturamento e custos, mas saem da visão Por motor do Painel Financeiro até alguém escolher outro motor para eles.</p>
             </div>
           )}
           <AlertDialogFooter>
@@ -269,10 +269,10 @@ export function TeamPositionsManager({ teamId, canManage }: Props) {
                 if (!open) return;
                 try {
                   await remove.mutateAsync({ positionId: open.id, teamId });
-                  toast.success("Performance excluída");
+                  toast.success("Motor excluído");
                   setOpenId(null);
                 } catch (e: any) {
-                  toast.error(e?.message || "Não foi possível excluir a performance. Tente novamente.");
+                  toast.error(e?.message || "Não foi possível excluir o motor. Tente novamente.");
                 }
               }}
             >

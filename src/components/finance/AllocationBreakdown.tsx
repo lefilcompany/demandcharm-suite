@@ -27,7 +27,7 @@ export function AllocationBreakdown({ general, performance, details }: Props) {
         </dl>
       </div>
       <div className="flex justify-between gap-3 border-t border-current/10 pt-2">
-        <span className="font-medium">Custos por performance</span><span className="tabular-nums">{formatBRL(performance)}</span>
+        <span className="font-medium">Custos por motor</span><span className="tabular-nums">{formatBRL(performance)}</span>
       </div>
       {groups.size > 0 && <div className="space-y-2">
         {[...groups.entries()].map(([key, rows]) => {
@@ -38,7 +38,7 @@ export function AllocationBreakdown({ general, performance, details }: Props) {
               <span className="font-medium">{monthLabel(first.competence)} · {first.cost_name} · {first.performance_name}</span>
               <span className="tabular-nums">{formatBRL(total)}</span>
             </div>
-            <p className="mt-0.5 opacity-65">Origem {formatBRL(Number(first.source_amount))} · parte da performance {formatBRL(Number(first.performance_amount))}</p>
+            <p className="mt-0.5 opacity-65">Origem {formatBRL(Number(first.source_amount))} · parte do motor {formatBRL(Number(first.performance_amount))}</p>
             <ul className="mt-1.5 space-y-1 opacity-75">
               {rows.map((row) => <li key={`${row.project_id}-${row.competence}`} className="flex flex-wrap justify-between gap-2">
                 <span>{row.project_name} · {row.days}/{row.total_days} dias ativos</span><span className="tabular-nums">{formatBRL(Number(row.amount))}</span>

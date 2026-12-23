@@ -2,13 +2,13 @@
 """E2E do caminho feliz do módulo financeiro, pela tela, com conferência independente dos cálculos.
 
 Roteiro (cada passo é feito na interface e conferido contra o oráculo de `finance_oracle.py`):
-  1. cria uma performance de teste              6. lança um custo direto
+  1. cria uma motor de teste              6. lança um custo direto
   2. adiciona pessoas a ela                     7. lança custos por performance (recorrente e de um mês só)
   3. cria um projeto inativo com essa performance, confere que nada conta e o ativa
                                                8. rateio: confere a divisão e liga/desliga o pró-bono
   4. vincula um quadro já existente             9. configura os custos gerais do mês
   5. lança o faturamento (contrato mensal)     10. configura a meta de margem do projeto
- 11. percorre as telas (projeto, Sumário, Por projeto, Por performance, Custos) comparando os números e simula a
+ 11. percorre as telas (projeto, Sumário, Por projeto, Por motor, Custos) comparando os números e simula a
      noite do último dia do mês, quando o UTC já virou e o mês do financeiro (São Paulo) ainda não
  12. remove tudo o que criou, pela tela (custos, performance ainda em uso — com aviso —, projeto) e confere que a
      equipe voltou exatamente ao estado anterior
@@ -147,7 +147,7 @@ class Run:
     def __init__(self, api: Api, rep: Report):
         self.api, self.rep = api, rep
         self.tag = f"E2E-FIN-HP-{int(time.time())}"
-        self.perf_name = f"{self.tag} Performance"
+        self.perf_name = f"{self.tag} Motor"
         self.project_name = f"{self.tag} Projeto"
         self.cost_names = {"recurring": f"{self.tag} licenças", "once": f"{self.tag} evento pontual"}
         self.direct_desc = f"{self.tag} custo direto"
@@ -449,19 +449,19 @@ class Run:
 
 async def step_performance(run: Run):
     rep, page, api = run.rep, run.page, run.api
-    rep.step("1. Criar a performance de teste")
+    rep.step("1. Criar a motor de teste")
     await page.goto(f"{BASE}/app/teams/{run.team_id}", wait_until="domcontentloaded")
-    await page.get_by_role("button", name="Criar performance").click()
-    dialog = page.get_by_role("dialog", name="Criar performance")
+    await page.get_by_role("button", name="Criar motor").click()
+    dialog = page.get_by_role("dialog", name="Criar motor")
     await dialog.get_by_label("Nome *").fill(run.perf_name)
     await dialog.get_by_label("Descrição").fill("Criada pelo teste E2E do financeiro; removida ao final.")
-    await dialog.get_by_role("button", name="Criar performance", exact=True).click()
-    await run.toast("Performance criada")
+    await dialog.get_by_role("button", name="Criar motor", exact=True).click()
+    await run.toast("Motor criado")
     rows = api.rows("team_performances", f"team_id=eq.{run.team_id}&name=eq.{run.perf_name}&select=id,name&order=id")
     rep.check(len(rows) == 1, "performance gravada uma única vez", f"{len(rows)} linhas", "gravação")
     run.save(performance_id=rows[0]["id"])
     await expect(page.get_by_role("button", name=re.compile(re.escape(run.perf_name) + r".*0 pessoas"))).to_be_visible()
-    rep.ok("performance aparece na lista com 0 pessoas")
+    rep.ok("motor aparece na lista com 0 pessoas")
     await run.shot("01_performance")
 
 
@@ -499,7 +499,7 @@ async def step_people(run: Run):
 
 async def step_project(run: Run):
     rep, page, api = run.rep, run.page, run.api
-    rep.step("3. Criar o projeto com a performance de teste")
+    rep.step("3. Criar o projeto com a motor de teste")
     await page.goto(f"{BASE}/app/projects", wait_until="domcontentloaded")
     await page.get_by_role("button", name="Novo projeto").first.click()
     dialog = page.get_by_role("dialog", name="Novo projeto")
@@ -511,7 +511,7 @@ async def step_project(run: Run):
     await expect(dialog.get_by_text("Inativo", exact=True)).to_be_visible()
     rep.ok("controle da criação permite escolher Inativo")
     await dialog.locator("#folder-name").fill(run.project_name)
-    await dialog.get_by_role("combobox", name="Performance").click()
+    await dialog.get_by_role("combobox", name="Motor").click()
     await page.get_by_role("option", name=run.perf_name, exact=True).click()
     for name in run.state["people"]:
         await dialog.locator("ul label").filter(has_text=name).get_by_role("checkbox").click()
@@ -526,7 +526,7 @@ async def step_project(run: Run):
     p = rows[0]
     run.save(project_id=p["id"])
     rep.check(p["finance_enabled"] and not p["is_pro_bono"] and p["status"] == "inactive", "projeto nasce inativo, comercial e com a chave única coerente", str(p), "regra")
-    rep.eq(p["performance_id"], run.state["performance_id"], "projeto ligado à performance de teste", "gravação")
+    rep.eq(p["performance_id"], run.state["performance_id"], "projeto ligado ao motor de teste", "gravação")
     staff = sorted(m["user_id"] for m in api.rows("project_members", f"project_id=eq.{p['id']}&select=user_id&order=user_id"))
     rep.eq(staff, sorted(run.state["people_ids"]), "integrantes do projeto = pessoas escolhidas", "gravação")
     history = api.rows("project_status_history", f"project_id=eq.{p['id']}&select=status,effective_at,changed_at,reason&order=effective_at")
@@ -664,10 +664,10 @@ async def step_performance_costs(run: Run):
     rep, page, api = run.rep, run.page, run.api
     rep.step("7. Lançar custos por performance")
     await run.open_finance("aba=manage&custos=performance", "Custos")
-    panel = page.get_by_role("tabpanel", name="Custos por performance")
+    panel = page.get_by_role("tabpanel", name="Custos por motor")
     for key, amount, recurring in (("recurring", PERF_COST_RECURRING, True), ("once", PERF_COST_ONCE, False)):
         await panel.get_by_role("button", name="Novo custo", exact=True).click()
-        dialog = page.get_by_role("dialog", name="Novo custo por performance")
+        dialog = page.get_by_role("dialog", name="Novo custo por motor")
         await dialog.get_by_label("Nome do custo").fill(run.cost_names[key])
         await dialog.locator("#performance-cost-amount").fill(digits(amount))
         await expect(dialog.get_by_label("Mês de início")).to_have_value(run.m0.isoformat()[:7])
@@ -677,19 +677,19 @@ async def step_performance_costs(run: Run):
         await dialog.get_by_label(run.perf_name, exact=True).check()
         await expect(dialog).to_contain_text(money_re(amount))
         await dialog.get_by_role("button", name="Cadastrar custo", exact=True).click()
-        await run.toast("Custo por performance cadastrado")
+        await run.toast("Custo por motor cadastrado")
         await expect(dialog).to_have_count(0)
         await expect(panel.get_by_role("heading", name=run.cost_names[key], exact=True)).to_be_visible()
     costs = api.rows("finance_performance_costs", f"team_id=eq.{run.team_id}&name=like.{run.tag}*&select=id,name,valid_to,versions:finance_performance_cost_versions(monthly_amount,valid_from,recurring,targets:finance_performance_cost_targets(performance_id))&order=name")
     rep.eq(len(costs), 2, "dois custos por performance gravados", "gravação")
     run.save(performance_cost_ids={c["name"]: c["id"] for c in costs})
     ok = all(len(c["versions"]) == 1 and [t["performance_id"] for t in c["versions"][0]["targets"]] == [run.state["performance_id"]] for c in costs)
-    rep.check(ok, "cada custo tem uma vigência, direcionada só à performance de teste", str(costs), "gravação")
+    rep.check(ok, "cada custo tem uma vigência, direcionada só à motor de teste", str(costs), "gravação")
     total = PERF_COST_RECURRING + PERF_COST_ONCE
-    conf = panel.get_by_role("region", name="Conferência do rateio por performance")
+    conf = panel.get_by_role("region", name="Conferência do rateio por motor")
     await expect(conf).to_contain_text(money_re(total))
     text = plain(await conf.inner_text())
-    rep.check("A soma confere com a origem." in text, "conferência de Custos por performance fecha com a origem", text[:200], "tela")
+    rep.check("A soma confere com a origem." in text, "conferência de Custos por motor fecha com a origem", text[:200], "tela")
     await run.shot("07_custos_performance")
     run.verify("custos por performance")
     pid = run.state["project_id"]
@@ -972,23 +972,23 @@ async def step_screens(run: Run):
     rep.check(not outside, "Sumário: nada 'fora dos projetos' gerado pelo roteiro", "a linha 'Fora dos projetos' apareceu", "inconsistência")
     await run.shot("11c_sumario")
 
-    # Por performance: a linha da performance de teste é o projeto de teste
-    await page.get_by_role("tab", name="Por performance", exact=True).click()
+    # Por motor: a linha da motor de teste é o projeto de teste
+    await page.get_by_role("tab", name="Por motor", exact=True).click()
     mine_year = result_of([r for r in run.oracle.team_months(year)[pid].values()])
     row = page.get_by_role("row").filter(has_text=run.perf_name)
     await expect(row).to_contain_text(money_re(mine_year["managerial_result"]))
     cells = plain(await row.inner_text())
-    rep.check(brl(mine_year["gross"]) in cells and brl(mine_year["net"]) in cells, "Por performance: receita bruta e líquida da performance de teste", cells, "tela")
+    rep.check(brl(mine_year["gross"]) in cells and brl(mine_year["net"]) in cells, "Por motor: receita bruta e líquida da motor de teste", cells, "tela")
     foot = plain(await page.get_by_role("row").filter(has_text="Total da equipe").inner_text())
-    rep.check(brl(team["gross"]) in foot and brl(team["managerial_result"]) in foot, "Por performance: total da equipe = Sumário", foot, "inconsistência")
+    rep.check(brl(team["gross"]) in foot and brl(team["managerial_result"]) in foot, "Por motor: total da equipe = Sumário", foot, "inconsistência")
     await run.shot("11d_por_performance")
 
-    # Custos › Por performance, vindo de dentro do app
+    # Custos › Por motor, vindo de dentro do app
     await page.get_by_role("tab", name="Custos", exact=True).click()
-    await page.get_by_role("tablist", name="Tipos de custo").get_by_role("tab", name="Por performance", exact=True).click()
-    conf = page.get_by_role("region", name="Conferência do rateio por performance")
+    await page.get_by_role("tablist", name="Tipos de custo").get_by_role("tab", name="Por motor", exact=True).click()
+    conf = page.get_by_role("region", name="Conferência do rateio por motor")
     await expect(conf).to_contain_text(money_re(PERF_COST_RECURRING + PERF_COST_ONCE))
-    rep.ok("Custos › Por performance mantém a origem do mês depois das outras alterações")
+    rep.ok("Custos › Por motor mantém a origem do mês depois das outras alterações")
 
 
 async def step_month_boundary(run: Run):
@@ -1017,7 +1017,7 @@ async def step_month_boundary(run: Run):
         await page.goto(f"{BASE}/app/finance?aba=manage", wait_until="domcontentloaded")
         await value("Custos gerais › Mês dos custos", page.get_by_label("Mês dos custos"))
         await page.goto(f"{BASE}/app/finance?aba=manage&custos=performance", wait_until="domcontentloaded")
-        await value("Custos por performance › Mês da distribuição", page.get_by_label("Mês da distribuição"))
+        await value("Custos por motor › Mês da distribuição", page.get_by_label("Mês da distribuição"))
         await page.goto(f"{BASE}/app/projects/{run.state['project_id']}/finance", wait_until="domcontentloaded")
         await text("Resultado do projeto › início do período", page.get_by_role("button", name="Mês inicial do período"))
         await text("Resultado do projeto › fim do período", page.get_by_role("button", name="Mês final do período"))
@@ -1047,7 +1047,7 @@ async def step_remove(run: Run):
         await page.get_by_role("button", name=re.compile(re.escape(run.perf_name))).click()
         sheet = page.get_by_role("dialog", name=run.perf_name)
         await sheet.get_by_role("button", name="Excluir", exact=True).click()
-        return page.get_by_role("alertdialog", name="Excluir performance?")
+        return page.get_by_role("alertdialog", name="Excluir motor?")
 
     confirm = await open_performance()
     await confirm.get_by_role("button", name="Excluir", exact=True).click()
@@ -1061,7 +1061,7 @@ async def step_remove(run: Run):
 
     # custos por performance: encerrar e excluir do histórico
     await run.open_finance("aba=manage&custos=performance", "Custos")
-    panel = page.get_by_role("tabpanel", name="Custos por performance")
+    panel = page.get_by_role("tabpanel", name="Custos por motor")
     for name in run.cost_names.values():
         item = panel.get_by_role("article").filter(has=page.get_by_role("heading", name=name, exact=True))
         await item.get_by_role("button", name="Encerrar").click()
@@ -1075,9 +1075,9 @@ async def step_remove(run: Run):
         await expect(panel.get_by_role("heading", name=name, exact=True)).to_have_count(0)
     left = api.rows("finance_performance_costs", f"team_id=eq.{run.team_id}&name=like.{run.tag}*&select=id")
     rep.check(not left, "custos por performance encerrados e excluídos do histórico", f"{len(left)} restantes", "limpeza")
-    conf = panel.get_by_role("region", name="Conferência do rateio por performance")
-    await expect(conf).to_contain_text("Nenhum custo de performance vigente neste mês." if not run.baseline["performance_costs"] else "Custo de origem")
-    rep.ok("conferência de Custos por performance volta ao que era antes dos custos de teste")
+    conf = panel.get_by_role("region", name="Conferência do rateio por motor")
+    await expect(conf).to_contain_text("Nenhum custo de motor vigente neste mês." if not run.baseline["performance_costs"] else "Custo de origem")
+    rep.ok("conferência de Custos por motor volta ao que era antes dos custos de teste")
 
     # performance ainda usada pelo projeto: a exclusão é permitida, mas a confirmação avisa quantos projetos ficam sem ela
     pid = run.state["project_id"]
@@ -1085,12 +1085,12 @@ async def step_remove(run: Run):
     warning = confirm.get_by_role("alert")
     await expect(warning).to_be_visible()
     text = plain(await warning.inner_text())
-    rep.check("1 projeto usa esta performance e vai ficar sem performance" in text and run.project_name in text,
+    rep.check("1 projeto usa este motor e vai ficar sem motor" in text and run.project_name in text,
               "excluir performance com projeto: a confirmação avisa quantos projetos ficam sem performance e quais", f"aviso: '{text}'", "tela")
     await run.shot("12b_aviso_performance")
     await confirm.get_by_role("button", name="Excluir", exact=True).click()
-    await run.toast("Performance excluída")
-    rep.check(not api.rows("team_performances", f"id=eq.{run.state['performance_id']}&select=id"), "performance de teste excluída", "a performance continua cadastrada", "limpeza")
+    await run.toast("Motor excluído")
+    rep.check(not api.rows("team_performances", f"id=eq.{run.state['performance_id']}&select=id"), "motor de teste excluído", "o motor continua cadastrado", "limpeza")
     row = api.rows("projects", f"id=eq.{pid}&select=id,performance_id,finance_enabled,status")
     rep.check(len(row) == 1 and row[0]["performance_id"] is None and row[0]["finance_enabled"], "o projeto continua existindo, agora sem performance", str(row), "regra")
     staff = sorted(m["user_id"] for m in api.rows("project_members", f"project_id=eq.{pid}&select=user_id&order=user_id"))
@@ -1101,10 +1101,10 @@ async def step_remove(run: Run):
     money = ("gross", "tax", "variable_costs", "direct_expenses", "alloc_fixed", "alloc_operational", "alloc_admin", "team_cost")
     rep.check(all(r2(D(after[k])) == r2(D(before[k])) for k in money), "faturamento, pessoal, custos e rateio geral do projeto não mudam sem a performance",
               str({k: (before[k], after[k]) for k in money if r2(D(after[k])) != r2(D(before[k]))}))
-    await run.open_finance("aba=byPerformance", "Por performance")
-    lost = page.get_by_role("region", name="Projetos sem performance")
+    await run.open_finance("aba=byMotor", "Por motor")
+    lost = page.get_by_role("region", name="Projetos sem motor")
     await expect(lost).to_contain_text(run.project_name)
-    rep.ok("Por performance mostra o projeto em 'Projetos sem performance', para alguém escolher outra")
+    rep.ok("Por motor mostra o projeto em 'Projetos sem motor', para alguém escolher outro")
     await run.shot("12c_sem_performance")
 
     # projeto
