@@ -33,6 +33,7 @@ import { ModuleGate } from "@/components/access/ModuleGate";
 import { DashboardGate } from "@/components/access/DashboardGate";
 const Index = lazy(() => import("./pages/Index"));
 const Auth = lazy(() => import("./pages/Auth"));
+const GithubReturn = lazy(() => import("./pages/oauth/GithubReturn"));
 const Welcome = lazy(() => import("./pages/Welcome"));
 const Teams = lazy(() => import("./pages/Teams"));
 const TeamDetail = lazy(() => import("./pages/TeamDetail"));
@@ -164,6 +165,7 @@ const App = () => {
                             <Routes>
                               <Route path="/auth" element={<Auth />} />
                               <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
+                              <Route path="/oauth/github/return" element={<GithubReturn />} />
                               <Route path="/get-started" element={<GetStarted />} />
                               <Route path="/" element={<Landing />} />
                               <Route path="/lp" element={<Landing />} />

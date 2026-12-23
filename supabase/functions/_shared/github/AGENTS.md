@@ -1,0 +1,4 @@
+# GitHub → board demands
+- A board links to one GitHub repository (`board_github_links`, unique both ways) through the per-user App User Connector `github`; the connection key is stored only encrypted (`app_user_connections`) and every GitHub call runs in Edge functions `github-*` — so no team shares one account and no token reaches the browser.
+- Sync is one-way (GitHub → SoMA) and every write goes through RPC `apply_github_issue` (service role only), which keeps one demand per issue and turns plan/board limits, frozen boards and open subdemands into `pending_reason` instead of bypassing them; the event → action rule is the pure `_shared/github/issueRules.ts` (re-exported by `src/lib/githubIssueSync.ts` for Vitest).
+- `github-webhook` is public: it must verify `X-Hub-Signature-256` with the link's own encrypted secret before anything else, drop repeated `X-GitHub-Delivery` ids and never return data.

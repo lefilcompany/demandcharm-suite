@@ -22,7 +22,8 @@ import { useTeams } from "@/hooks/useTeams";
 import { BoardScopeConfig } from "@/components/BoardScopeConfig";
 import { BoardStagesPreview } from "@/components/BoardStagesPreview";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { LayoutDashboard, ListOrdered, Package } from "lucide-react";
+import { LayoutDashboard, ListOrdered, Package, Github } from "lucide-react";
+import { BoardGithubTab } from "@/components/board/BoardGithubTab";
 import { AddBoardMemberDialog } from "@/components/AddBoardMemberDialog";
 import { useAuth } from "@/lib/auth";
 import { useTeamRole } from "@/hooks/useTeamRole";
@@ -595,7 +596,7 @@ export default function BoardDetail() {
 
       {/* Tabs - profile-style configuration */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-4 max-w-2xl">
+        <TabsList className={`grid w-full max-w-2xl ${isAdmin ? "grid-cols-5" : "grid-cols-4"}`}>
           <TabsTrigger value="overview" className="gap-2">
             <LayoutDashboard className="h-4 w-4" />
             <span className="hidden sm:inline">Visão geral</span>
@@ -612,6 +613,12 @@ export default function BoardDetail() {
             <Package className="h-4 w-4" />
             <span className="hidden sm:inline">Serviços</span>
           </TabsTrigger>
+          {isAdmin && (
+            <TabsTrigger value="github" className="gap-2">
+              <Github className="h-4 w-4" />
+              <span className="hidden sm:inline">GitHub</span>
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* Overview - quick stats summary */}
@@ -967,6 +974,13 @@ export default function BoardDetail() {
         <TabsContent value="services" className="mt-4">
           <BoardScopeConfig boardId={board.id} canEdit={canManage} />
         </TabsContent>
+
+        {/* GitHub tab - only for who administers the board */}
+        {isAdmin && (
+          <TabsContent value="github" className="mt-4">
+            <BoardGithubTab boardId={board.id} />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );

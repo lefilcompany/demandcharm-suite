@@ -212,6 +212,34 @@ export type Database = {
         }
         Relationships: []
       }
+      app_user_connections: {
+        Row: {
+          connection_key_ciphertext: string
+          connector_id: string
+          created_at: string
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          connection_key_ciphertext: string
+          connector_id: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connection_key_ciphertext?: string
+          connector_id?: string
+          created_at?: string
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       board_agent_action_receipts: {
         Row: {
           action: string
@@ -403,6 +431,107 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      board_github_link_secrets: {
+        Row: {
+          created_at: string
+          link_id: string
+          webhook_secret_ciphertext: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          link_id: string
+          webhook_secret_ciphertext: string
+        }
+        Update: {
+          created_at?: string
+          link_id?: string
+          webhook_secret_ciphertext?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "board_github_link_secrets_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: true
+            referencedRelation: "board_github_links"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      board_github_links: {
+        Row: {
+          board_id: string
+          connected_by: string
+          created_at: string
+          hook_id: number | null
+          id: string
+          last_error: string | null
+          last_synced_at: string | null
+          open_status_id: string | null
+          repo_full_name: string
+          repo_html_url: string | null
+          repo_id: number
+          state: string
+          team_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          board_id: string
+          connected_by: string
+          created_at?: string
+          hook_id?: number | null
+          id?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          open_status_id?: string | null
+          repo_full_name: string
+          repo_html_url?: string | null
+          repo_id: number
+          state?: string
+          team_id: string
+          updated_at?: string
+        }
+        Update: {
+          board_id?: string
+          connected_by?: string
+          created_at?: string
+          hook_id?: number | null
+          id?: string
+          last_error?: string | null
+          last_synced_at?: string | null
+          open_status_id?: string | null
+          repo_full_name?: string
+          repo_html_url?: string | null
+          repo_id?: number
+          state?: string
+          team_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "board_github_links_board_id_fkey"
+            columns: ["board_id"]
+            isOneToOne: true
+            referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "board_github_links_open_status_id_fkey"
+            columns: ["open_status_id"]
+            isOneToOne: false
+            referencedRelation: "demand_statuses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "board_github_links_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       board_members: {
         Row: {
@@ -1081,6 +1210,93 @@ export type Database = {
             columns: ["demand_id"]
             isOneToOne: false
             referencedRelation: "demands"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      demand_github_issues: {
+        Row: {
+          board_id: string
+          created_at: string
+          demand_id: string | null
+          html_url: string | null
+          id: string
+          issue_id: number
+          issue_number: number
+          issue_state: string
+          issue_title: string | null
+          link_id: string | null
+          pending_reason: string | null
+          removed_at: string | null
+          repo_full_name: string
+          repo_id: number
+          synced_at: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          board_id: string
+          created_at?: string
+          demand_id?: string | null
+          html_url?: string | null
+          id?: string
+          issue_id: number
+          issue_number: number
+          issue_state: string
+          issue_title?: string | null
+          link_id?: string | null
+          pending_reason?: string | null
+          removed_at?: string | null
+          repo_full_name: string
+          repo_id: number
+          synced_at?: string
+          team_id: string
+        }
+        Update: {
+          board_id?: string
+          created_at?: string
+          demand_id?: string | null
+          html_url?: string | null
+          id?: string
+          issue_id?: number
+          issue_number?: number
+          issue_state?: string
+          issue_title?: string | null
+          link_id?: string | null
+          pending_reason?: string | null
+          removed_at?: string | null
+          repo_full_name?: string
+          repo_id?: number
+          synced_at?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "demand_github_issues_board_id_fkey"
+            columns: ["board_id"]
+            isOneToOne: false
+            referencedRelation: "boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demand_github_issues_demand_id_fkey"
+            columns: ["demand_id"]
+            isOneToOne: true
+            referencedRelation: "demands"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demand_github_issues_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "board_github_links"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demand_github_issues_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
             referencedColumns: ["id"]
           },
         ]
@@ -3640,6 +3856,33 @@ export type Database = {
             columns: ["team_id"]
             isOneToOne: false
             referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      github_webhook_deliveries: {
+        Row: {
+          delivery_id: string
+          link_id: string | null
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          delivery_id: string
+          link_id?: string | null
+          received_at?: string
+        }
+        Update: {
+          delivery_id?: string
+          link_id?: string | null
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "github_webhook_deliveries_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "board_github_links"
             referencedColumns: ["id"]
           },
         ]
@@ -6453,6 +6696,19 @@ export type Database = {
           team_id: string
           team_name: string
         }[]
+      }
+      apply_github_issue: {
+        Args: {
+          _body: string
+          _html_url: string
+          _issue_id: number
+          _issue_number: number
+          _link_id: string
+          _quiet?: boolean
+          _state: string
+          _title: string
+        }
+        Returns: Json
       }
       approve_demand_request: {
         Args: {

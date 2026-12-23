@@ -46,6 +46,7 @@ import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { cn } from "@/lib/utils";
 import { formatDemandCode } from "@/lib/demandCodeUtils";
+import { GithubIssueBadge } from "@/components/GithubIssueBadge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { DependencyMenuItems } from "@/components/DependencyMenuItems";
 import { sendAdjustmentPushNotification } from "@/hooks/useSendPushNotification";
@@ -820,6 +821,7 @@ export default function DemandDetail() {
                 {demand.board_sequence_number && <Badge variant="outline" className="text-xs sm:text-sm bg-muted/50 text-muted-foreground border-muted-foreground/20 font-mono shrink-0">
                     {formatDemandCode(demand.board_sequence_number)}
                   </Badge>}
+                <GithubIssueBadge demandId={demand.id} boardId={demand.board_id} className="sm:text-sm" />
               </div>
               {isEditingTitle ? (
                 <form

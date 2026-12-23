@@ -2,9 +2,10 @@
 
 ## GitHub → demandas do quadro (22/12/2026)
 - [x] Plano aprovado: qualquer equipe conecta a própria conta; um quadro por repositório; importar issues abertas; estado e título vêm do GitHub; issue removida manda demanda para a Lixeira.
-- [ ] Vincular o aplicativo OAuth do GitHub — cartão recusado; aguarda o usuário autorizar o cadastro/vínculo. Não reutilizar a conta da Ana para outras equipes.
-- [ ] Após o vínculo: dados e permissões, autorização por usuário, importação/avisos assinados, aba GitHub e selos nas demandas.
-- [ ] Testar abertura, fechamento, reabertura, remoção, duplicidade e isolamento na LIMA TESTES, limpando o teste ao final.
+- [x] Aplicativo OAuth do GitHub vinculado ao projeto (23/12/2026).
+- [x] Construído: dados e permissões, autorização por usuário, importação, aviso assinado do GitHub, aba GitHub do quadro (só administradores) e selo da issue no cartão e no detalhe.
+- [x] Conferido sem GitHub real: regra de sincronização no banco (LIMA TESTES, ligação fictícia removida), 10 testes da regra, 5 da assinatura, endereço público recusando chamadas sem assinatura.
+- [ ] Teste de ponta a ponta com repositório real na LIMA TESTES (ligar, importar, abrir, fechar, reabrir, apagar issue, desligar) — depende de o Kelven autorizar a própria conta do GitHub na aba do quadro.
 
 ## Revisão dos cálculos do financeiro (21/12/2026)
 - [x] Conferência na LeFil (somente leitura): 900 meses de projeto (2025–2027) iguais ao recálculo independente; rateio geral e por performance fecham com a origem; 75 telas de Horas e custos iguais ao Resultado. Relatório nos Arquivos.

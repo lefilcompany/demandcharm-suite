@@ -25,6 +25,7 @@ import { formatDateOnlyBR, isDateOverdue, isDemandDeliveredLate } from "@/lib/da
 import { cn, truncateText } from "@/lib/utils";
 import { getErrorMessage } from "@/lib/errorUtils";
 import { formatDemandCode } from "@/lib/demandCodeUtils";
+import { GithubIssueBadge } from "@/components/GithubIssueBadge";
 import { useUpdateDemand, useDemandStatuses } from "@/hooks/useDemands";
 import { AssigneeAvatars } from "@/components/AssigneeAvatars";
 import { extractPlainText } from "@/components/ui/rich-text-editor";
@@ -1916,6 +1917,7 @@ export function KanbanBoard({ demands, columns: propColumns, onDemandClick, read
                     </Tooltip>
                   </TooltipProvider>
                 )}
+                <GithubIssueBadge demandId={demand.id} boardId={demand.board_id ?? boardId} />
                 {isParentDemand && (
                   <span className="text-[9px] text-primary font-semibold uppercase tracking-wider shrink-0">Demanda Principal</span>
                 )}
