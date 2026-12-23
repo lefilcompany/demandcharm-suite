@@ -57,7 +57,7 @@ export function BoardGithubTab({ boardId }: { boardId: string }) {
   const issuesQuery = useBoardGithubIssues(link ? boardId : null);
   const { data: statuses } = useBoardStatuses(boardId);
   const frozen = useBoardFrozen(boardId);
-  const account = useGithubAccount(linkQuery.isSuccess);
+  const account = useGithubAccount(boardId, linkQuery.isSuccess);
   const linkBoard = useLinkBoardToGithub(boardId);
   const unlinkBoard = useUnlinkBoardFromGithub(boardId);
   const syncNow = useSyncBoardGithub(boardId);
@@ -274,7 +274,7 @@ export function BoardGithubTab({ boardId }: { boardId: string }) {
                 </Command>
               </PopoverContent>
             </Popover>
-            <p className="text-xs text-muted-foreground">Aparecem apenas os repositórios em que a sua conta é administradora.</p>
+            <p className="text-xs text-muted-foreground">Lista privada da sua conta autorizada: aparecem apenas os repositórios que você administra no GitHub. A conta de outro administrador não é compartilhada.</p>
           </section>
 
           <section className={cn("space-y-3", !connected && "opacity-50")} aria-labelledby="gh-step-stage">

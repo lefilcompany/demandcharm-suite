@@ -22,26 +22,31 @@ function client(role: string | null, isTeamAdmin = false, memberError: Error | n
   return { admin: admin as unknown as SupabaseClient, queries };
 }
 
-Deno.test("agente pode gerenciar GitHub somente pelo vínculo no quadro solicitado", async () => {
-  const { admin, queries } = client("executor");
-  assertEquals((await requireBoardGithubAccess(admin, "agent-1", "board-1")).id, "board-1");
+Deno.test("administrador é autorizado somente pelo vínculo no quadro solicitado", async () => {
+  const { admin, queries } = client("admin");
+  assertEquals((await requireBoardGithubAccess(admin, "admin-1", "board-1")).id, "board-1");
   assertEquals(queries.find((q) => q.table === "board_members")?.filters,
-    { board_id: "board-1", user_id: "agent-1" });
+    { board_id: "board-1", user_id: "admin-1" });
 });
 
 Deno.test("administradores mantêm acesso", async () => {
-  for (const [role, teamAdmin] of [["admin", false], [null, true]] as const) {
-    await requireBoardGithubAccess(client(role, teamAdmin).admin, "user-1", "board-1");
-  }
+  await requireBoardGithubAccess(client("admin").admin, "user-1", "board-1");
 });
 
 Deno.test("solicitantes e pessoas sem vínculo são recusados", async () => {
-  for (const role of ["requester", null, "moderator"]) {
+  for (const role of ["executor", "requester", null, "moderator"]) {
     await rejects(
       () => requireBoardGithubAccess(client(role).admin, "user-1", "board-1"),
       (error: unknown) => error instanceof HttpError && error.status === 403,
     );
   }
+});
+
+Deno.test("administrador da equipe sem administração deste quadro não recebe acesso", async () => {
+  await rejects(
+    () => requireBoardGithubAccess(client("moderator", true).admin, "user-1", "board-1"),
+    (error: unknown) => error instanceof HttpError && error.status === 403,
+  );
 });
 
 Deno.test("erro de leitura de permissão não concede acesso", async () => {

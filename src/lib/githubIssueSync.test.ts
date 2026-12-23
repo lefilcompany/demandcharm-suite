@@ -2,12 +2,11 @@ import { describe, expect, it } from "vitest";
 import { canManageBoardGithub, githubPendingLabel, issueToAction, webhookToAction } from "./githubIssueSync";
 
 describe("acesso à conexão GitHub do quadro", () => {
-  it("permite agentes do quadro", () => {
-    expect(canManageBoardGithub("executor")).toBe(true);
+  it("recusa agentes do quadro", () => {
+    expect(canManageBoardGithub("executor")).toBe(false);
   });
-  it("preserva acesso de administradores do quadro e da equipe", () => {
+  it("permite o dono/administrador do quadro", () => {
     expect(canManageBoardGithub("admin")).toBe(true);
-    expect(canManageBoardGithub(null, true)).toBe(true);
   });
   it("não libera solicitantes, não participantes ou outros papéis", () => {
     expect(canManageBoardGithub("requester")).toBe(false);

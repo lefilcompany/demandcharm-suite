@@ -56,7 +56,7 @@ const ERROR_TEXT: Record<string, string> = {
   repo_already_linked: "Esse repositório já está ligado a outro quadro.",
   board_already_linked: "Este quadro já está ligado a outro repositório. Desligue antes de trocar.",
   invalid_stage: "Escolha uma etapa ativa do quadro que não seja Entregue.",
-  forbidden: "Apenas administradores e agentes deste quadro podem alterar a ligação com o GitHub.",
+  forbidden: "Apenas o dono e os administradores deste quadro podem configurar a ligação com o GitHub.",
   github_not_configured: "A integração com o GitHub ainda não foi configurada.",
   unauthorized: "Sua sessão no SoMA expirou. Entre novamente e repita a conexão.",
   link_not_found: "Este quadro não está ligado a um repositório.",
@@ -123,13 +123,13 @@ export function useBoardGithubIssues(boardId: string | null | undefined) {
   });
 }
 
-export function useGithubAccount(enabled: boolean) {
+export function useGithubAccount(boardId: string, enabled: boolean) {
   const { user } = useAuth();
   return useQuery({
-    queryKey: ["github-account", user?.id],
-    enabled: enabled && !!user?.id,
+    queryKey: ["github-account", user?.id, boardId],
+    enabled: enabled && !!user?.id && !!boardId,
     staleTime: 60_000,
-    queryFn: () => invoke<GithubAccount>("github-repos", {}),
+    queryFn: () => invoke<GithubAccount>("github-repos", { board_id: boardId }),
   });
 }
 

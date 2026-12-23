@@ -255,7 +255,7 @@ export default function BoardDetail() {
   const effectiveRole = myTeamRole === "owner" ? "admin" : myBoardRole;
   const canManage = effectiveRole === "admin" || effectiveRole === "moderator";
   const isAdmin = effectiveRole === "admin";
-  const canConnectGithub = canManageBoardGithub(effectiveRole);
+  const canConnectGithub = canManageBoardGithub(myBoardRole);
   const isRequester = effectiveRole === "requester";
 
   // Aggregated overview metrics

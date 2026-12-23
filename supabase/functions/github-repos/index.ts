@@ -1,13 +1,20 @@
 // Lists the repositories the signed-in user administers on GitHub (name and id only).
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { z } from "npm:zod@3";
 import { appUserReconnectRequired } from "../_shared/appUserConnector.ts";
 import { getConnectionKeyForUser } from "../_shared/appUserConnections.ts";
-import { assertGithubOk, errorResponse, github, GITHUB_CONNECTOR_ID, json, requireUser } from "../_shared/github/common.ts";
+import { adminClient, assertGithubOk, errorResponse, github, GITHUB_CONNECTOR_ID, json, requireBoardGithubAccess, requireUser } from "../_shared/github/common.ts";
+
+const Body = z.object({ board_id: z.string().uuid() });
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
     const userId = await requireUser(req);
+    const parsed = Body.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) return json({ error: parsed.error.flatten().fieldErrors }, 400);
+    await requireBoardGithubAccess(adminClient(), userId, parsed.data.board_id);
+    // Never accept an account owner from the caller or reuse the board connector's key.
     const key = await getConnectionKeyForUser(userId, GITHUB_CONNECTOR_ID);
     if (!key) return json({ connected: false });
 

@@ -1,4 +1,4 @@
-/** Board GitHub setup is available to administrators and agents, not requesters. */
-export function canManageBoardGithub(role: string | null | undefined, isTeamAdmin = false): boolean {
-  return isTeamAdmin || role === "admin" || role === "executor";
+/** The board creator is an administrator; no other board role may manage GitHub. */
+export function canManageBoardGithub(role: string | null | undefined): boolean {
+  return role === "admin";
 }

@@ -50,18 +50,14 @@ export async function requireUser(req: Request): Promise<string> {
   return data.user.id;
 }
 
-/** Board administrators, team administrators and board agents may manage the link. */
+/** Only administrators of this specific board may manage its GitHub link. */
 export async function requireBoardGithubAccess(admin: SupabaseClient, userId: string, boardId: string) {
   const { data: board, error } = await admin.from("boards").select("id, team_id, name").eq("id", boardId).maybeSingle();
   if (error) throw error;
   if (!board) throw new HttpError(404, "board_not_found");
-  const [teamAdminResult, memberResult] = await Promise.all([
-    admin.rpc("is_team_admin", { _user_id: userId, _team_id: board.team_id }),
-    admin.from("board_members").select("role").eq("board_id", boardId).eq("user_id", userId).maybeSingle(),
-  ]);
-  if (teamAdminResult.error) throw teamAdminResult.error;
+  const memberResult = await admin.from("board_members").select("role").eq("board_id", boardId).eq("user_id", userId).maybeSingle();
   if (memberResult.error) throw memberResult.error;
-  if (!canManageBoardGithub(memberResult.data?.role, teamAdminResult.data === true)) throw new HttpError(403, "forbidden");
+  if (!canManageBoardGithub(memberResult.data?.role)) throw new HttpError(403, "forbidden");
   return board as { id: string; team_id: string; name: string };
 }
 
