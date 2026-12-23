@@ -20,3 +20,6 @@ verify_jwt = false
 
 [functions.github-webhook]
 verify_jwt = false
+
+[functions.integration-api-v1]
+verify_jwt = false

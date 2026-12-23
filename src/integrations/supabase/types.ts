@@ -4494,6 +4494,103 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_api_keys: {
+        Row: {
+          created_at: string
+          created_by: string
+          expires_at: string | null
+          id: string
+          is_active: boolean
+          key_hash: string
+          key_prefix: string
+          last_used_at: string | null
+          name: string
+          permissions: NonNullable<Json>
+          revoked_at: string | null
+          revoked_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          key_hash: string
+          key_prefix: string
+          last_used_at?: string | null
+          name: string
+          permissions?: NonNullable<Json>
+          revoked_at?: string | null
+          revoked_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          key_hash?: string
+          key_prefix?: string
+          last_used_at?: string | null
+          name?: string
+          permissions?: NonNullable<Json>
+          revoked_at?: string | null
+          revoked_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_api_keys_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "platform_api_keys_revoked_by_fkey"
+            columns: ["revoked_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_api_logs: {
+        Row: {
+          api_key_id: string
+          created_at: string
+          id: string
+          method: string
+          path: string
+          status_code: number
+        }
+        ComputedFields: never
+        Insert: {
+          api_key_id: string
+          created_at?: string
+          id?: string
+          method: string
+          path: string
+          status_code: number
+        }
+        Update: {
+          api_key_id?: string
+          created_at?: string
+          id?: string
+          method?: string
+          path?: string
+          status_code?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_api_logs_api_key_id_fkey"
+            columns: ["api_key_id"]
+            isOneToOne: false
+            referencedRelation: "platform_api_keys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       platform_events: {
         Row: {
           aggregate_id: string
@@ -6924,6 +7021,7 @@ export type Database = {
         Args: { _name: string; _team_id: string }
         Returns: string
       }
+      create_platform_api_key: { Args: { _name: string }; Returns: string }
       deactivate_board_stage: {
         Args: { _board_status_id: string; _target_status_id: string }
         Returns: number
@@ -7506,6 +7604,25 @@ export type Database = {
         Args: { p_ids: string[] }
         Returns: undefined
       }
+      integration_v1_projects_page: {
+        Args: {
+          _cursor_created_at: string
+          _cursor_id: string
+          _limit: number
+          _team_id: string
+          _updated_since: string
+        }
+        Returns: Json
+      }
+      integration_v1_teams_page: {
+        Args: {
+          _cursor_created_at: string
+          _cursor_id: string
+          _limit: number
+          _updated_since: string
+        }
+        Returns: Json
+      }
       is_board_admin_in_team: {
         Args: { _team_id: string; _user_id: string }
         Returns: boolean
@@ -7679,6 +7796,7 @@ export type Database = {
         Args: { _permission_id: string }
         Returns: undefined
       }
+      revoke_platform_api_key: { Args: { _id: string }; Returns: undefined }
       search_index_status: {
         Args: { p_board_id: string }
         Returns: {

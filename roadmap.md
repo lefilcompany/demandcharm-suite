@@ -1,5 +1,11 @@
 # Roadmap
 
+## API de integração: equipes e projetos (23/12/2026)
+- [x] Chave de plataforma (só administrador do sistema), listas GET /teams e GET /projects somente leitura, registro de chamadas. Conferido ao vivo com chave temporária (15 verificações), depois apagada.
+- [x] Tela "Chaves de integração" no painel de administração (/admin/integration-keys) e contrato em docs/api-integracao-v1.md.
+- [ ] Aguardando o outro sistema: confirmar o contrato contra o docs/soma-lovable.md (não recebido).
+- [ ] Aguardando administrador do sistema: criar a chave real na tela (Kelven não é administrador do sistema).
+
 ## Nomenclatura Motor e cadastro AEIOU (23/12/2026)
 - [x] Trocar Performance(s) por Motor/Motores nos textos do recurso, sem alterar cálculos ou identificadores internos.
 - [x] Criar o motor AEIOU na LeFil Company e conferir sua disponibilidade em Projetos e no Painel Financeiro.

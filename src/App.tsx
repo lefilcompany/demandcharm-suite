@@ -96,6 +96,7 @@ const AdminDemoRequests = lazy(() => import("./pages/admin/AdminDemoRequests"));
 const AdminReleaseTest = lazy(() => import("./pages/admin/AdminReleaseTest"));
 const AdminFinance = lazy(() => import("./pages/admin/AdminFinance"));
 const AdminReleases = lazy(() => import("./pages/admin/AdminReleases"));
+const AdminIntegrationKeys = lazy(() => import("./pages/admin/AdminIntegrationKeys"));
 const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 const McpDocs = lazy(() => import("./pages/McpDocs"));
 const Landing = lazy(() => import("./pages/Landing"));
@@ -195,6 +196,7 @@ const App = () => {
                                 <Route path="release-test" element={<AdminReleaseTest />} />
                                 <Route path="releases" element={<AdminReleases />} />
                                 <Route path="finance" element={<AdminFinance />} />
+                                <Route path="integration-keys" element={<AdminIntegrationKeys />} />
                               </Route>
 
                               <Route path="/app/welcome" element={<RequireAuth><Welcome /></RequireAuth>} />
