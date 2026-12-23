@@ -614,7 +614,7 @@ export default function BoardDetail() {
             <span className="hidden sm:inline">Serviços</span>
           </TabsTrigger>
           {isAdmin && (
-            <TabsTrigger value="github" className="gap-2">
+            <TabsTrigger value="github" className="gap-2" aria-label="GitHub">
               <Github className="h-4 w-4" />
               <span className="hidden sm:inline">GitHub</span>
             </TabsTrigger>
