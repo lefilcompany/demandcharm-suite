@@ -2357,6 +2357,12 @@ export type Database = {
       }
       finance_clients: {
         Row: {
+          address_city: string | null
+          address_complement: string | null
+          address_neighborhood: string | null
+          address_number: string | null
+          address_state: string | null
+          address_street: string | null
           contract_kind: string | null
           created_at: string
           created_by: string | null
@@ -2365,12 +2371,19 @@ export type Database = {
           is_active: boolean
           name: string
           note: string | null
+          postal_code: string | null
           segment: string | null
           team_id: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          address_city?: string | null
+          address_complement?: string | null
+          address_neighborhood?: string | null
+          address_number?: string | null
+          address_state?: string | null
+          address_street?: string | null
           contract_kind?: string | null
           created_at?: string
           created_by?: string | null
@@ -2379,11 +2392,18 @@ export type Database = {
           is_active?: boolean
           name: string
           note?: string | null
+          postal_code?: string | null
           segment?: string | null
           team_id: string
           updated_at?: string
         }
         Update: {
+          address_city?: string | null
+          address_complement?: string | null
+          address_neighborhood?: string | null
+          address_number?: string | null
+          address_state?: string | null
+          address_street?: string | null
           contract_kind?: string | null
           created_at?: string
           created_by?: string | null
@@ -2392,6 +2412,7 @@ export type Database = {
           is_active?: boolean
           name?: string
           note?: string | null
+          postal_code?: string | null
           segment?: string | null
           team_id?: string
           updated_at?: string

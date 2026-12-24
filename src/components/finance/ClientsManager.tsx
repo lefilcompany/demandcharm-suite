@@ -16,12 +16,14 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ClientImportDialog } from "@/components/finance/ClientImportDialog";
 import { CLIENT_IMPORT_ACCEPT, fileProblem } from "@/lib/finance/clientImportFile";
+import { ClientAddressFields } from "@/components/finance/ClientAddressFields";
+import { addressForSave, addressInputFromClient, emptyClientAddress, formatClientAddress, postalCodeDigits, type ClientAddressInput } from "@/lib/finance/clientAddress";
 
 const SEGMENT_SUGGESTIONS = ["Varejo", "Saúde", "Educação", "Tecnologia", "Indústria", "Serviços", "Construção", "Alimentação", "Turismo", "Financeiro"];
 
 type ProjectRow = { id: string; name: string; client_id: string | null; status: string | null };
-type Form = { id?: string; name: string; document: string; note: string; segment: string; is_active: boolean; contract_kind: ContractKind | null };
-const empty: Form = { name: "", document: "", note: "", segment: "", is_active: true, contract_kind: null };
+type Form = ClientAddressInput & { id?: string; name: string; document: string; note: string; segment: string; is_active: boolean; contract_kind: ContractKind | null };
+const empty: Form = { ...emptyClientAddress, name: "", document: "", note: "", segment: "", is_active: true, contract_kind: null };
 
 /** Gestão completa de clientes: cadastro, ativação e vínculo de cada projeto a um único cliente. */
 export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: boolean }) {
@@ -66,8 +68,13 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
 
   const save = async () => {
     if (!form || !form.name.trim()) return;
+    const cep = postalCodeDigits(form.postal_code);
+    if (cep && cep.length !== 8) {
+      toast({ variant: "destructive", title: "Confira o CEP", description: "Informe os 8 números do CEP ou deixe o campo em branco." });
+      return;
+    }
     setSaving(true);
-    const row = { name: form.name.trim(), document: form.document.trim() || null, note: form.note.trim() || null, segment: form.segment.trim() || null, is_active: form.is_active, contract_kind: form.contract_kind, updated_at: new Date().toISOString() };
+    const row = { name: form.name.trim(), document: form.document.trim() || null, note: form.note.trim() || null, segment: form.segment.trim() || null, ...addressForSave(form), is_active: form.is_active, contract_kind: form.contract_kind, updated_at: new Date().toISOString() };
     const { error } = form.id
       ? await supabase.from("finance_clients").update(row).eq("id", form.id).eq("team_id", teamId)
       : await supabase.from("finance_clients").insert({ ...row, team_id: teamId });
@@ -143,6 +150,7 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
                       {!c.is_active && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">Inativo</span>}
                     </div>
                     <p className="text-xs text-muted-foreground truncate">{c.document || "Sem documento"}{ps.length ? "" : " · sem projetos"}</p>
+                    {formatClientAddress(c) && <p className="mt-0.5 truncate text-[11px] text-muted-foreground" title={formatClientAddress(c)}>{formatClientAddress(c)}</p>}
                     {ps.length > 0 && (
                       <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label={`Projetos de ${c.name}`}>
                         {ps.map((p) => (
@@ -157,7 +165,7 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
                     )}
                   </div>
                   <span className="text-xs tabular-nums text-muted-foreground">{ps.length} projeto{ps.length === 1 ? "" : "s"}</span>
-                  {canEdit && <Button size="sm" variant="ghost" className="h-8" aria-label={`Editar ${c.name}`} onClick={() => setForm({ id: c.id, name: c.name, document: c.document ?? "", note: c.note ?? "", segment: c.segment ?? "", is_active: c.is_active, contract_kind: c.contract_kind })}><Pencil className="h-4 w-4" /></Button>}
+                  {canEdit && <Button size="sm" variant="ghost" className="h-8" aria-label={`Editar ${c.name}`} onClick={() => setForm({ ...addressInputFromClient(c), id: c.id, name: c.name, document: c.document ?? "", note: c.note ?? "", segment: c.segment ?? "", is_active: c.is_active, contract_kind: c.contract_kind })}><Pencil className="h-4 w-4" /></Button>}
                 </li>
               );
             })}
@@ -194,7 +202,7 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
       </section>
 
       <Dialog open={!!form} onOpenChange={(o) => !o && setForm(null)}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>{form?.id ? "Editar cliente" : "Novo cliente"}</DialogTitle></DialogHeader>
           {form && (
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
@@ -211,6 +219,7 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
                   ))}
                 </div>
               </div>
+              <ClientAddressFields value={form} onChange={(address) => setForm({ ...form, ...address })} />
               <label className="block space-y-1.5 text-xs text-muted-foreground">Observação<Textarea aria-label="Observação" maxLength={500} rows={3} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
               <label className="flex items-center justify-between text-sm">Cliente ativo<Switch checked={form.is_active} onCheckedChange={(v) => setForm({ ...form, is_active: v })} /></label>
               <DialogFooter><Button type="button" variant="ghost" onClick={() => setForm(null)}>Cancelar</Button><Button type="submit" disabled={saving || !form.name.trim()}>Salvar</Button></DialogFooter>

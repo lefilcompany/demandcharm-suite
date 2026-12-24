@@ -1114,6 +1114,13 @@
       "when": 1798111363033,
       "tag": "0158_finance_client_segment",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1798112653934,
+      "tag": "0159_finance_client_addresses",
+      "breakpoints": true
     }
   ]
 }
