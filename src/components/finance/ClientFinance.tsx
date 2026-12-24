@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { formatBRL, formatPct } from "@/lib/finance/engine";
 import type { ProjectMonth } from "@/lib/finance/projectRollup";
 import { reconcileClients, rollupByClient, type ClientGroup, type ClientProjectInput } from "@/lib/finance/clientRollup";
+import { rollupBySegment } from "@/lib/finance/segmentRollup";
 import { useFinanceClients } from "@/hooks/useFinanceClients";
 import { MarginIndicator } from "@/components/finance/MarginIndicator";
 import { AllocGapBadge, AllocGapNotice, FinanceOffRevenueNotice, RevenueValue } from "@/components/finance/AllocNotices";
@@ -29,7 +30,7 @@ function AllocCell({ r, months }: { r: ClientGroup["r"]; months: AllocMonthInput
 }
 
 /** Visão por cliente: soma os números projeto×mês (mesma fonte do Sumário); cada projeto conta uma vez. */
-export function ClientFinance({ teamId, from, to, onManage }: { teamId: string | null; from: string; to: string; onManage?: () => void }) {
+export function ClientFinance({ teamId, from, to, onManage, bySegment = false }: { teamId: string | null; from: string; to: string; onManage?: () => void; bySegment?: boolean }) {
   const { user } = useAuth();
   const clients = useFinanceClients(teamId);
   const q = useQuery({
@@ -54,14 +55,14 @@ export function ClientFinance({ teamId, from, to, onManage }: { teamId: string |
   if (q.isError || clients.isError)
     return (
       <div className="rounded-xl border p-6 text-center space-y-2">
-        <p className="text-sm">Não foi possível carregar os números por cliente.</p>
+        <p className="text-sm">Não foi possível carregar os números desta visão financeira.</p>
         <Button size="sm" variant="outline" onClick={() => { q.refetch(); clients.refetch(); }}><RotateCw className="h-4 w-4 mr-1" />Tentar de novo</Button>
       </div>
     );
   if (q.isLoading || clients.isLoading) return <div className="space-y-3"><Skeleton className="h-28" /><Skeleton className="h-64" /></div>;
 
   const projects = q.data ?? [];
-  const groups = rollupByClient(projects, clients.data ?? []);
+  const groups = bySegment ? rollupBySegment(projects, clients.data ?? []) : rollupByClient(projects, clients.data ?? []);
   if (!groups.length) return <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">Nenhum projeto com controle financeiro nesta equipe.</p>;
   const rec = reconcileClients(groups, projects);
   const none = groups.find((g) => g.none);
@@ -75,7 +76,7 @@ export function ClientFinance({ teamId, from, to, onManage }: { teamId: string |
       <FinanceOffRevenueNotice teamId={teamId} from={from} to={to} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { l: "Clientes com projetos", v: String(named.length), s: `${projects.length} projeto${projects.length === 1 ? "" : "s"} no período` },
+          { l: bySegment ? "Segmentos com projetos" : "Clientes com projetos", v: String(named.length), s: `${projects.length} projeto${projects.length === 1 ? "" : "s"} no período` },
           { l: "Receita bruta", v: formatBRL(rec.total.gross), s: `Líquida ${formatBRL(rec.total.netRevenue)}` },
           { l: "Custos", v: formatBRL(teamCost), s: `Impostos, pessoal, diretos e rateio (${formatBRL(indirect(rec.team))})` },
           { l: "Resultado gerencial", v: formatBRL(rec.total.result), s: rec.team.margin === null ? "Margem indisponível" : `Margem ${formatPct(rec.team.margin)}`, t: tone(rec.total.result) },
@@ -89,18 +90,18 @@ export function ClientFinance({ teamId, from, to, onManage }: { teamId: string |
       </div>
 
       {none && (
-        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4" aria-label="Projetos sem cliente">
+        <section className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 p-4" aria-label={bySegment ? "Projetos sem segmento" : "Projetos sem cliente"}>
           <AlertTriangle className="h-5 w-5 text-primary shrink-0" />
-          <p className="flex-1 min-w-0 text-sm"><strong>{none.projectCount} projeto{none.projectCount === 1 ? "" : "s"} sem cliente</strong> · {formatBRL(none.r.gross)} de receita bruta no período.</p>
-          {onManage && <Button size="sm" variant="outline" className="h-8" onClick={onManage}>Definir clientes</Button>}
+          <p className="flex-1 min-w-0 text-sm"><strong>{none.projectCount} projeto{none.projectCount === 1 ? "" : "s"} {bySegment ? "sem segmento" : "sem cliente"}</strong> · {formatBRL(none.r.gross)} de receita bruta no período.</p>
+          {onManage && <Button size="sm" variant="outline" className="h-8" onClick={onManage}>{bySegment ? "Definir segmentos" : "Definir clientes"}</Button>}
         </section>
       )}
 
       <section className="rounded-xl border bg-card overflow-hidden">
         <header className="flex flex-wrap items-end justify-between gap-2 px-4 pt-4 pb-3">
           <div>
-            <h3 className="text-sm font-semibold">Placar por cliente</h3>
-            <p className="text-xs text-muted-foreground">Soma dos projetos de cada cliente; cada projeto conta uma vez. “Sem lançamento” é dado ausente, não valor zero. Clique numa linha para ver os projetos.</p>
+            <h3 className="text-sm font-semibold">{bySegment ? "Rentabilidade por segmento" : "Placar por cliente"}</h3>
+            <p className="text-xs text-muted-foreground">{bySegment ? "Agrupamento pelo segmento atual do cliente; a margem é o resultado gerencial dividido pela receita líquida total do segmento, não a média das margens. Projetos sem cliente ou classificação ficam em Sem segmento." : "Soma dos projetos de cada cliente; cada projeto conta uma vez."} “Sem lançamento” é dado ausente, não valor zero. Clique numa linha para ver os projetos.</p>
           </div>
           {!rec.ok && <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive"><AlertTriangle className="h-3.5 w-3.5" />Diferença de {formatBRL(rec.diff.result)} no resultado</span>}
         </header>
@@ -108,7 +109,7 @@ export function ClientFinance({ teamId, from, to, onManage }: { teamId: string |
           <table className="w-full text-sm">
             <thead>
               <tr className="border-y bg-muted/40 text-xs text-muted-foreground">
-                <th className="px-4 py-2 text-left font-medium">Cliente</th>
+                <th className="px-4 py-2 text-left font-medium">{bySegment ? "Segmento" : "Cliente"}</th>
                 <th className="px-3 py-2 text-right font-medium">Receita bruta</th>
                 <th className="px-3 py-2 text-right font-medium">Receita líquida</th>
                 <th className="px-3 py-2 text-right font-medium">Rateio indireto</th>
@@ -136,7 +137,7 @@ export function ClientFinance({ teamId, from, to, onManage }: { teamId: string |
       </section>
 
       <section className="rounded-xl border bg-card p-4">
-        <h3 className="text-sm font-semibold">Resultado gerencial por cliente</h3>
+        <h3 className="text-sm font-semibold">{bySegment ? "Resultado gerencial por segmento" : "Resultado gerencial por cliente"}</h3>
         <p className="text-xs text-muted-foreground mb-3">Verde quando positivo, vermelho quando negativo.</p>
         <div style={{ height: Math.max(140, chart.length * 40 + 30) }}><ResponsiveContainer width="100%" height="100%">
           <BarChart data={chart} layout="vertical" margin={{ left: 8, right: 16 }}>

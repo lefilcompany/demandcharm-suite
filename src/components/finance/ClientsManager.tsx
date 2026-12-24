@@ -16,8 +16,8 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
 type ProjectRow = { id: string; name: string; client_id: string | null; status: string | null };
-type Form = { id?: string; name: string; document: string; note: string; is_active: boolean; contract_kind: ContractKind | null };
-const empty: Form = { name: "", document: "", note: "", is_active: true, contract_kind: null };
+type Form = { id?: string; name: string; document: string; note: string; segment: string; is_active: boolean; contract_kind: ContractKind | null };
+const empty: Form = { name: "", document: "", note: "", segment: "", is_active: true, contract_kind: null };
 
 /** Gestão completa de clientes: cadastro, ativação e vínculo de cada projeto a um único cliente. */
 export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: boolean }) {
@@ -45,14 +45,14 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
   }, [projects.data]);
   const list = (clients.data ?? []).filter((c) => {
     const q = search.trim().toLowerCase();
-    return !q || c.name.toLowerCase().includes(q) || (c.document ?? "").toLowerCase().includes(q);
+    return !q || c.name.toLowerCase().includes(q) || (c.document ?? "").toLowerCase().includes(q) || (c.segment ?? "").toLowerCase().includes(q);
   });
-  const refresh = () => { qc.invalidateQueries({ queryKey: ["finance-clients", teamId] }); qc.invalidateQueries({ queryKey: ["finance-client-projects", teamId] }); qc.invalidateQueries({ queryKey: ["client-finance", teamId] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["project-client-options", teamId] }); qc.invalidateQueries({ queryKey: ["team-projects-setup", teamId] }); qc.invalidateQueries({ queryKey: ["finance-clients", teamId] }); qc.invalidateQueries({ queryKey: ["finance-client-projects", teamId] }); qc.invalidateQueries({ queryKey: ["client-finance", teamId] }); };
 
   const save = async () => {
     if (!form || !form.name.trim()) return;
     setSaving(true);
-    const row = { name: form.name.trim(), document: form.document.trim() || null, note: form.note.trim() || null, is_active: form.is_active, contract_kind: form.contract_kind, updated_at: new Date().toISOString() };
+    const row = { name: form.name.trim(), document: form.document.trim() || null, note: form.note.trim() || null, segment: form.segment.trim() || null, is_active: form.is_active, contract_kind: form.contract_kind, updated_at: new Date().toISOString() };
     const { error } = form.id
       ? await supabase.from("finance_clients").update(row).eq("id", form.id).eq("team_id", teamId)
       : await supabase.from("finance_clients").insert({ ...row, team_id: teamId });
@@ -92,7 +92,7 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
           </div>
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input aria-label="Buscar cliente" placeholder="Buscar por nome ou documento" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 w-60 pl-8" />
+            <Input aria-label="Buscar cliente" placeholder="Nome, documento ou segmento" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 w-60 pl-8" />
           </div>
           {canEdit && <Button size="sm" onClick={() => setForm(empty)}><Plus className="h-4 w-4 mr-1" />Novo cliente</Button>}
         </header>
@@ -108,6 +108,7 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className={cn("text-sm font-medium truncate", !c.is_active && "text-muted-foreground")}>{c.name}</span>
+                      {c.segment && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{c.segment}</span>}
                       {c.contract_kind && <span className="rounded-full border border-primary/40 bg-primary/5 px-2 py-0.5 text-[11px] font-medium">{CONTRACT_KIND_LABEL[c.contract_kind]}</span>}
                       {!c.is_active && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">Inativo</span>}
                     </div>
@@ -126,7 +127,7 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
                     )}
                   </div>
                   <span className="text-xs tabular-nums text-muted-foreground">{ps.length} projeto{ps.length === 1 ? "" : "s"}</span>
-                  {canEdit && <Button size="sm" variant="ghost" className="h-8" aria-label={`Editar ${c.name}`} onClick={() => setForm({ id: c.id, name: c.name, document: c.document ?? "", note: c.note ?? "", is_active: c.is_active, contract_kind: c.contract_kind })}><Pencil className="h-4 w-4" /></Button>}
+                  {canEdit && <Button size="sm" variant="ghost" className="h-8" aria-label={`Editar ${c.name}`} onClick={() => setForm({ id: c.id, name: c.name, document: c.document ?? "", note: c.note ?? "", segment: c.segment ?? "", is_active: c.is_active, contract_kind: c.contract_kind })}><Pencil className="h-4 w-4" /></Button>}
                 </li>
               );
             })}
@@ -169,6 +170,7 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
               <label className="block space-y-1.5 text-xs text-muted-foreground">Nome<Input aria-label="Nome do cliente" required maxLength={160} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
               <label className="block space-y-1.5 text-xs text-muted-foreground">Documento (CNPJ/CPF, opcional)<Input aria-label="Documento" maxLength={32} value={form.document} onChange={(e) => setForm({ ...form, document: e.target.value })} /></label>
+              <label className="block space-y-1.5 text-xs text-muted-foreground">Segmento (opcional)<Input aria-label="Segmento do cliente" list="client-segments" maxLength={80} placeholder="Ex.: Varejo, Saúde" value={form.segment} onChange={(e) => setForm({ ...form, segment: e.target.value })} /><datalist id="client-segments">{[...new Set(["Varejo", "Saúde", "Educação", "Tecnologia", "Indústria", "Serviços", "Construção", "Alimentação", "Turismo", "Financeiro", ...(clients.data ?? []).map(c => c.segment).filter(Boolean)])].map(segment => <option key={segment} value={segment} />)}</datalist><span>Escolha uma sugestão ou informe outro segmento.</span></label>
               <div className="space-y-1.5">
                 <span id="client-kind-label" className="text-xs text-muted-foreground">Tipo de contrato</span>
                 <div role="radiogroup" aria-labelledby="client-kind-label" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">

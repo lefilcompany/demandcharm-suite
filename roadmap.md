@@ -1,5 +1,10 @@
 # Roadmap
 
+## Segmentos dos clientes (24/12/2026)
+- [x] Campo opcional de segmento no cadastro e edição do cliente, com sugestões e entrada livre.
+- [x] Visão Por segmento com receita, custos, resultado, margem e projetos, pelos mesmos valores projeto×mês; sem classificação fica em Sem segmento.
+- [x] 10 testes passaram; cadastro, edição, resultado e celular conferidos com dados simulados, sem alterar clientes reais.
+
 ## API de integração: equipes e projetos (23/12/2026)
 - [x] Chave de plataforma (só administrador do sistema), listas GET /teams e GET /projects somente leitura, registro de chamadas. Conferido ao vivo com chave temporária (15 verificações), depois apagada.
 - [x] Tela "Chaves de integração" como aba nas configurações da conta de administrador do sistema (/admin/profile?tab=integration-keys) e contrato em docs/api-integracao-v1.md.

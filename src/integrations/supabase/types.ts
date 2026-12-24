@@ -2365,6 +2365,7 @@ export type Database = {
           is_active: boolean
           name: string
           note: string | null
+          segment: string | null
           team_id: string
           updated_at: string
         }
@@ -2378,6 +2379,7 @@ export type Database = {
           is_active?: boolean
           name: string
           note?: string | null
+          segment?: string | null
           team_id: string
           updated_at?: string
         }
@@ -2390,6 +2392,7 @@ export type Database = {
           is_active?: boolean
           name?: string
           note?: string | null
+          segment?: string | null
           team_id?: string
           updated_at?: string
         }

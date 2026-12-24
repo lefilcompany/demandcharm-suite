@@ -97,6 +97,7 @@ const SECTIONS = [
   { v: "byProject", label: "Por projeto", hint: "Faturamento e resultado de cada projeto", icon: PieChart },
   { v: "byPerformance", label: "Por motor", hint: "Projetos, receita e custos por motor", icon: Gauge },
   { v: "byClient", label: "Por cliente", hint: "Receita, custos e resultado por cliente", icon: Building2 },
+  { v: "bySegment", label: "Por segmento", hint: "Rentabilidade por segmento dos clientes", icon: PieChart },
   { v: "clients", label: "Clientes", hint: "Cadastro de clientes e projetos de cada um", icon: Contact },
   { v: "planVsActual", label: "Previsto × Realizado", hint: "Receita, horas, custos e resultado por competência", icon: GitCompareArrows },
   { v: "proBono", label: "Pró-bono", hint: "Investimento em projetos pró-bono", icon: HeartHandshake },
@@ -353,6 +354,8 @@ export default function Finance({ teamId: forcedTeamId, teamName, boardScope }: 
         return <PerformanceFinance teamId={selectedTeamId} from={from} to={to} />;
       case "byClient":
         return <ClientFinance teamId={selectedTeamId} from={from} to={to} onManage={() => jumpTo("clients")} />;
+      case "bySegment":
+        return <ClientFinance teamId={selectedTeamId} from={from} to={to} bySegment onManage={() => jumpTo("clients")} />;
       case "clients":
         return <ClientsManager teamId={selectedTeamId!} canEdit={fin.can("finance.manage_settings")} />;
       case "planVsActual":

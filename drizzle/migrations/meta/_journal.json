@@ -1107,6 +1107,13 @@
       "when": 1798033414709,
       "tag": "0157_platform_integration_api_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1798111363033,
+      "tag": "0158_finance_client_segment",
+      "breakpoints": true
     }
   ]
 }
