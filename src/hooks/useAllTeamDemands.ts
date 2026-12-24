@@ -18,7 +18,7 @@ export function useAllTeamDemands(
   const { allTeams = false, enabled = true, projectScope } = options;
 
   return useQuery({
-    queryKey: ["all-team-demands", allTeams ? "all-teams" : teamId, user?.id, projectScope?.id, projectScope?.boardIds.join(","), projectScope?.demandIds.join(",")],
+    queryKey: ["all-team-demands", allTeams ? "all-teams" : teamId, user?.id, projectScope?.id, projectScope?.boardIds.join(","), projectScope?.demandIds.join(","), "requester-own-v1"],
     queryFn: async () => {
       if (!user) return [];
       if (!allTeams && !teamId) return [];

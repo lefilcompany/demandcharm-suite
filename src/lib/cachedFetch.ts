@@ -94,7 +94,7 @@ export async function cachedRead<T>(
   const { data: sessionData } = await supabase.auth.getSession();
   if (!sessionData?.session?.access_token) return fallback();
 
-  const key = payloadKey(payload);
+  const key = `${sessionData.session.user.id}|${payloadKey(payload)}`;
   const existing = inFlight.get(key);
 
   const pending =

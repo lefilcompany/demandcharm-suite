@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 
 interface SearchResult {
@@ -14,8 +15,9 @@ interface SearchResult {
 }
 
 export function useGlobalSearch(query: string, boardId: string | null) {
+  const { user } = useAuth();
   return useQuery({
-    queryKey: ["global-search", query, boardId],
+    queryKey: ["global-search", query, boardId, user?.id, "requester-own-v1"],
     queryFn: async (): Promise<SearchResult[]> => {
       if (!query || query.length < 2) return [];
       

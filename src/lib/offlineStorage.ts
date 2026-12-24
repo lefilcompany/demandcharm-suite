@@ -1,5 +1,6 @@
 const DB_NAME = 'soma-offline-db';
 const DB_VERSION = 2;
+import { scopeOfflineDemands, offlineDemandsForUser } from "./offlineDemandScope";
 
 interface OfflineStore {
   demands: 'demands';
@@ -181,16 +182,16 @@ export const getFromStore = async <T>(storeName: string, id: string): Promise<T 
 };
 
 // Specific functions for demands
-export const saveDemands = async (demands: unknown[]): Promise<void> => {
-  await saveToStore(STORES.demands, demands);
+export const saveDemands = async (demands: unknown[], userId: string): Promise<void> => {
+  await saveToStore(STORES.demands, scopeOfflineDemands(demands, userId));
 };
 
 export const getCachedDemands = async (): Promise<unknown[]> => {
   return getAllFromStore(STORES.demands);
 };
 
-export const getCachedDemandsByBoard = async (boardId: string): Promise<unknown[]> => {
-  return getByIndex(STORES.demands, 'board_id', boardId);
+export const getCachedDemandsByBoard = async (boardId: string, userId: string): Promise<unknown[]> => {
+  return offlineDemandsForUser(await getByIndex(STORES.demands, 'board_id', boardId), userId);
 };
 
 export const getCachedDemand = async (id: string): Promise<unknown | null> => {
@@ -205,7 +206,7 @@ export const addCachedDemand = async (demand: Record<string, unknown>): Promise<
     const store = transaction.objectStore(STORES.demands);
 
     await new Promise<void>((resolve, reject) => {
-      const request = store.put(demand);
+      const request = store.put(scopeOfflineDemands([demand], String(demand.created_by ?? ""))[0]);
       request.onsuccess = () => resolve();
       request.onerror = () => reject(request.error);
     });

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "@/lib/auth";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -26,11 +27,12 @@ function useDebounced(value: string, delay = 350) {
  * Degrada silenciosamente: em caso de falha retorna lista vazia e a busca por palavra continua.
  */
 export function useSemanticSearch(query: string, boardId: string | null) {
+  const { user } = useAuth();
   const debouncedQuery = useDebounced(query.trim(), 350);
   const enabled = Boolean(boardId) && debouncedQuery.length >= 4;
 
   return useQuery({
-    queryKey: ["semantic-search", debouncedQuery, boardId],
+    queryKey: ["semantic-search", debouncedQuery, boardId, user?.id, "requester-own-v1"],
     enabled,
     staleTime: 60_000,
     gcTime: 5 * 60_000,

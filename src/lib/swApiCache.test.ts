@@ -36,6 +36,10 @@ describe("isSupabaseRestRead", () => {
 });
 
 describe("userScopedCacheKey", () => {
+  it("never reuses an API response from before requester permissions changed", () => {
+    const key = userScopedCacheKey("https://abc.supabase.co/rest/v1/demands?select=*", "alice");
+    expect(new URL(key).searchParams.get("__soma_visibility")).toBe("requester-own-v1");
+  });
   it("gives two users different keys for the same URL", () => {
     const url = "https://abc.supabase.co/rest/v1/projects?select=*&team_id=eq.1";
     const a = userScopedCacheKey(url, "user-a");

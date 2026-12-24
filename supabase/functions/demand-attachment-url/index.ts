@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     const adminClient = createClient(supabaseUrl, supabaseServiceKey);
 
     // Find the attachment record
-    const { data: attachment, error: attachmentError } = await adminClient
+    const { data: attachment, error: attachmentError } = await authClient
       .from("demand_attachments")
       .select("id, file_path, demand_id, demands!inner(board_id)")
       .eq("file_path", filePath)

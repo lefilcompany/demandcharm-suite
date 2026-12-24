@@ -7808,6 +7808,14 @@ export type Database = {
         Args: { p_ordered_ids: string[]; p_parent_id: string }
         Returns: undefined
       }
+      requester_can_read_demand: {
+        Args: { _demand: string; _uid: string }
+        Returns: boolean
+      }
+      requester_can_read_work: {
+        Args: { _board: string; _creator: string; _team: string; _uid: string }
+        Returns: boolean
+      }
       reschedule_demand: {
         Args: { p_demand_id: string; p_new_due_date: string; p_reason: string }
         Returns: Json

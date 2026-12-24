@@ -1128,6 +1128,20 @@
       "when": 1798115571172,
       "tag": "0160_close_open_read_of_shared_demands",
       "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1798115975396,
+      "tag": "0161_requesters_read_only_their_own_demands",
+      "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1798116114434,
+      "tag": "0162_requester_scope_for_requests_and_stored_summaries",
+      "breakpoints": true
     }
   ]
 }

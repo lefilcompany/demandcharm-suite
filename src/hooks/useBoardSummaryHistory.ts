@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
@@ -48,9 +49,10 @@ export interface BoardSummaryHistoryItem {
 
 export function useBoardSummaryHistory(boardId: string | undefined) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
   const { data: history, isLoading } = useQuery({
-    queryKey: ["board-summary-history", boardId],
+    queryKey: ["board-summary-history", boardId, user?.id, "requester-own-v1"],
     queryFn: async () => {
       if (!boardId) return [];
       

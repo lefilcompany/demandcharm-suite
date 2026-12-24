@@ -331,4 +331,6 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 
 ## Visibilidade de solicitantes (24/12/2026)
 - [x] Solicitantes vendo demandas de outros quadros: demandas com link de compartilhamento ativo eram legíveis por qualquer pessoa sem o link; leitura aberta removida (migration 0160)
-- [ ] Solicitantes vendo demandas do próprio quadro que não pediram ou que são internas: aguardando a resposta do usuário sobre a regra (só as dele / as de solicitantes do quadro / todas menos etapas internas); hoje a etapa oculta por papel só esconde a coluna do Kanban, não a demanda
+- [x] Regra do Kelven: solicitante vê somente o que pediu; proteção no banco para demandas, detalhes, solicitações, busca, indicadores e leitura por projetos. Resumos antigos do quadro inteiro indisponíveis para solicitantes.
+- [x] Listas no servidor e no aparelho separadas por conta e revisão das permissões; anexos assinados e resumo gerado respeitam a leitura autorizada.
+- [x] Conferido como solicitante no navegador: 11 verificações (lista, consulta direta, cache, indicadores, comentários, anexos, solicitações, busca, projeto e abertura própria/alheia). Agente continua vendo as duas demandas; ao voltar a solicitante o cache operacional não vaza. 13 testes passaram. Projeto, quadro e dados fictícios removidos e ausência confirmada. Geração por IA do resumo não exercitada.

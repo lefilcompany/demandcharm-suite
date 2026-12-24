@@ -73,7 +73,7 @@ export function useDataPrecache() {
       if (statusesResult.data) savePromises.push(saveDemandStatuses(statusesResult.data));
       if (teamsResult.data) savePromises.push(saveTeams(teamsResult.data));
       if (boardsResult.data) savePromises.push(saveBoards(boardsResult.data));
-      if (demandsResult.data) savePromises.push(saveDemands(demandsResult.data));
+      if (demandsResult.data) savePromises.push(saveDemands(demandsResult.data, user.id));
       if (servicesResult.data) savePromises.push(saveServices(servicesResult.data));
       if (profilesResult.data) savePromises.push(saveProfiles(profilesResult.data));
 

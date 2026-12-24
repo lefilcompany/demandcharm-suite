@@ -59,12 +59,12 @@ export function useDemands(boardId?: string) {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ["demands", boardId],
+    queryKey: ["demands", boardId, user?.id, "requester-own-v1"],
     queryFn: async () => {
       // If offline, return cached data
       if (!isOnline() && boardId) {
         console.log('Offline: returning cached demands');
-        const cachedDemands = await getCachedDemandsByBoard(boardId);
+        const cachedDemands = await getCachedDemandsByBoard(boardId, user.id);
         return sortDemandsByPriorityAndDueDate(cachedDemands as any[]);
       }
 
@@ -119,7 +119,7 @@ export function useDemands(boardId?: string) {
         // If network error, try to return cached data
         if (boardId) {
           console.log('Network error: returning cached demands');
-          const cachedDemands = await getCachedDemandsByBoard(boardId);
+          const cachedDemands = await getCachedDemandsByBoard(boardId, user.id);
           if (cachedDemands.length > 0) {
             return sortDemandsByPriorityAndDueDate(cachedDemands as any[]);
           }
@@ -128,15 +128,14 @@ export function useDemands(boardId?: string) {
       }
       
       // Cache the data for offline use
-      if (data && data.length > 0) {
-        await saveDemands(data);
+      if (data) {
+        await saveDemands(data, user.id);
       }
       
       // Sort by priority then due date
       return sortDemandsByPriorityAndDueDate(data || []);
     },
     enabled: !!user && !!boardId,
-    placeholderData: (prev: any) => prev,
     staleTime: 60 * 1000,
     retry: (failureCount, error) => {
       // Don't retry if offline
@@ -150,7 +149,7 @@ export function useDemandById(demandId: string | undefined) {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ["demand", demandId],
+    queryKey: ["demand", demandId, user?.id, "requester-own-v1"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("demands")

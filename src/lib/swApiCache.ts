@@ -51,5 +51,6 @@ export function isSupabaseRestRead(url: URL): boolean {
 export function userScopedCacheKey(requestUrl: string, subject: string): string {
   const url = new URL(requestUrl);
   url.searchParams.set("__soma_user", subject);
+  url.searchParams.set("__soma_visibility", "requester-own-v1");
   return url.toString();
 }

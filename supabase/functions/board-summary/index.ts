@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
     // Verify user has access to the board
     const { data: membership, error: membershipError } = await supabase
       .from("board_members")
-      .select("user_id")
+      .select("user_id, role")
       .eq("board_id", boardId)
       .eq("user_id", userId)
       .maybeSingle();
@@ -194,7 +194,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Get all demands with comprehensive data
-    const { data: demands, error: demandsError } = await supabaseAdmin
+    const { data: demands, error: demandsError } = await supabase
       .from("demands")
       .select(`
         id,
@@ -245,7 +245,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Get time entries for the board
-    const { data: timeEntries, error: timeError } = await supabaseAdmin
+    const { data: timeEntries, error: timeError } = await supabase
       .from("demand_time_entries")
       .select(`
         user_id,
@@ -263,7 +263,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Get demand requests
-    const { data: requests, error: requestsError } = await supabaseAdmin
+    const { data: requests, error: requestsError } = await supabase
       .from("demand_requests")
       .select(`
         id,
@@ -280,6 +280,9 @@ Deno.serve(async (req: Request) => {
     if (requestsError) {
       console.error("Requests error:", requestsError);
     }
+
+    if (demandsError || timeError || requestsError) throw new Error("Falha ao ler dados autorizados do quadro");
+    const visibleRequests = membership.role === "requester" ? (requests ?? []).filter(r => r.created_by === userId) : requests;
 
     // Normalize delivery data: many demands sit in the "Entregue" stage without a
     // delivered_at timestamp. Fall back to the last status change so deliveries
@@ -541,7 +544,7 @@ Deno.serve(async (req: Request) => {
     const requesterMap: Record<string, RequesterStats> = {};
     const weeksInPeriod = 90 / 7;
 
-    (requests || []).forEach((r: any) => {
+    (visibleRequests || []).forEach((r: any) => {
       const creatorName = (r.creator as any)?.full_name || "Usuário";
       if (!requesterMap[r.created_by]) {
         requesterMap[r.created_by] = {

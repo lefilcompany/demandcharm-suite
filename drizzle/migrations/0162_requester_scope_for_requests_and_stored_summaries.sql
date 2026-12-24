@@ -1,0 +1,8 @@
+CREATE POLICY requester_own_requests ON public.demand_requests AS RESTRICTIVE FOR SELECT TO authenticated USING(public.requester_can_read_work((select auth.uid()),board_id,team_id,created_by));
+CREATE POLICY requester_summary_scope ON public.board_summary_history AS RESTRICTIVE FOR SELECT TO authenticated USING(EXISTS(SELECT 1 FROM boards b WHERE b.id=board_id AND public.requester_can_read_work((select auth.uid()),b.id,b.team_id,NULL)));
+CREATE OR REPLACE FUNCTION public.get_board_service_demand_count(_board_id uuid,_service_id uuid) RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$
+ SELECT count(*)::integer FROM demands d WHERE d.board_id=_board_id AND d.service_id=_service_id AND extract(month FROM d.created_at)=extract(month FROM now()) AND extract(year FROM d.created_at)=extract(year FROM now()) AND d.archived=false AND public.requester_can_read_work((select auth.uid()),d.board_id,d.team_id,d.created_by);
+$$;
+CREATE OR REPLACE FUNCTION public.get_monthly_demand_count(_team_id uuid,_month integer,_year integer) RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$
+ SELECT count(*)::integer FROM demands d WHERE d.team_id=_team_id AND extract(month FROM d.created_at)=_month AND extract(year FROM d.created_at)=_year AND d.archived=false AND public.requester_can_read_work((select auth.uid()),d.board_id,d.team_id,d.created_by);
+$$;

@@ -1,3 +1,4 @@
+import { demandCacheScope } from "./cacheScope.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import {
@@ -118,10 +119,12 @@ Deno.serve(async (req) => {
     if (!board) return json({ error: "Sem acesso a este quadro" }, 403);
 
     // O que o usuário enxerga pode variar por papel no quadro.
-    const { data: role } = await supabase.rpc("get_board_role", {
+    const { data: role, error: roleError } = await supabase.rpc("get_board_role", {
       _board_id: boardId,
       _user_id: userData.user.id,
     });
+
+    if (roleError) throw roleError;
 
     // Versão do quadro: sempre lida do banco para não abrir janela de dado
     // velho. É uma leitura por chave primária (board_id), muito barata.
@@ -134,9 +137,9 @@ Deno.serve(async (req) => {
     const version = versionRow?.demands_version ?? 0;
 
 
-    const roleKey = String(role ?? "none");
-    const key = cacheKey(["demands", boardId, roleKey, `v${version}`]);
-    const staleKey = cacheKey(["demands-stale", boardId, roleKey]);
+    const scope = demandCacheScope(userData.user.id, role);
+    const key = cacheKey(["demands", boardId, ...scope, `v${version}`]);
+    const staleKey = cacheKey(["demands-stale", boardId, ...scope]);
 
     const cached = await cacheGet<unknown[]>(key);
     if (cached) return json({ data: cached, cached: true, version });
