@@ -328,3 +328,7 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] Criação de projeto: controle Situação inicial Ativo/Inativo (padrão Ativo), histórico desde a criação e projeto nascido inativo fora dos cálculos; visual conferido, 630 testes passaram e E2E com 197 conferências, zero falhas. Projeto, performance e lançamentos de teste removidos; números da LIMA TESTES restaurados.
 - [ ] Retirar da LIMA TESTES as duas contas temporárias E2E Financeiro de 18/12 (agent-test+225f5184@example.com e agent-test+1a709a95@example.com): seguem como participantes porque a sessão delas encerrou; depende de um administrador da equipe remover pela tela Participantes. A conta de 21/12 (agent-test+e1ed18ae@example.com) já saiu da equipe pela própria sessão; restou só o perfil de acesso padrão dela, que não concede nada a quem não participa.
 - [ ] Textos antigos "financeiro desligado" e o aviso FinanceOffRevenueNotice ficaram sem uso (nunca aparecem); remover quando mexer nessas telas
+
+## Visibilidade de solicitantes (24/12/2026)
+- [x] Solicitantes vendo demandas de outros quadros: demandas com link de compartilhamento ativo eram legíveis por qualquer pessoa sem o link; leitura aberta removida (migration 0160)
+- [ ] Solicitantes vendo demandas do próprio quadro que não pediram ou que são internas: aguardando a resposta do usuário sobre a regra (só as dele / as de solicitantes do quadro / todas menos etapas internas); hoje a etapa oculta por papel só esconde a coluna do Kanban, não a demanda
