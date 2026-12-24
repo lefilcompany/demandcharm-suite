@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2, Pencil, Plus, RotateCw, Search } from "lucide-react";
+import { Building2, FileUp, Pencil, Plus, RotateCw, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { CONTRACT_KIND_LABEL, useFinanceClients, type ContractKind, type FinanceClient } from "@/hooks/useFinanceClients";
@@ -14,6 +14,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { ClientImportDialog } from "@/components/finance/ClientImportDialog";
+import { CLIENT_IMPORT_ACCEPT, fileProblem } from "@/lib/finance/clientImportFile";
+
+const SEGMENT_SUGGESTIONS = ["Varejo", "Saúde", "Educação", "Tecnologia", "Indústria", "Serviços", "Construção", "Alimentação", "Turismo", "Financeiro"];
 
 type ProjectRow = { id: string; name: string; client_id: string | null; status: string | null };
 type Form = { id?: string; name: string; document: string; note: string; segment: string; is_active: boolean; contract_kind: ContractKind | null };
@@ -37,6 +41,17 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
   const [search, setSearch] = useState("");
   const [form, setForm] = useState<Form | null>(null);
   const [saving, setSaving] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const segments = useMemo(() => [...new Set([...SEGMENT_SUGGESTIONS, ...(clients.data ?? []).map((c) => c.segment).filter(Boolean) as string[]])], [clients.data]);
+  const pickFile = (file: File | null | undefined) => {
+    if (fileInput.current) fileInput.current.value = "";
+    if (!file) return;
+    const problem = fileProblem(file);
+    if (problem) { toast({ variant: "destructive", title: "Arquivo não aceito", description: problem }); return; }
+    setImportFile(file);
+  };
 
   const byClient = useMemo(() => {
     const m = new Map<string, ProjectRow[]>();
@@ -96,6 +111,21 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
           </div>
           {canEdit && <Button size="sm" onClick={() => setForm(empty)}><Plus className="h-4 w-4 mr-1" />Novo cliente</Button>}
         </header>
+        {canEdit && (
+          <div
+            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files?.[0]); }}
+            className={cn("mx-4 mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-dashed px-3 py-2.5 transition-colors", dragging ? "border-primary bg-primary/10" : "border-primary/40 bg-primary/[0.04]")}>
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><FileUp className="h-4 w-4" /></span>
+            <div className="min-w-0 flex-1 basis-56">
+              <p className="text-sm font-medium">Cadastrar clientes a partir de um arquivo</p>
+              <p className="text-xs text-muted-foreground">Arraste um PDF, CSV, XLSX ou DOCX de até 10 MB. Você confere a lista antes de qualquer cadastro.</p>
+            </div>
+            <input ref={fileInput} type="file" className="sr-only" tabIndex={-1} aria-label="Arquivo com clientes" accept={CLIENT_IMPORT_ACCEPT} onChange={(e) => pickFile(e.target.files?.[0])} />
+            <Button type="button" size="sm" variant="outline" onClick={() => fileInput.current?.click()}>Escolher arquivo</Button>
+          </div>
+        )}
         {list.length === 0 ? (
           <p className="border-t px-4 py-8 text-center text-sm text-muted-foreground">{search ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado ainda."}</p>
         ) : (
@@ -170,7 +200,7 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
               <label className="block space-y-1.5 text-xs text-muted-foreground">Nome<Input aria-label="Nome do cliente" required maxLength={160} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
               <label className="block space-y-1.5 text-xs text-muted-foreground">Documento (CNPJ/CPF, opcional)<Input aria-label="Documento" maxLength={32} value={form.document} onChange={(e) => setForm({ ...form, document: e.target.value })} /></label>
-              <label className="block space-y-1.5 text-xs text-muted-foreground">Segmento (opcional)<Input aria-label="Segmento do cliente" list="client-segments" maxLength={80} placeholder="Ex.: Varejo, Saúde" value={form.segment} onChange={(e) => setForm({ ...form, segment: e.target.value })} /><datalist id="client-segments">{[...new Set(["Varejo", "Saúde", "Educação", "Tecnologia", "Indústria", "Serviços", "Construção", "Alimentação", "Turismo", "Financeiro", ...(clients.data ?? []).map(c => c.segment).filter(Boolean)])].map(segment => <option key={segment} value={segment} />)}</datalist><span>Escolha uma sugestão ou informe outro segmento.</span></label>
+              <label className="block space-y-1.5 text-xs text-muted-foreground">Segmento (opcional)<Input aria-label="Segmento do cliente" list="client-segments" maxLength={80} placeholder="Ex.: Varejo, Saúde" value={form.segment} onChange={(e) => setForm({ ...form, segment: e.target.value })} /><datalist id="client-segments">{segments.map(segment => <option key={segment} value={segment} />)}</datalist><span>Escolha uma sugestão ou informe outro segmento.</span></label>
               <div className="space-y-1.5">
                 <span id="client-kind-label" className="text-xs text-muted-foreground">Tipo de contrato</span>
                 <div role="radiogroup" aria-labelledby="client-kind-label" className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
@@ -188,6 +218,10 @@ export function ClientsManager({ teamId, canEdit }: { teamId: string; canEdit: b
           )}
         </DialogContent>
       </Dialog>
+      {canEdit && (
+        <ClientImportDialog teamId={teamId} file={importFile} existing={clients.data ?? []} segments={segments}
+          onClose={() => setImportFile(null)} onImported={() => { setImportFile(null); refresh(); }} />
+      )}
     </div>
   );
 }
