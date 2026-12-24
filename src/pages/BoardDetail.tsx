@@ -598,7 +598,7 @@ export default function BoardDetail() {
 
       {/* Tabs - profile-style configuration */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className={`grid w-full max-w-2xl ${canConnectGithub ? "grid-cols-5" : "grid-cols-4"}`}>
+        <TabsList className="grid w-full max-w-2xl grid-cols-5">
           <TabsTrigger value="overview" className="gap-2">
             <LayoutDashboard className="h-4 w-4" />
             <span className="hidden sm:inline">Visão geral</span>
@@ -615,12 +615,10 @@ export default function BoardDetail() {
             <Package className="h-4 w-4" />
             <span className="hidden sm:inline">Serviços</span>
           </TabsTrigger>
-          {canConnectGithub && (
-            <TabsTrigger value="github" className="gap-2" aria-label="GitHub">
-              <Github className="h-4 w-4" />
-              <span className="hidden sm:inline">GitHub</span>
-            </TabsTrigger>
-          )}
+          <TabsTrigger value="github" className="gap-2" aria-label="GitHub">
+            <Github className="h-4 w-4" />
+            <span className="hidden sm:inline">GitHub</span>
+          </TabsTrigger>
         </TabsList>
 
         {/* Overview - quick stats summary */}
@@ -977,12 +975,10 @@ export default function BoardDetail() {
           <BoardScopeConfig boardId={board.id} canEdit={canManage} />
         </TabsContent>
 
-        {/* Existing board GitHub setup, available to administrators and agents. */}
-        {canConnectGithub && (
-          <TabsContent value="github" className="mt-4">
-            <BoardGithubTab boardId={board.id} />
-          </TabsContent>
-        )}
+        {/* All board viewers can inspect the integration; only board admins manage it. */}
+        <TabsContent value="github" className="mt-4">
+          <BoardGithubTab boardId={board.id} canManage={canConnectGithub} />
+        </TabsContent>
       </Tabs>
     </div>
   );

@@ -50,14 +50,14 @@ const RULES = [
   ["Issue apagada ou transferida", "a demanda vai para a Lixeira (30 dias)"],
 ];
 
-export function BoardGithubTab({ boardId }: { boardId: string }) {
+export function BoardGithubTab({ boardId, canManage = false }: { boardId: string; canManage?: boolean }) {
   const queryClient = useQueryClient();
   const linkQuery = useBoardGithubLink(boardId);
   const link = linkQuery.data ?? null;
   const issuesQuery = useBoardGithubIssues(link ? boardId : null);
   const { data: statuses } = useBoardStatuses(boardId);
   const frozen = useBoardFrozen(boardId);
-  const account = useGithubAccount(boardId, linkQuery.isSuccess);
+  const account = useGithubAccount(boardId, canManage && linkQuery.isSuccess);
   const linkBoard = useLinkBoardToGithub(boardId);
   const unlinkBoard = useUnlinkBoardFromGithub(boardId);
   const syncNow = useSyncBoardGithub(boardId);
@@ -83,6 +83,7 @@ export function BoardGithubTab({ boardId }: { boardId: string }) {
   const repos = account.data?.repos ?? [];
 
   const handleConnect = async () => {
+    if (!canManage) return;
     setConnecting(true);
     try {
       await connectGithubAccount();
@@ -96,7 +97,7 @@ export function BoardGithubTab({ boardId }: { boardId: string }) {
   };
 
   const handleLink = () => {
-    if (!repo) return;
+    if (!canManage || !repo) return;
     linkBoard.mutate(
       { repo_full_name: repo, open_status_id: stageId },
       {
@@ -108,6 +109,7 @@ export function BoardGithubTab({ boardId }: { boardId: string }) {
 
   const handleReconnect = async () => {
     if (!link) return;
+    if (!canManage) return;
     setConnecting(true);
     try {
       if (!connected) {
@@ -124,7 +126,7 @@ export function BoardGithubTab({ boardId }: { boardId: string }) {
   };
 
   const handleSync = () =>
-    syncNow.mutate(undefined, {
+    canManage && syncNow.mutate(undefined, {
       onSuccess: (data) => {
         if (data.reconnectRequired) toast.warning("A ligação precisa ser reconectada por um administrador do repositório.");
         else toast.success(summarize(data.counts));
@@ -133,7 +135,7 @@ export function BoardGithubTab({ boardId }: { boardId: string }) {
     });
 
   const handleUnlink = () =>
-    unlinkBoard.mutate(undefined, {
+    canManage && unlinkBoard.mutate(undefined, {
       onSuccess: (data) =>
         toast.success(
           data.hook_removed
@@ -175,6 +177,26 @@ export function BoardGithubTab({ boardId }: { boardId: string }) {
       ))}
     </dl>
   );
+
+  const readOnlyNotice = (
+    <Alert>
+      <Lock className="h-4 w-4" />
+      <AlertTitle>Somente leitura</AlertTitle>
+      <AlertDescription>Somente o dono e os administradores deste quadro podem escolher a conta e o repositório ou alterar a integração.</AlertDescription>
+    </Alert>
+  );
+
+  if (!link && !canManage) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg"><Github className="h-5 w-5" aria-hidden /> GitHub</CardTitle>
+          <CardDescription>Este quadro ainda não está ligado a um repositório do GitHub.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">{readOnlyNotice}{rules}</CardContent>
+      </Card>
+    );
+  }
 
   // ---------- Not linked yet ----------
   if (!link) {
@@ -334,7 +356,7 @@ export function BoardGithubTab({ boardId }: { boardId: string }) {
           </CardTitle>
           <CardDescription>As issues deste repositório entram no quadro como demandas. Mexer na demanda não altera a issue.</CardDescription>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
+        {canManage && <div className="flex shrink-0 flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={handleSync} disabled={syncNow.isPending || needsReconnect}>
             <RefreshCw className={cn("mr-2 h-4 w-4", syncNow.isPending && "animate-spin")} />
             {syncNow.isPending ? "Sincronizando…" : "Sincronizar agora"}
@@ -358,19 +380,20 @@ export function BoardGithubTab({ boardId }: { boardId: string }) {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-        </div>
+        </div>}
       </CardHeader>
       <CardContent className="space-y-5">
+        {!canManage && readOnlyNotice}
         {needsReconnect && (
           <Alert variant="destructive">
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle>A ligação precisa ser reconectada</AlertTitle>
             <AlertDescription className="space-y-3">
               <p>Quem conectou perdeu o acesso ao repositório ou saiu da equipe. Um administrador do repositório pode reconectar com a própria conta.</p>
-              <Button size="sm" onClick={handleReconnect} disabled={connecting || linkBoard.isPending}>
+              {canManage && <Button size="sm" onClick={handleReconnect} disabled={connecting || linkBoard.isPending}>
                 {(connecting || linkBoard.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Reconectar com a minha conta
-              </Button>
+              </Button>}
             </AlertDescription>
           </Alert>
         )}
