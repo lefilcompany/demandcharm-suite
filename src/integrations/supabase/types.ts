@@ -6857,6 +6857,10 @@ export type Database = {
         Args: { _competence: string; _demand_id: string; _project_id: string }
         Returns: undefined
       }
+      attachment_object_state: {
+        Args: { p_attachment_id: string }
+        Returns: Json
+      }
       board_demand_facts: {
         Args: { p_board_id: string; p_tz?: string }
         Returns: {

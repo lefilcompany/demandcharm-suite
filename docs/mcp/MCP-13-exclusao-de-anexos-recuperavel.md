@@ -28,9 +28,11 @@ Ordem em `src/lib/mcp/tools/attachments/index.ts`:
 
 Toda falha devolve `effect`, `failed_step`, `steps` (`object`, `record`) e `resume` (mesma chamada, `safe_to_retry: true`). O contrato de entrada não mudou (`attachment_id`).
 
-## Migração (preparada, NÃO instalada)
+## Migração (instalada em 28/12/2026, com autorização do Kelven)
 
-`docs/mcp/sql/MCP-13-estado-do-arquivo-do-anexo.sql`: função `attachment_object_state(uuid)` (só responde a quem enviou; devolve dois valores, sem caminho nem conteúdo) e regra de leitura "Uploaders read own demand attachments" no armazenamento. Reversão: `DROP POLICY` + `DROP FUNCTION` (comandos no cabeçalho do arquivo). Enquanto não for instalada, `delete_attachment` continua na trava.
+`drizzle/migrations/0163_mcp13_attachment_object_state.sql` (cópia fiel de `docs/mcp/sql/MCP-13-estado-do-arquivo-do-anexo.sql`): função `attachment_object_state(uuid)` (só responde a quem enviou; devolve dois valores, sem caminho nem conteúdo) e regra de leitura "Uploaders read own demand attachments" no armazenamento. Reversão: nova migração com `DROP POLICY` + `DROP FUNCTION` (comandos no cabeçalho do arquivo) e devolver `delete_attachment` à trava. Com a instalação, `delete_attachment` saiu da trava (restam três rotas).
+
+Conferência depois de instalar (anexo fictício, operação desfeita): conta de fora — estado nulo, visível 0, arquivo removido 0, registro 0; quem enviou — estado `existe`, visível 1, removido 1, estado `não existe`, registro 1, estado final nulo.
 
 ## Matriz de falhas (banco e armazenamento em memória, `delete.test.ts`)
 
@@ -63,7 +65,7 @@ Nada ficou gravado.
 
 - `delete.test.ts`: 17 (linha de base 16 falhando).
 - Suíte da revisão: E09 passa; 10 de 13 (E03, E04 e E06 pertencem a outras issues). Roteiro do E09 adaptado (autor do anexo e resposta da função), asserção original.
-- Trava 12/12 com quatro rotas; build OK; manifesto com 101 ferramentas.
+- Trava 12/12 com três rotas; build OK; manifesto com 101 ferramentas.
 
 ## Não exercitado
 

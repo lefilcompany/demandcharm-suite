@@ -109,9 +109,8 @@ const strip = (r: any) => { const { generated_at: _g, ...rest } = r.structuredCo
 afterEach(() => vi.clearAllMocks());
 
 describe("MCP-13 — delete_attachment", () => {
-  it("segue suspensa enquanto a migração da função de conferência não é instalada", () => {
-    expect(RESTRICTED_TOOLS.delete_attachment?.issue).toBe("MCP-13");
-    expect(RESTRICTED_TOOLS.delete_attachment?.reason).toMatch(/docs\/mcp\/sql\/MCP-13/);
+  it("a rota saiu da trava nesta issue, depois de a migração ser instalada", () => {
+    expect(Object.keys(RESTRICTED_TOOLS)).not.toContain("delete_attachment");
   });
 
   it("remove o arquivo, confere que ele saiu e só então exclui o registro", async () => {

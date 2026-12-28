@@ -3188,8 +3188,7 @@ var listCapabilitiesTool = defineTool18({
 var RESTRICTED_TOOLS = {
   archive_board: { issue: "MCP-03", reason: "O produto n\xE3o possui arquivamento de quadros; a escrita permanece indispon\xEDvel e nenhum dado deve ser alterado." },
   create_demand: { issue: "MCP-09", reason: "A cria\xE7\xE3o em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." },
-  assign_demand: { issue: "MCP-09", reason: "A troca em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." },
-  delete_attachment: { issue: "MCP-13", reason: "A exclus\xE3o recuper\xE1vel j\xE1 est\xE1 no c\xF3digo, mas depende de uma fun\xE7\xE3o de banco e de uma regra de leitura ainda n\xE3o instaladas (docs/mcp/sql/MCP-13-*.sql)." }
+  assign_demand: { issue: "MCP-09", reason: "A troca em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." }
 };
 var RELEASE_ENV = "SOMA_MCP_RELEASED_TOOLS";
 function readReleaseEnv() {

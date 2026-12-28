@@ -1142,6 +1142,13 @@
       "when": 1798116114434,
       "tag": "0162_requester_scope_for_requests_and_stored_summaries",
       "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1798468639249,
+      "tag": "0163_mcp13_attachment_object_state",
+      "breakpoints": true
     }
   ]
 }
