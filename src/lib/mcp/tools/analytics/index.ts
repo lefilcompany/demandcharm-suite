@@ -1,7 +1,10 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
-import { ok, okList, fromPgError, requireAuth } from "../../_shared/envelope";
+import { ok, okList, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import {
+  DEFAULT_TIMEZONE, DEFAULT_WINDOW_DAYS, addDays, readDeadlineFacts, readDemandRows, scopeWarnings, todayInTimezone,
+} from "./deadlines";
 import { urls } from "../../_shared/urls";
 import { zUuid } from "../../_shared/zod-common";
 
@@ -13,29 +16,36 @@ import { zUuid } from "../../_shared/zod-common";
 
 const zIsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use YYYY-MM-DD");
 
+const zTimezone = z.string().min(1).max(64).optional();
+const invalidTimezone = (timezone: string) =>
+  err("VALIDATION", `Fuso horário desconhecido: ${timezone}. Use um nome IANA, por exemplo America/Fortaleza.`);
+
 export const boardSummaryStatsTool = defineTool({
   name: "board_summary_stats",
   title: "Board summary stats",
   description:
     "Canonical board metrics: current state (open, delivered, overdue, due soon, by stage/priority/service/responsible), " +
     "period flow (created, delivered on time vs late, on-time rate, requests by status) and the monthly creation limit. " +
-    "Same numbers the in-app assistant and dashboards use. Omit from/to for the full history.",
+    "Same numbers the in-app assistant and dashboards use, and the same overdue/due-soon rule as overdue_demands and " +
+    "due_soon_demands (7-day window, dates in `timezone`, default America/Fortaleza). Omit from/to for the full history.",
   inputSchema: {
     board_id: zUuid,
     from: zIsoDate.optional(),
     to: zIsoDate.optional(),
     member_id: zUuid.optional(),
-    timezone: z.string().min(1).max(64).optional(),
+    timezone: zTimezone,
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, from, to, member_id, timezone }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
+    const tz = timezone ?? DEFAULT_TIMEZONE;
+    if (!todayInTimezone(tz)) return invalidTimezone(tz);
     const { data, error } = await sb(ctx).rpc("get_board_metrics", {
       p_board_id: board_id,
       p_from: from ?? null,
       p_to: to ?? null,
       p_member_id: member_id ?? null,
-      p_tz: timezone ?? "America/Fortaleza",
+      p_tz: tz,
     });
     if (error) return fromPgError(error);
     if (!data || typeof data !== "object") {
@@ -45,80 +55,128 @@ export const boardSummaryStatsTool = defineTool({
   },
 });
 
+const OVERDUE_FIELDS = "id, title, board_id, team_id, due_date, original_due_date, priority, status_id";
+const DUE_SOON_FIELDS = "id, title, board_id, team_id, due_date, priority, status_id";
+const HISTORY_WARNING =
+  "Histórico de prazos indisponível: reagendamentos e justificativas não foram carregados. Isso não significa zero reagendamentos.";
+
 export const overdueDemandsTool = defineTool({
   name: "overdue_demands",
   title: "Overdue demands",
-  description: "List demands whose deadline has passed and that are not yet delivered.",
-  inputSchema: { board_id: zUuid.optional(), team_id: zUuid.optional(), limit: z.number().int().min(1).max(200).optional() },
+  description:
+    "List open demands whose deadline is before today, using the same rule as board_summary_stats (not the stored " +
+    "is_overdue flag). Delivered, archived and no-deadline demands are excluded. `total_count` is the full number and " +
+    "matches the summary; `count` is how many rows were returned. Dates use `timezone` (default America/Fortaleza).",
+  inputSchema: {
+    board_id: zUuid.optional(),
+    team_id: zUuid.optional(),
+    limit: z.number().int().min(1).max(200).optional(),
+    timezone: zTimezone,
+  },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id, team_id, limit }, ctx) => {
+  handler: async ({ board_id, team_id, limit, timezone }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    let q = sb(ctx).from("demands")
-      .select("id, title, board_id, team_id, due_date, original_due_date, priority, status_id, is_overdue")
-      .eq("is_overdue", true).eq("archived", false).is("delivered_at", null)
-      .order("due_date", { ascending: true }).limit(limit ?? 50);
-    if (board_id) q = q.eq("board_id", board_id);
-    if (team_id) q = q.eq("team_id", team_id);
-    const { data, error } = await q;
-    if (error) return fromPgError(error);
+    const tz = timezone ?? DEFAULT_TIMEZONE;
+    const today = todayInTimezone(tz);
+    if (!today) return invalidTimezone(tz);
+    const client = sb(ctx);
 
-    const rows = data ?? [];
-    if (rows.length === 0) return okList("overdue", rows);
+    const read = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "overdue" }, limit ?? 50);
+    if ("error" in read) return fromPgError(read.error);
+    const details = await readDemandRows(client, read.rows.map((f) => f.id), OVERDUE_FIELDS);
+    if (details.error) return fromPgError(details.error);
+    const facts = read.rows.filter((f) => details.byId.has(f.id));
 
-    // Enrich with reschedule count + reasons
-    const { data: changes } = await sb(ctx).from("demand_due_date_changes")
-      .select("demand_id, previous_due_date, new_due_date, reason, created_at")
-      .in("demand_id", rows.map((r: any) => r.id))
-      .order("created_at", { ascending: true });
-
+    // Histórico auxiliar: uma falha aqui é avisada e nunca vira "zero reagendamentos".
     const byDemand = new Map<string, any[]>();
-    for (const c of changes ?? []) {
-      const list = byDemand.get((c as any).demand_id) ?? [];
-      list.push(c);
-      byDemand.set((c as any).demand_id, list);
+    let historyAvailable = true;
+    for (let i = 0; i < facts.length && historyAvailable; i += 100) {
+      const { data: changes, error } = await client.from("demand_due_date_changes")
+        .select("demand_id, previous_due_date, new_due_date, reason, created_at")
+        .in("demand_id", facts.slice(i, i + 100).map((f) => f.id))
+        .order("created_at", { ascending: true });
+      if (error) { historyAvailable = false; break; }
+      for (const c of changes ?? []) {
+        const list = byDemand.get((c as any).demand_id) ?? [];
+        list.push(c);
+        byDemand.set((c as any).demand_id, list);
+      }
     }
 
-    const enriched = rows.map((r: any) => {
-      const list = byDemand.get(r.id) ?? [];
+    const overdue = facts.map((f) => {
+      const list = byDemand.get(f.id) ?? [];
       return {
-        ...r,
-        reschedule_count: list.length,
-        reschedule_reasons: list.map((c) => c.reason ?? "Sem justificativa registrada"),
-        deadline_changes: list,
+        ...details.byId.get(f.id),
+        is_overdue: true,
+        due_on: f.due_on,
+        days_overdue: f.days_overdue,
+        stage_name: f.stage_name,
+        reschedule_count: historyAvailable ? list.length : null,
+        reschedule_reasons: historyAvailable ? list.map((c) => c.reason ?? "Sem justificativa registrada") : null,
+        deadline_changes: historyAvailable ? list : null,
       };
     });
 
-    return okList("overdue", enriched);
+    const warnings = scopeWarnings(read, overdue.length);
+    if (!historyAvailable) warnings.push(HISTORY_WARNING);
+    return ok({
+      overdue,
+      count: overdue.length,
+      total_count: read.total,
+      truncated: read.total > overdue.length,
+      partial: read.failedBoards > 0,
+      deadline_history_available: historyAvailable,
+      reference: { today, timezone: tz, rule: "Aberta, não arquivada, com prazo anterior a hoje." },
+    }, { warnings });
   },
 });
 
 export const dueSoonDemandsTool = defineTool({
   name: "due_soon_demands",
   title: "Due-soon demands",
-  description: "List demands due within a window (default 7 days) and not yet delivered.",
+  description:
+    "List open demands due from today through today + window_days (default 7, inclusive), using the same rule as " +
+    "board_summary_stats. Delivered, archived and no-deadline demands are excluded. With the default window, " +
+    "`total_count` matches `current.due_soon_7d` in the summary. Dates use `timezone` (default America/Fortaleza).",
   inputSchema: {
     board_id: zUuid.optional(),
     team_id: zUuid.optional(),
     window_days: z.number().int().min(1).max(60).optional(),
     limit: z.number().int().min(1).max(200).optional(),
+    timezone: zTimezone,
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id, team_id, window_days, limit }, ctx) => {
+  handler: async ({ board_id, team_id, window_days, limit, timezone }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const days = window_days ?? 7;
-    const today = new Date(); today.setUTCHours(0, 0, 0, 0);
-    const end = new Date(today); end.setUTCDate(end.getUTCDate() + days);
-    let q = sb(ctx).from("demands")
-      .select("id, title, board_id, team_id, due_date, priority, status_id")
-      .eq("archived", false).is("delivered_at", null)
-      .gte("due_date", today.toISOString().slice(0, 10))
-      .lte("due_date", end.toISOString().slice(0, 10))
-      .order("due_date").limit(limit ?? 50);
-    if (board_id) q = q.eq("board_id", board_id);
-    if (team_id) q = q.eq("team_id", team_id);
-    const { data, error } = await q;
-    if (error) return fromPgError(error);
-    return okList("due_soon", data ?? []);
+    const tz = timezone ?? DEFAULT_TIMEZONE;
+    const today = todayInTimezone(tz);
+    if (!today) return invalidTimezone(tz);
+    const days = window_days ?? DEFAULT_WINDOW_DAYS;
+    const client = sb(ctx);
+
+    const read = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "due_soon", windowDays: days }, limit ?? 50);
+    if ("error" in read) return fromPgError(read.error);
+    const details = await readDemandRows(client, read.rows.map((f) => f.id), DUE_SOON_FIELDS);
+    if (details.error) return fromPgError(details.error);
+
+    const due_soon = read.rows.filter((f) => details.byId.has(f.id)).map((f) => ({
+      ...details.byId.get(f.id),
+      due_on: f.due_on,
+      due_in_days: f.due_in_days,
+      stage_name: f.stage_name,
+    }));
+
+    return ok({
+      due_soon,
+      count: due_soon.length,
+      total_count: read.total,
+      truncated: read.total > due_soon.length,
+      partial: read.failedBoards > 0,
+      reference: {
+        today, timezone: tz, window_days: days, window_end: addDays(today, days),
+        rule: "Aberta, não arquivada, com prazo de hoje até o último dia da janela (inclusive).",
+      },
+    }, { warnings: scopeWarnings(read, due_soon.length) });
   },
 });
 

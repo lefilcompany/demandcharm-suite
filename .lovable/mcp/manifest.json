@@ -3119,7 +3119,7 @@
       {
         "name": "board_summary_stats",
         "title": "Board summary stats",
-        "description": "Canonical board metrics: current state (open, delivered, overdue, due soon, by stage/priority/service/responsible), period flow (created, delivered on time vs late, on-time rate, requests by status) and the monthly creation limit. Same numbers the in-app assistant and dashboards use. Omit from/to for the full history.",
+        "description": "Canonical board metrics: current state (open, delivered, overdue, due soon, by stage/priority/service/responsible), period flow (created, delivered on time vs late, on-time rate, requests by status) and the monthly creation limit. Same numbers the in-app assistant and dashboards use, and the same overdue/due-soon rule as overdue_demands and due_soon_demands (7-day window, dates in `timezone`, default America/Fortaleza). Omit from/to for the full history.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -3159,7 +3159,7 @@
       {
         "name": "overdue_demands",
         "title": "Overdue demands",
-        "description": "List demands whose deadline has passed and that are not yet delivered.",
+        "description": "List open demands whose deadline is before today, using the same rule as board_summary_stats (not the stored is_overdue flag). Delivered, archived and no-deadline demands are excluded. `total_count` is the full number and matches the summary; `count` is how many rows were returned. Dates use `timezone` (default America/Fortaleza).",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -3179,6 +3179,11 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 200
+            },
+            "timezone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             }
           },
           "additionalProperties": false,
@@ -3189,7 +3194,7 @@
       {
         "name": "due_soon_demands",
         "title": "Due-soon demands",
-        "description": "List demands due within a window (default 7 days) and not yet delivered.",
+        "description": "List open demands due from today through today + window_days (default 7, inclusive), using the same rule as board_summary_stats. Delivered, archived and no-deadline demands are excluded. With the default window, `total_count` matches `current.due_soon_7d` in the summary. Dates use `timezone` (default America/Fortaleza).",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -3214,6 +3219,11 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 200
+            },
+            "timezone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             }
           },
           "additionalProperties": false,

@@ -352,5 +352,7 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] MCP-04 no servidor publicado — após publicação autorizada, comparar list_board_statuses com a interface para dois papéis usando OAuth de teste; não exercitado nesta issue.
 - [x] MCP-05 — list_board_members usa board_members_user_id_fkey, joined_at e perfil público sem e-mail; quadro vazio, perfil invisível e erro são distinguíveis. 9 testes novos, 719 no total, trava 12/12 e build OK. Evidências em docs/mcp/MCP-05-perfis-membros.md.
 - [ ] MCP-05 no servidor publicado — após publicação autorizada, repetir a leitura com OAuth de teste e duas pessoas fictícias; não exercitado nesta issue.
-- [ ] MCP-06 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [x] MCP-06 — overdue_demands e due_soon_demands leem a mesma regra SQL do resumo (board_demand_facts), com fuso, data de referência, janela e total real; histórico indisponível é avisado. Massa de 181 itens reconciliada (93/83/5 com 60 marcas antigas), E05 passa. 15 testes novos, 734 no total, trava 12/12 e build OK. Evidências em docs/mcp/MCP-06-atrasos-entregas-vencimentos.md.
+- [ ] MCP-06 no servidor publicado — após publicação autorizada, repetir resumo e listas com OAuth de teste em quadro fictício; não exercitado nesta issue.
+- [ ] MCP-07 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

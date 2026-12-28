@@ -12,6 +12,10 @@
  * SOMA_MCP_RELEASED_TOOLS='all' para exercitar os handlers reais. Sem isso, a trava
  * dos fluxos P0 responderia UNSUPPORTED e E01, E02 e E09 passariam pelo motivo errado.
  * As asserções são as originais. A trava é verificada em restricoes-p0.test.mjs.
+ *
+ * Adaptação MCP-06 (roteiro de E05): overdue_demands passou a escolher as vencidas pela
+ * função SQL board_demand_facts antes de ler demands, então o roteiro simulado ganhou essa
+ * primeira resposta. A falha simulada do histórico e a asserção continuam as originais.
  */
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -94,7 +98,7 @@ test('E04 | falha nas duas consultas de produtividade não vira zero',async()=>{
   assert.ok(caught(r),'Consultas indisponíveis retornaram métricas numéricas')
 })
 test('E05 | histórico indisponível não equivale a zero reagendamentos',async()=>{
-  const t=setup([['demands',ok([{id:demand}])],['demand_due_date_changes',failed]])
+  const t=setup([['rpc/board_demand_facts',ok([{id:demand}])],['demands',ok([{id:demand}])],['demand_due_date_changes',failed]])
   const r=await t.run('overdue_demands',{board_id:board})
   assert.ok(visible(r),'Falha no histórico não sinalizada')
 })
