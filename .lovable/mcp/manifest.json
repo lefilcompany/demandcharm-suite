@@ -1565,7 +1565,7 @@
       {
         "name": "delete_attachment",
         "title": "Delete attachment",
-        "description": "Delete an attachment (removes both storage object and database record).",
+        "description": "Delete an attachment in two verified steps: remove the stored file, then the database record. Only the uploader can delete. On failure the record is kept and the response says which step completed (`steps`) and how to resume; repeating the same call is safe. A file still used by another record is kept.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,

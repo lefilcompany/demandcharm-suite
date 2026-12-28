@@ -38,6 +38,12 @@
  * políticas da conta antes de chamar a função de negócio, porque a função só confere a participação
  * no quadro. O roteiro simulado ganhou essa leitura e a asserção passou a olhar a chamada da função
  * (antes, a primeira chamada). O valor esperado é o original. E02 não mudou.
+ *
+ * Adaptação MCP-13 (roteiro de E09): delete_attachment passou a conferir quem enviou o anexo e a
+ * perguntar ao banco, pela função attachment_object_state, se o arquivo existe antes de pedir a
+ * remoção. O roteiro simulado ganhou o autor do anexo e essa resposta, para o caso continuar
+ * chegando à falha do armazenamento (e não parar antes, na permissão). Depois da falha nada mais é
+ * chamado, então a exclusão do registro saiu do roteiro. A asserção é a original.
  */
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -141,7 +147,7 @@ test('E08 | etapa padrão usa status_id do vínculo ativo',async()=>{
   assert.ok(t.calls[1].steps.some(s=>s[0]==='eq'&&s[1]==='is_active'&&s[2]===true))
 })
 test('E09 | falha no armazenamento não confirma exclusão completa',async()=>{
-  const t=setup([['demand_attachments',ok({file_path:'teste'})],['demand-attachments',failed],['demand_attachments',ok(null)]])
+  const t=setup([['demand_attachments',ok({id:mockId(9),file_path:'teste',uploaded_by:user})],['rpc/attachment_object_state',ok({object_exists:true,other_references:0})],['demand-attachments',failed]])
   const r=await t.run('delete_attachment',{attachment_id:mockId(9)})
   assert.ok(visible(r),'Falha de remoção do objeto omitida')
 })

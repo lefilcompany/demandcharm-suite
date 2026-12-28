@@ -378,5 +378,8 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] MCP-09 (código) — create_demand e assign_demand gravam por duas funções de banco tudo ou nada; etapa por status_id ativo e permitido, aeiou_origin preservado, responsável obrigatório, troca com trava por demanda. 20 testes novos; E08 passa; funções validadas no banco em operação desfeita. Evidências em docs/mcp/MCP-09-criacao-e-atribuicao-em-transacao.md.
 - [ ] MCP-09 (banco) — aguarda o Kelven autorizar: instalar docs/mcp/sql/MCP-09-criar-demanda-e-trocar-responsavel.sql, retirar create_demand e assign_demand da trava, rodar build e testes, e então testar duas atribuições simultâneas com contas de teste.
 - [ ] MCP-09 no servidor publicado — após publicação autorizada, repetir criação, recusas e troca com OAuth de teste; não exercitado nesta issue.
-- [ ] MCP-10 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [x] MCP-13 (código) — delete_attachment em duas etapas conferidas (arquivo, depois registro); o registro é a pendência e a retomada confere o estado real no banco; arquivo usado por outro registro é mantido. 17 testes novos; E09 passa. Evidências em docs/mcp/MCP-13-exclusao-de-anexos-recuperavel.md.
+- [ ] MCP-13 (banco) — aguarda o Kelven autorizar: instalar docs/mcp/sql/MCP-13-estado-do-arquivo-do-anexo.sql, retirar delete_attachment da trava, rodar build e testes, e então excluir um anexo fictício com conta de teste pelo armazenamento real.
+- [ ] MCP-13 no servidor publicado — após publicação autorizada, repetir exclusão, falha e retomada com OAuth de teste; não exercitado nesta issue.
+- [ ] MCP-14 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

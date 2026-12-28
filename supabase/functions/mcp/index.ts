@@ -1321,21 +1321,103 @@ var getAttachmentUrlTool = defineTool7({
     return ok({ url: signed.signedUrl, file_name: att.file_name, expires_in: expires_in_seconds ?? 600 });
   }
 });
+var BUCKET = "demand-attachments";
+async function objectState(client, attachmentId) {
+  const { data, error } = await client.rpc("attachment_object_state", { p_attachment_id: attachmentId });
+  if (error) return { error };
+  const d = data;
+  if (!d || typeof d.object_exists !== "boolean") return { state: null };
+  return { state: { exists: d.object_exists, others: Number(d.other_references ?? 0) } };
+}
+function stageFailure(code, detail, x) {
+  const out = err(code, detail, {
+    recovery: ["Repetir delete_attachment com o mesmo attachment_id", "Conferir o anexo com list_attachments"],
+    hint: "O registro do anexo foi mantido para permitir a retomada. Repetir a mesma chamada \xE9 seguro: ela confere o estado antes de agir."
+  });
+  return {
+    ...out,
+    structuredContent: {
+      ...out.structuredContent,
+      effect: x.effect,
+      attachment_id: x.attachmentId,
+      failed_step: x.failedStep,
+      steps: { object: x.object, record: "pending" },
+      resume: { tool: "delete_attachment", arguments: { attachment_id: x.attachmentId }, safe_to_retry: true }
+    }
+  };
+}
+function stateFailure(e, attachmentId, object) {
+  if (e.code === "PGRST202" || e.code === "42883") {
+    const out = err("UNSUPPORTED", "A fun\xE7\xE3o de confer\xEAncia do arquivo (attachment_object_state) n\xE3o est\xE1 instalada no banco; sem ela a exclus\xE3o n\xE3o \xE9 feita.");
+    return { ...out, structuredContent: { ...out.structuredContent, effect: "none" } };
+  }
+  return object === "unverified" ? stageFailure("PARTIAL_RESULT", "A remo\xE7\xE3o foi enviada ao armazenamento, mas o estado do arquivo n\xE3o p\xF4de ser conferido. O registro foi mantido.", { attachmentId, failedStep: "object_check", object, effect: "unverified" }) : stageFailure("DB_ERROR", "N\xE3o foi poss\xEDvel conferir o estado do arquivo. Nada foi removido.", { attachmentId, failedStep: "object_check", object, effect: "none" });
+}
 var deleteAttachmentTool = defineTool7({
   name: "delete_attachment",
   title: "Delete attachment",
-  description: "Delete an attachment (removes both storage object and database record).",
+  description: "Delete an attachment in two verified steps: remove the stored file, then the database record. Only the uploader can delete. On failure the record is kept and the response says which step completed (`steps`) and how to resume; repeating the same call is safe. A file still used by another record is kept.",
   inputSchema: { attachment_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ attachment_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
     const client = sb(ctx);
-    const { data: att } = await client.from("demand_attachments").select("file_path").eq("id", attachment_id).maybeSingle();
-    if (att?.file_path) await client.storage.from("demand-attachments").remove([att.file_path]);
-    const { error } = await client.from("demand_attachments").delete().eq("id", attachment_id);
-    if (error) return fromPgError(error);
-    return okDeleted(attachment_id);
+    const read = await client.from("demand_attachments").select("id, demand_id, file_name, file_path, uploaded_by").eq("id", attachment_id).maybeSingle();
+    if (read.error) return fromPgError(read.error);
+    const att = read.data;
+    if (!att) return noEffect("o anexo");
+    if (att.uploaded_by !== ctx.getUserId()) {
+      const out = err("PERMISSION_DENIED", "S\xF3 quem enviou o anexo pode exclu\xED-lo.", {
+        recovery: ["Pedir a exclus\xE3o a quem enviou o anexo"],
+        hint: "Nenhum dado foi alterado. N\xE3o repita a chamada automaticamente."
+      });
+      return { ...out, structuredContent: { ...out.structuredContent, effect: "none" } };
+    }
+    const before = await objectState(client, attachment_id);
+    if (before.error) return stateFailure(before.error, attachment_id, "pending");
+    if (!before.state) return noEffect("o anexo");
+    let object;
+    const warnings = [];
+    if (before.state.others > 0) {
+      object = "kept_shared";
+      warnings.push("O arquivo foi mantido no armazenamento porque outro registro (solicita\xE7\xE3o ou anexo) ainda o usa; s\xF3 o registro deste anexo foi exclu\xEDdo.");
+    } else if (!before.state.exists) {
+      object = "already_absent";
+      warnings.push("O arquivo j\xE1 n\xE3o estava no armazenamento (etapa conclu\xEDda em uma tentativa anterior ou arquivo ausente); o registro foi reconciliado.");
+    } else {
+      let failure = null;
+      try {
+        const removal = await client.storage.from(BUCKET).remove([att.file_path]);
+        if (removal.error) failure = removal.error.message || "erro do armazenamento";
+      } catch (e) {
+        failure = e instanceof Error ? e.message : "falha de comunica\xE7\xE3o com o armazenamento";
+      }
+      if (failure) {
+        return stageFailure("DB_ERROR", `O armazenamento n\xE3o removeu o arquivo (${failure}). O anexo continua dispon\xEDvel.`, { attachmentId: attachment_id, failedStep: "object", object: "pending", effect: "none" });
+      }
+      const after = await objectState(client, attachment_id);
+      if (after.error || !after.state) return stateFailure(after.error ?? {}, attachment_id, "unverified");
+      if (after.state.exists) {
+        return stageFailure("PERMISSION_DENIED", "O armazenamento respondeu sem erro, mas o arquivo continua l\xE1: a remo\xE7\xE3o n\xE3o \xE9 permitida para esta conta. O anexo continua dispon\xEDvel.", { attachmentId: attachment_id, failedStep: "object", object: "pending", effect: "none" });
+      }
+      object = "removed";
+    }
+    const del = await client.from("demand_attachments").delete().eq("id", attachment_id).select("id");
+    const row = del.error ? null : affectedRow(del.data);
+    if (!row) {
+      if (object === "kept_shared") return del.error ? fromPgError(del.error) : noEffect("o anexo");
+      return stageFailure(
+        "PARTIAL_RESULT",
+        "O arquivo n\xE3o est\xE1 mais no armazenamento, mas o registro do anexo n\xE3o foi exclu\xEDdo. O registro fica como pend\xEAncia: a pr\xF3xima chamada s\xF3 conclui a exclus\xE3o do registro.",
+        { attachmentId: attachment_id, failedStep: "record", object, effect: "partial" }
+      );
+    }
+    return okDeleted(attachment_id, { warnings }, {
+      steps: { object, record: "deleted" },
+      resumed: object === "already_absent",
+      attachment: { id: att.id, demand_id: att.demand_id, file_name: att.file_name }
+    });
   }
 });
 var requestAttachmentUploadTool = defineTool7({
@@ -3107,7 +3189,7 @@ var RESTRICTED_TOOLS = {
   archive_board: { issue: "MCP-03", reason: "O produto n\xE3o possui arquivamento de quadros; a escrita permanece indispon\xEDvel e nenhum dado deve ser alterado." },
   create_demand: { issue: "MCP-09", reason: "A cria\xE7\xE3o em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." },
   assign_demand: { issue: "MCP-09", reason: "A troca em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." },
-  delete_attachment: { issue: "MCP-13", reason: "A exclus\xE3o de anexos ainda omite falhas do armazenamento." }
+  delete_attachment: { issue: "MCP-13", reason: "A exclus\xE3o recuper\xE1vel j\xE1 est\xE1 no c\xF3digo, mas depende de uma fun\xE7\xE3o de banco e de uma regra de leitura ainda n\xE3o instaladas (docs/mcp/sql/MCP-13-*.sql)." }
 };
 var RELEASE_ENV = "SOMA_MCP_RELEASED_TOOLS";
 function readReleaseEnv() {
