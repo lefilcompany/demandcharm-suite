@@ -8,8 +8,8 @@ import { Search, ShieldCheck, Zap, BookOpen, ArrowRight } from "lucide-react";
 import manifestJson from "../../.lovable/mcp/manifest.json";
 
 // Toggle to reveal the real MCP endpoint URL in the UI and examples.
-// Keep `false` for public docs; flip to `true` when ready to expose it.
-const SHOW_ENDPOINT = false;
+// Show the endpoint in the documentation and request examples.
+const SHOW_ENDPOINT = true;
 
 interface Manifest {
   version: number;
