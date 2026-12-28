@@ -1,5 +1,10 @@
 # Roadmap
 
+## Autenticação da documentação MCP (28/12/2026)
+- [x] Retirar login por senha e tokens copiados: não são autorização OAuth de um cliente MCP. Manter exemplos e preparação de parâmetros sem executar chamadas.
+- [x] Descontinuar mcp-test-login sem processar credenciais; função publicada conferida: 410 oauth_required, sem tokens.
+- [x] Conferir documentação no navegador e dois testes de regressão, sem alterar senhas, permissões ou configuração do servidor MCP.
+
 ## Segmentos dos clientes (24/12/2026)
 - [x] Campo opcional de segmento no cadastro e edição do cliente, com sugestões e entrada livre.
 - [x] Visão Por segmento com receita, custos, resultado, margem e projetos, pelos mesmos valores projeto×mês; sem classificação fica em Sem segmento.
