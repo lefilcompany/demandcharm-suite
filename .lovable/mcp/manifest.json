@@ -382,7 +382,7 @@
       {
         "name": "list_board_members",
         "title": "List board members",
-        "description": "List members of a board with role (admin, moderator, executor, requester).",
+        "description": "List members of a board with role, joined_at and the member's public profile. Email addresses are not exposed.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

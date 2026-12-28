@@ -101,19 +101,64 @@ export const archiveBoardTool = defineTool({
   },
 });
 
+// Há duas relações entre board_members e profiles: user_id (o membro) e
+// added_by (quem adicionou). A ferramenta precisa sempre do perfil do membro.
+const BOARD_MEMBER_SELECT =
+  "id, board_id, user_id, role, added_by, joined_at, profiles:profiles!board_members_user_id_fkey(id, full_name, avatar_url, job_title)";
+
+type RawBoardMemberRow = {
+  id: string;
+  board_id: string;
+  user_id: string;
+  role: string;
+  added_by: string | null;
+  joined_at: string;
+  profiles:
+    | { id: string; full_name: string | null; avatar_url: string | null; job_title: string | null }
+    | Array<{ id: string; full_name: string | null; avatar_url: string | null; job_title: string | null }>
+    | null;
+};
+
+function toBoardMember(row: RawBoardMemberRow) {
+  const profile = Array.isArray(row.profiles) ? (row.profiles[0] ?? null) : row.profiles;
+  return {
+    id: row.id,
+    board_id: row.board_id,
+    user_id: row.user_id,
+    role: row.role,
+    added_by: row.added_by,
+    joined_at: row.joined_at,
+    profiles: profile ? {
+      id: profile.id,
+      full_name: profile.full_name,
+      avatar_url: profile.avatar_url,
+      job_title: profile.job_title,
+    } : null,
+  };
+}
+
 export const listBoardMembersTool = defineTool({
   name: "list_board_members",
   title: "List board members",
-  description: "List members of a board with role (admin, moderator, executor, requester).",
+  description: "List members of a board with role, joined_at and the member's public profile. Email addresses are not exposed.",
   inputSchema: { board_id: zUuid },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("board_members")
-      .select("user_id, role, added_at, profiles(id, full_name, avatar_url, email, job_title)")
-      .eq("board_id", board_id);
+      .select(BOARD_MEMBER_SELECT)
+      .eq("board_id", board_id)
+      .order("joined_at", { ascending: true })
+      .order("id", { ascending: true });
     if (error) return fromPgError(error);
-    return okList("members", data ?? []);
+    const members = ((data ?? []) as RawBoardMemberRow[]).map(toBoardMember);
+    const missingProfiles = members.filter((member) => member.profiles === null).length;
+    const warnings = missingProfiles === 0 ? [] : [
+      missingProfiles === 1
+        ? "1 membro está sem perfil visível; o vínculo foi mantido."
+        : `${missingProfiles} membros estão sem perfil visível; os vínculos foram mantidos.`,
+    ];
+    return okList("members", members, { warnings });
   },
 });
 

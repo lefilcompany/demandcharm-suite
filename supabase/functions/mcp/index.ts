@@ -407,18 +407,41 @@ var archiveBoardTool = defineTool3({
     );
   }
 });
+var BOARD_MEMBER_SELECT = "id, board_id, user_id, role, added_by, joined_at, profiles:profiles!board_members_user_id_fkey(id, full_name, avatar_url, job_title)";
+function toBoardMember(row) {
+  const profile = Array.isArray(row.profiles) ? row.profiles[0] ?? null : row.profiles;
+  return {
+    id: row.id,
+    board_id: row.board_id,
+    user_id: row.user_id,
+    role: row.role,
+    added_by: row.added_by,
+    joined_at: row.joined_at,
+    profiles: profile ? {
+      id: profile.id,
+      full_name: profile.full_name,
+      avatar_url: profile.avatar_url,
+      job_title: profile.job_title
+    } : null
+  };
+}
 var listBoardMembersTool = defineTool3({
   name: "list_board_members",
   title: "List board members",
-  description: "List members of a board with role (admin, moderator, executor, requester).",
+  description: "List members of a board with role, joined_at and the member's public profile. Email addresses are not exposed.",
   inputSchema: { board_id: zUuid },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("board_members").select("user_id, role, added_at, profiles(id, full_name, avatar_url, email, job_title)").eq("board_id", board_id);
+    const { data, error } = await sb(ctx).from("board_members").select(BOARD_MEMBER_SELECT).eq("board_id", board_id).order("joined_at", { ascending: true }).order("id", { ascending: true });
     if (error) return fromPgError(error);
-    return okList("members", data ?? []);
+    const members = (data ?? []).map(toBoardMember);
+    const missingProfiles = members.filter((member) => member.profiles === null).length;
+    const warnings = missingProfiles === 0 ? [] : [
+      missingProfiles === 1 ? "1 membro est\xE1 sem perfil vis\xEDvel; o v\xEDnculo foi mantido." : `${missingProfiles} membros est\xE3o sem perfil vis\xEDvel; os v\xEDnculos foram mantidos.`
+    ];
+    return okList("members", members, { warnings });
   }
 });
 var addBoardMemberTool = defineTool3({
