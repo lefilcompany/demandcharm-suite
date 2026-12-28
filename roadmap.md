@@ -348,5 +348,7 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] MCP-02 no servidor publicado — após publicação autorizada, repetir as duas leituras com OAuth de teste e ensaiar o ingresso real em equipe fictícia; não exercitado nesta issue.
 - [x] MCP-03 — list_boards sem archived_at, com os mesmos quadros permitidos nos dois valores de include_archived e aviso explícito; archive_board responde UNSUPPORTED sem banco. 4 testes novos, 706 no total, trava 12/12 e build OK. Evidências em docs/mcp/MCP-03-descoberta-quadros.md.
 - [ ] MCP-03 no servidor publicado — após publicação autorizada, repetir os dois filtros com OAuth de teste; não exercitado nesta issue.
-- [ ] MCP-04 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [x] MCP-04 — list_board_statuses lê demand_statuses por status_id, distingue id/board_status_id de status_id, ordena por position e id, aplica is_active e visible_to_roles por papel e avisa quando o quadro não tem etapa válida. 4 testes novos, 710 no total, trava 12/12 e build OK. Evidências em docs/mcp/MCP-04-etapas-quadros.md.
+- [ ] MCP-04 no servidor publicado — após publicação autorizada, comparar list_board_statuses com a interface para dois papéis usando OAuth de teste; não exercitado nesta issue.
+- [ ] MCP-05 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

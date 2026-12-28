@@ -515,7 +515,7 @@
       {
         "name": "list_board_statuses",
         "title": "List board statuses",
-        "description": "List the Kanban stages for a board, ordered by position.",
+        "description": "List active, visible Kanban stages for a board, ordered by position and id. Use status_id when creating or moving demands; id and board_status_id identify the board-stage link.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,

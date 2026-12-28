@@ -162,19 +162,83 @@ export const removeBoardMemberTool = defineTool({
   },
 });
 
+// board_statuses guarda o vínculo (id, position, is_active, visible_to_roles);
+// nome e cor da etapa vivem em demand_statuses (status_id).
+const BOARD_STATUS_SELECT =
+  "id, board_id, status_id, position, is_active, adjustment_type, visible_to_roles, status:demand_statuses(id, name, color, is_system)";
+const NO_VALID_BOARD_STATUSES_WARNING =
+  "Nenhuma etapa ativa e visível encontrada para este quadro.";
+
+type RawBoardStatusRow = {
+  id: string;
+  board_id: string;
+  status_id: string;
+  position: number;
+  is_active: boolean;
+  adjustment_type: string | null;
+  visible_to_roles: string[] | null;
+  status:
+    | { id: string; name: string; color: string; is_system?: boolean | null }
+    | Array<{ id: string; name: string; color: string; is_system?: boolean | null }>
+    | null;
+};
+
 export const listBoardStatusesTool = defineTool({
   name: "list_board_statuses",
   title: "List board statuses",
-  description: "List the Kanban stages for a board, ordered by position.",
+  description: "List active, visible Kanban stages for a board, ordered by position and id. Use status_id when creating or moving demands; id and board_status_id identify the board-stage link.",
   inputSchema: { board_id: zUuid },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("board_statuses")
-      .select("id, name, position, color, board_id")
-      .eq("board_id", board_id).order("position");
-    if (error) return fromPgError(error);
-    return okList("statuses", data ?? []);
+    const client = sb(ctx);
+    const [statusesRes, memberRes] = await Promise.all([
+      client.from("board_statuses")
+        .select(BOARD_STATUS_SELECT)
+        .eq("board_id", board_id)
+        .eq("is_active", true)
+        .order("position", { ascending: true })
+        .order("id", { ascending: true }),
+      client.from("board_members")
+        .select("role")
+        .eq("board_id", board_id)
+        .eq("user_id", ctx.getUserId()!)
+        .maybeSingle(),
+    ]);
+    if (statusesRes.error) return fromPgError(statusesRes.error);
+    if (memberRes.error) return fromPgError(memberRes.error);
+
+    const userRole = (memberRes.data?.role as string | undefined) ?? null;
+    const rows = (statusesRes.data ?? []) as RawBoardStatusRow[];
+    const statuses = rows
+      .map((row) => {
+        if (!row.is_active) return null;
+        const st = Array.isArray(row.status) ? (row.status[0] ?? null) : row.status;
+        if (!st) return null;
+        const visibleTo = row.visible_to_roles && row.visible_to_roles.length > 0 ? row.visible_to_roles : null;
+        if (userRole && visibleTo && !visibleTo.includes(userRole)) return null;
+        return {
+          id: row.id,
+          board_status_id: row.id,
+          status_id: st.id ?? row.status_id,
+          board_id: row.board_id,
+          name: st.name,
+          color: st.color,
+          position: row.position,
+          is_active: row.is_active,
+          is_system: st.is_system ?? false,
+          adjustment_type: row.adjustment_type ?? "none",
+          visible_to_roles: visibleTo,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+      .sort((x, y) => x.position - y.position || x.id.localeCompare(y.id));
+
+    return okList(
+      "statuses",
+      statuses,
+      statuses.length === 0 ? { warnings: [NO_VALID_BOARD_STATUSES_WARNING] } : {},
+    );
   },
 });
 
