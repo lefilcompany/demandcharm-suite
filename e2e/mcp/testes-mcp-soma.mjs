@@ -16,6 +16,12 @@
  * Adaptação MCP-06 (roteiro de E05): overdue_demands passou a escolher as vencidas pela
  * função SQL board_demand_facts antes de ler demands, então o roteiro simulado ganhou essa
  * primeira resposta. A falha simulada do histórico e a asserção continuam as originais.
+ *
+ * Adaptação MCP-07 (roteiro de E07): get_operational_snapshot deixou de ler linhas de demands
+ * e demand_assignees; os totais e a capacidade vêm agregados do banco por get_board_metrics.
+ * O roteiro simulado agora entrega os totais sem o bloco de capacidade (by_responsible), que
+ * é a forma atual de a capacidade falhar com o restante disponível. A asserção é a original.
+ * E10 não mudou.
  */
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -108,7 +114,7 @@ test('E06 | falha ao buscar responsáveis precisa aparecer',async()=>{
   assert.ok(visible(r),'Lista vazia sem aviso')
 })
 test('E07 | falha no cálculo de capacidade precisa aparecer',async()=>{
-  const t=setup([['demands',ok([{id:demand,delivered_at:null}])],['demand_assignees',failed]])
+  const t=setup([['boards',ok([{id:board}])],['rpc/get_board_metrics',ok({current:{active_total:1,open:1,delivered_total:0,overdue:0,due_soon_7d:0,by_stage:[],by_priority:[]}})],['board_statuses',ok([])]])
   const r=await t.run('get_operational_snapshot',{team_id:team})
   assert.ok(visible(r),'Capacidade vazia sem aviso')
 })

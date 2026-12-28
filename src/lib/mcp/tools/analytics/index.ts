@@ -5,13 +5,14 @@ import { ok, okList, err, fromPgError, requireAuth } from "../../_shared/envelop
 import {
   DEFAULT_TIMEZONE, DEFAULT_WINDOW_DAYS, addDays, readDeadlineFacts, readDemandRows, scopeWarnings, todayInTimezone,
 } from "./deadlines";
+import { CAPACITY_LIMIT, readOperationalSnapshot } from "./snapshot";
 import { urls } from "../../_shared/urls";
 import { zUuid } from "../../_shared/zod-common";
 
 /**
  * Board-scoped metrics come from the canonical SQL module (`get_board_metrics`),
- * shared with the in-app board assistant. Team-scoped tools below still aggregate
- * in the handler because the SQL module is per board.
+ * shared with the in-app board assistant. Team-scoped reads call it once per visible
+ * board and only add up the per-board aggregates (see ./deadlines and ./snapshot).
  */
 
 const zIsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use YYYY-MM-DD");
@@ -183,75 +184,101 @@ export const dueSoonDemandsTool = defineTool({
 export const getOperationalSnapshotTool = defineTool({
   name: "get_operational_snapshot",
   title: "Operational snapshot",
-  description: "One-shot aggregated read of a board/team: totals, overdue, due-soon, capacity by user, bottleneck alerts.",
+  description:
+    "One-shot aggregated read of a board or team, counted in the database with the same rule as board_summary_stats, " +
+    "overdue_demands and due_soon_demands: totals, overdue, due-soon, by stage/priority, capacity by responsible and " +
+    "alerts. Requires board_id or team_id (both only when the board belongs to the team). `coverage` says how many " +
+    "boards were read; when `partial` is true the counts are not final totals. `capacity_by_user` lists at most 20 " +
+    "people (see `capacity.truncated`) and is null when unavailable. Dates use `timezone` (default America/Fortaleza).",
   inputSchema: {
     board_id: zUuid.optional(),
     team_id: zUuid.optional(),
     window_days: z.number().int().min(1).max(60).optional(),
+    timezone: zTimezone,
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id, team_id, window_days }, ctx) => {
+  handler: async ({ board_id, team_id, window_days, timezone }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    if (!board_id && !team_id) return { content: [{ type: "text", text: "VALIDATION: board_id or team_id required" }], isError: true } as any;
-    const client = sb(ctx);
-    const days = window_days ?? 7;
+    if (!board_id && !team_id) {
+      return err("VALIDATION", "Informe team_id ou board_id: o panorama precisa de uma equipe ou de um quadro.", {
+        recovery: ["Usar list_my_teams para escolher a equipe", "Usar list_boards para escolher o quadro"],
+      });
+    }
+    const tz = timezone ?? DEFAULT_TIMEZONE;
+    const today = todayInTimezone(tz);
+    if (!today) return invalidTimezone(tz);
+    const days = window_days ?? DEFAULT_WINDOW_DAYS;
+    const windowEnd = addDays(today, days);
 
-    let q = client.from("demands").select("id, title, status_id, priority, due_date, is_overdue, delivered_at, board_id, team_id, archived");
-    if (board_id) q = q.eq("board_id", board_id);
-    if (team_id) q = q.eq("team_id", team_id);
-    q = q.eq("archived", false);
-    const { data: demands, error } = await q;
-    if (error) return fromPgError(error);
-
-    const today = new Date().toISOString().slice(0, 10);
-    const end = new Date(); end.setUTCDate(end.getUTCDate() + days);
-    const endStr = end.toISOString().slice(0, 10);
-
-    let active = 0, delivered = 0, overdue = 0, due_soon = 0;
-    const byStatus: Record<string, number> = {};
-    const byPriority: Record<string, number> = { low: 0, medium: 0, high: 0, urgent: 0 };
-    for (const d of demands ?? []) {
-      if (d.delivered_at) delivered++; else active++;
-      if (d.is_overdue && !d.delivered_at) overdue++;
-      if (!d.delivered_at && d.due_date && d.due_date >= today && d.due_date <= endStr) due_soon++;
-      byStatus[d.status_id] = (byStatus[d.status_id] ?? 0) + 1;
-      if (d.priority && d.priority in byPriority) byPriority[d.priority]++;
+    const read = await readOperationalSnapshot(sb(ctx), { board_id, team_id }, tz, days);
+    if ("error" in read) return fromPgError(read.error);
+    if ("invalidScope" in read) {
+      return err("VALIDATION", "Combinação inválida: o quadro informado não pertence à equipe informada ou não está visível para sua conta.", {
+        recovery: ["Informar apenas board_id", "Conferir a equipe do quadro com list_boards"],
+      });
     }
 
-    // Capacity by assignee (active only)
-    const activeIds = (demands ?? []).filter(d => !d.delivered_at).map(d => d.id);
-    let byUser: Array<{ user_id: string; active_count: number; overdue_count: number }> = [];
-    if (activeIds.length) {
-      const { data: assignees } = await client.from("demand_assignees")
-        .select("user_id, demand_id, is_primary").in("demand_id", activeIds).eq("is_primary", true);
-      const map: Record<string, { active: number; overdue: number }> = {};
-      const overdueSet = new Set((demands ?? []).filter(d => d.is_overdue && !d.delivered_at).map(d => d.id));
-      for (const a of assignees ?? []) {
-        map[a.user_id] ??= { active: 0, overdue: 0 };
-        map[a.user_id].active++;
-        if (overdueSet.has(a.demand_id)) map[a.user_id].overdue++;
-      }
-      byUser = Object.entries(map).map(([user_id, v]) => ({ user_id, active_count: v.active, overdue_count: v.overdue }))
-        .sort((a, b) => b.active_count - a.active_count);
-    }
-
+    const { counts } = read;
+    const partial = read.boards_failed > 0;
+    const warnings: string[] = [];
     const alerts: string[] = [];
-    if (overdue > 0) alerts.push(`${overdue} demanda(s) atrasada(s).`);
-    if (due_soon > 0) alerts.push(`${due_soon} demanda(s) vencem nos próximos ${days} dia(s).`);
-    if (byPriority.urgent > 0) alerts.push(`${byPriority.urgent} demanda(s) marcada(s) como urgentes.`);
+    if (partial) {
+      const text = `Leitura parcial: ${read.boards_failed} de ${read.boards_total} quadro(s) não puderam ser lidos; ` +
+        "os números cobrem apenas os demais e não são totais finais.";
+      warnings.push(text);
+      alerts.push(text);
+    }
+    if (read.boards_total === 0) warnings.push("Nenhum quadro visível nesta equipe para sua conta; não há demandas a contar.");
+    if (!read.by_stage) warnings.push("Distribuição por etapa indisponível; by_stage e by_status não foram calculados.");
+    else if (!read.by_status) warnings.push("Identificadores de etapa indisponíveis: by_status não foi calculado; use by_stage (por nome).");
+    if (!read.by_priority) warnings.push("Distribuição por prioridade indisponível; isso não significa zero.");
 
-    const status: "ok" | "atencao" | "risco" = overdue > 5 ? "risco" : overdue > 0 || due_soon > 5 ? "atencao" : "ok";
+    const capacity = read.capacity;
+    if (!capacity) {
+      warnings.push("Cálculo de capacidade indisponível: capacity_by_user não foi calculado. Isso não significa que ninguém tem demandas.");
+    } else if (capacity.length > CAPACITY_LIMIT) {
+      warnings.push(`capacity_by_user traz ${CAPACITY_LIMIT} de ${capacity.length} responsáveis, os com mais demandas abertas.`);
+    }
+
+    if (counts.overdue > 0) alerts.push(`${counts.overdue} demanda(s) atrasada(s).`);
+    if (counts.due_soon > 0) alerts.push(`${counts.due_soon} demanda(s) vencem nos próximos ${days} dia(s).`);
+    if (read.open_urgent) alerts.push(`${read.open_urgent} demanda(s) aberta(s) marcada(s) como urgentes.`);
+
+    const computed = counts.overdue > 5 ? "risco" : counts.overdue > 0 || counts.due_soon > 5 ? "atencao" : "ok";
+    // Com leitura parcial, "ok" não pode ser afirmado: os quadros não lidos podem ter atrasos.
+    const status: "ok" | "atencao" | "risco" | "indeterminado" = partial && computed === "ok" ? "indeterminado" : computed;
 
     return ok({
       status,
       scope: { board_id: board_id ?? null, team_id: team_id ?? null },
-      period: { window_days: days, from: today, to: endStr },
-      counts: { total: demands?.length ?? 0, active, delivered, overdue, due_soon },
-      by_status: byStatus,
-      by_priority: byPriority,
-      capacity_by_user: byUser.slice(0, 20),
+      period: { window_days: days, from: today, to: windowEnd },
+      reference: {
+        today, timezone: tz, window_days: days, window_end: windowEnd,
+        rule: "Mesma regra do resumo e das listas: entregue = etapa Entregue ou data de entrega; atrasada = aberta com " +
+          "prazo anterior a hoje; a vencer = aberta com prazo de hoje até o último dia da janela. Arquivadas ficam fora.",
+      },
+      counts,
+      partial,
+      coverage: {
+        boards_total: read.boards_total,
+        boards_read: read.boards_total - read.boards_failed,
+        boards_failed: read.boards_failed,
+        complete: !partial,
+      },
+      by_status: read.by_status,
+      by_stage: read.by_stage,
+      by_priority: read.by_priority,
+      capacity_by_user: capacity ? capacity.slice(0, CAPACITY_LIMIT) : null,
+      capacity: {
+        available: capacity !== null,
+        limit: CAPACITY_LIMIT,
+        total_users: capacity ? capacity.length : null,
+        returned: capacity ? Math.min(capacity.length, CAPACITY_LIMIT) : null,
+        truncated: capacity ? capacity.length > CAPACITY_LIMIT : null,
+        unassigned_active: read.unassigned_active,
+      },
       alerts,
-    });
+    }, { warnings, open_url: board_id ? urls.board(board_id) : null });
   },
 });
 

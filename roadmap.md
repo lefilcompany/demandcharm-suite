@@ -354,5 +354,7 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] MCP-05 no servidor publicado — após publicação autorizada, repetir a leitura com OAuth de teste e duas pessoas fictícias; não exercitado nesta issue.
 - [x] MCP-06 — overdue_demands e due_soon_demands leem a mesma regra SQL do resumo (board_demand_facts), com fuso, data de referência, janela e total real; histórico indisponível é avisado. Massa de 181 itens reconciliada (93/83/5 com 60 marcas antigas), E05 passa. 15 testes novos, 734 no total, trava 12/12 e build OK. Evidências em docs/mcp/MCP-06-atrasos-entregas-vencimentos.md.
 - [ ] MCP-06 no servidor publicado — após publicação autorizada, repetir resumo e listas com OAuth de teste em quadro fictício; não exercitado nesta issue.
-- [ ] MCP-07 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [x] MCP-07 — get_operational_snapshot agregado no banco por get_board_metrics (mesma regra, fuso e data da MCP-06), escopo obrigatório e validado, cobertura, parcial e corte dos 20 responsáveis informados. 25 testes novos; massas de 999, 1.000, 1.001 e 5.000 conferem com a referência; E07 e E10 passam. Sem migração. Evidências em docs/mcp/MCP-07-panorama-agregado-no-banco.md.
+- [ ] MCP-07 no servidor publicado — após publicação autorizada, repetir o panorama com OAuth de teste em equipe e quadro fictícios; não exercitado nesta issue.
+- [ ] MCP-08 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

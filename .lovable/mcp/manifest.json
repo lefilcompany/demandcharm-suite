@@ -3234,7 +3234,7 @@
       {
         "name": "get_operational_snapshot",
         "title": "Operational snapshot",
-        "description": "One-shot aggregated read of a board/team: totals, overdue, due-soon, capacity by user, bottleneck alerts.",
+        "description": "One-shot aggregated read of a board or team, counted in the database with the same rule as board_summary_stats, overdue_demands and due_soon_demands: totals, overdue, due-soon, by stage/priority, capacity by responsible and alerts. Requires board_id or team_id (both only when the board belongs to the team). `coverage` says how many boards were read; when `partial` is true the counts are not final totals. `capacity_by_user` lists at most 20 people (see `capacity.truncated`) and is null when unavailable. Dates use `timezone` (default America/Fortaleza).",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -3254,6 +3254,11 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 60
+            },
+            "timezone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             }
           },
           "additionalProperties": false,

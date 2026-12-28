@@ -48,7 +48,7 @@ export function addDays(isoDate: string, days: number): string {
 }
 
 /** Quadros do escopo, na visão do próprio usuário (RLS). */
-async function resolveBoardIds(
+export async function resolveBoardIds(
   client: SupabaseClient,
   scope: { board_id?: string; team_id?: string },
 ): Promise<{ ids: string[]; error?: PgError }> {
@@ -61,7 +61,10 @@ async function resolveBoardIds(
   return { ids: (data ?? []).map((b: any) => b.id) };
 }
 
-async function readBoard(client: SupabaseClient, boardId: string, timezone: string, rule: DeadlineRule, limit: number) {
+/** Linhas e contagem completa (no banco) de um quadro pela regra única. */
+export async function readBoardDeadlineFacts(
+  client: SupabaseClient, boardId: string, timezone: string, rule: DeadlineRule, limit: number,
+) {
   let q: any = client
     .rpc("board_demand_facts", { p_board_id: boardId, p_tz: timezone }, { count: "exact" })
     .select(FACT_FIELDS);
@@ -101,7 +104,7 @@ export async function readDeadlineFacts(
   let firstError: PgError | null = null;
   for (let i = 0; i < boards.ids.length; i += BOARD_BATCH) {
     const batch = await Promise.all(
-      boards.ids.slice(i, i + BOARD_BATCH).map((id) => readBoard(client, id, timezone, rule, limit)),
+      boards.ids.slice(i, i + BOARD_BATCH).map((id) => readBoardDeadlineFacts(client, id, timezone, rule, limit)),
     );
     for (const r of batch) {
       if ("error" in r) { failedBoards++; firstError ??= r.error!; continue; }
