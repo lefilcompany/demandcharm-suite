@@ -1,5 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
-import { ok } from "../../_shared/envelope";
+import { ok, ERROR_CODES } from "../../_shared/envelope";
 import { urls } from "../../_shared/urls";
 
 export const pingTool = defineTool({
@@ -46,10 +46,7 @@ export const listCapabilitiesTool = defineTool({
       notification_preferences: true,
       attachment_upload: true,
     },
-    envelope: { source: "soma", fields: ["source", "generated_at", "open_url", "warnings"] },
-    error_codes: [
-      "PERMISSION_DENIED", "NOT_FOUND", "VALIDATION", "PLAN_LIMIT",
-      "DB_ERROR", "AUTH_EXPIRED", "TIMEOUT", "PARTIAL_RESULT", "UNSUPPORTED",
-    ],
+    envelope: { source: "soma", fields: ["source", "generated_at", "open_url", "warnings", "partial", "meta"] },
+    error_codes: ERROR_CODES,
   }),
 });

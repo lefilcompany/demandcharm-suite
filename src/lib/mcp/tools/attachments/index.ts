@@ -62,9 +62,15 @@ function stageFailure(
   detail: string,
   x: { attachmentId: string; failedStep: "object_check" | "object" | "record"; object: ObjectStep; effect: "none" | "partial" | "unverified" },
 ) {
-  const out = err(code, detail, {
+  // Só a pendência de retomada (parte concluída) pede repetição; falha de conferência não induz nova tentativa.
+  const resumable = code === "PARTIAL_RESULT";
+  const out = err(code, detail, resumable ? {
+    retryable: true,
     recovery: ["Repetir delete_attachment com o mesmo attachment_id", "Conferir o anexo com list_attachments"],
     hint: "O registro do anexo foi mantido para permitir a retomada. Repetir a mesma chamada é seguro: ela confere o estado antes de agir.",
+  } : {
+    recovery: ["Conferir o anexo com list_attachments", "Informar o request_id ao suporte do SoMA+"],
+    hint: "O registro do anexo foi mantido. Não repita a mesma chamada automaticamente.",
   });
   return {
     ...out,

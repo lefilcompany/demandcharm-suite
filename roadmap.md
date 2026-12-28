@@ -389,5 +389,7 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] MCP-15 — cliente do MCP preso aos tipos gerados do banco (0 diferenças na geração); exemplo controlado acusa 13 erros de contrato; 115 projeções conferidas no banco; corrigidas get_plan_limits, create_recurring_demand e list_services, que falhavam por coluna, campo obrigatório e filtro. 7 testes novos, 933 no total. Sem migração. Evidências em docs/mcp/MCP-15-cliente-vinculado-ao-esquema.md.
 - [ ] MCP-15 com sessão real — executar get_plan_limits, create_recurring_demand e list_services com conta de teste; não exercitado.
 - [ ] Prioridade em modelos, recorrências (edição) e solicitações pelo MCP — gravam low/medium/high/urgent em vez de baixa/média/alta/urgente; aguarda decisão do Kelven (fora da MCP-15).
-- [ ] MCP-16 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [x] MCP-16 — contrato de saída nas 101 ferramentas (manifesto: 0 → 101), conferido em toda chamada; erro de negócio com domain_code, mensagem, orientação, request_id e retryable; falha persistente sem pedido de repetição; texto do banco, tokens e caminhos fora da mensagem. Causa do INVALID_ARGUMENT reproduzida e corrigida (cliente confere o esquema também em erros). 27 testes novos, 960 no total. Sem migração. Evidências em docs/mcp/MCP-16-respostas-estruturadas-e-falhas.md.
+- [ ] MCP-16 com conector real — após publicação autorizada, repetir sucesso, erro de negócio e erro de protocolo por um conector com OAuth de teste e registrar o que ele exibe; não exercitado.
+- [ ] MCP-17 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

@@ -1,0 +1,280 @@
+/**
+ * MCP-16 — contratos de saída das ferramentas, por família.
+ *
+ * Cada entrada descreve as chaves de primeiro nível da resposta de sucesso (`structuredContent`).
+ * O catálogo publica esse esquema fechado (sem chaves extras), então toda chave que um handler
+ * devolve precisa estar aqui — `contracts.test.ts` compara com as fontes e `withContract` confere
+ * cada resposta antes de sair. Registros do banco ficam abertos por dentro (as colunas seguem o
+ * esquema do banco); o que o contrato fixa é a forma da resposta.
+ *
+ * Famílias:
+ *  - lista      `{ <chave>: [...], count }`
+ *  - leitura    `{ <chave>: registro }` ou campos nomeados
+ *  - criação    `{ success: true, operation: "create", ... }`
+ *  - alteração  `{ success: true, operation: "update", effect, ... }`
+ *  - exclusão   `{ success: true, operation: "delete", deleted_id, effect, ... }`
+ *  - ação       `{ success: true, ... }` fora do trio criar/alterar/excluir
+ *  - resumo     indicadores calculados, sempre com `partial`
+ *  - indisponível  a ferramenta só responde UNSUPPORTED
+ * Falhas seguem um contrato único (`ERROR_SHAPE`), em qualquer ferramenta.
+ *
+ * Esquema publicado (`publishedShape`): o cliente padrão do protocolo confere o conteúdo estruturado
+ * com o `outputSchema` também quando `isError` é verdadeiro, e devolve -32602 (que conectores mostram
+ * como INVALID_ARGUMENT) se não bater. Por isso o esquema publicado de cada ferramenta aceita as duas
+ * formas — as chaves do sucesso e as do erro, todas tipadas e sem chave extra — e a exigência de
+ * presença (quais chaves são obrigatórias em cada caso) é conferida no servidor por `withContract`,
+ * com o contrato exato de sucesso ou de erro, antes de a resposta sair.
+ */
+import { z } from "zod";
+import type { ContractSet, OutputContract } from "./_shared/contract";
+import { ERROR_CODES } from "./_shared/envelope";
+
+const record = z.object({}).passthrough();
+const row = record.nullable();
+const rows = z.array(record);
+const list = z.array(z.unknown());
+const str = z.string();
+const nstr = z.string().nullable();
+const num = z.number();
+const bool = z.boolean();
+const json = z.unknown();
+const effect = z.enum(["confirmed", "already_applied"]);
+
+/** Envelope comum a todo sucesso. */
+export const ENVELOPE_SHAPE = {
+  source: z.literal("soma"),
+  generated_at: str,
+  open_url: nstr,
+  warnings: z.array(str),
+  partial: bool.describe("true quando a resposta cobre só parte do que foi pedido."),
+  meta: z.object({ request_id: str }).describe("Identificador desta chamada, para suporte."),
+};
+
+/** Contrato único das falhas de negócio (`isError: true`). */
+export const ERROR_SHAPE = {
+  success: z.literal(false),
+  error_code: z.enum(ERROR_CODES as [string, ...string[]]),
+  domain_code: z.enum(ERROR_CODES as [string, ...string[]]),
+  message: str.min(1),
+  user_message: str.min(1),
+  detail: nstr,
+  guidance: z.array(str).min(1),
+  recovery_options: z.array(str).min(1),
+  hint: nstr,
+  retryable: bool,
+  request_id: str.min(1),
+  partial: bool,
+  source: z.literal("soma"),
+  generated_at: str,
+};
+
+/** Campos que uma falha pode acrescentar (retomada de operação em etapas, efeito). Nada além disso sai em um erro. */
+export const ERROR_EXTRA_SHAPE = {
+  effect: z.enum(["none", "partial", "unverified"]).optional(),
+  attachment_id: str.optional(),
+  failed_step: str.optional(),
+  steps: record.optional(),
+  resume: record.optional(),
+};
+export const ERROR_KEYS = [...Object.keys(ERROR_SHAPE), ...Object.keys(ERROR_EXTRA_SHAPE)];
+
+type Shape = z.ZodRawShape;
+/** Presentes nas duas formas, com o mesmo tipo: continuam obrigatórios no esquema publicado. */
+const ALWAYS = ["source", "generated_at", "partial"];
+
+/** Esquema publicado no catálogo: aceita o sucesso da ferramenta ou o erro de negócio, sem chaves extras. */
+export function publishedShape(contract: OutputContract): Shape {
+  const failure: Shape = { ...ERROR_SHAPE, ...ERROR_EXTRA_SHAPE };
+  const out: Shape = {};
+  for (const key of new Set([...Object.keys(contract.shape), ...Object.keys(failure)])) {
+    const ok = contract.shape[key]; const ko = failure[key];
+    if (ALWAYS.includes(key)) { out[key] = ok; continue; }
+    const base = ok && ko ? z.union([ok, ko]) : (ok ?? ko);
+    out[key] = base.optional().describe(ok && ko ? "Sucesso e erro." : ok ? "Presente no sucesso." : "Presente no erro de negócio (isError: true).");
+  }
+  return out;
+}
+
+const make = (family: string, shape: Shape, extra: Partial<OutputContract> = {}): OutputContract =>
+  ({ family, shape: { ...ENVELOPE_SHAPE, ...shape }, ...extra });
+
+const listOf = (key: string, extra: Shape = {}) => make("lista", { [key]: rows, count: num.int().nonnegative(), ...extra });
+const read = (shape: Shape) => make("leitura", shape);
+const created = (shape: Shape) => make("criação", { success: z.literal(true), operation: z.literal("create"), ...shape });
+const updated = (shape: Shape) => make("alteração", { success: z.literal(true), operation: z.literal("update"), effect, ...shape });
+const deleted = (shape: Shape = {}) => make("exclusão", { success: z.literal(true), operation: z.literal("delete"), deleted_id: str, effect, ...shape });
+const action = (shape: Shape) => make("ação", { success: z.literal(true), ...shape });
+const summary = (shape: Shape) => make("resumo", shape);
+const unavailable = () => make("indisponível", {}, { neverSucceeds: true });
+
+export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
+  // ---- sessão
+  whoami: read({ profile: record }),
+  get_profile: read({ profile: record }),
+  update_profile: action({ effect, profile: record }),
+
+  // ---- equipes
+  list_my_teams: listOf("teams"),
+  get_team: read({ team: record }),
+  list_team_members: listOf("members"),
+  list_team_positions: listOf("performances"),
+  join_team_with_code: action({ result: json }),
+  get_plan_limits: read({ subscription: row }),
+
+  // ---- quadros
+  list_boards: listOf("boards"),
+  get_board: read({ board: record }),
+  create_board: created({ board: row }),
+  update_board: updated({ board: record }),
+  archive_board: unavailable(),
+  list_board_members: listOf("members"),
+  add_board_member: created({ member: row }),
+  update_board_member_role: updated({ member: record }),
+  remove_board_member: deleted(),
+  list_board_statuses: listOf("statuses"),
+  list_board_services: listOf("services"),
+  attach_service_to_board: created({ attachment: row }),
+
+  // ---- demandas
+  list_demands: listOf("demands"),
+  search_demands: listOf("demands"),
+  get_demand: read({ demand: record, assignees: rows }),
+  create_demand: created({ effect, demand: record, assignees: list, responsible_user_id: str }),
+  update_demand: updated({ demand: record.optional(), deadline: record.optional() }),
+  move_demand: updated({ demand: record }),
+  assign_demand: updated({ assignee: record, previous_responsible_user_id: nstr, assignees: list }),
+  add_follower: created({ assignee: row }),
+  remove_follower: deleted(),
+  add_dependency: created({ dependency: row }),
+  archive_demand: updated({ demand: record }),
+  delete_demand: deleted({ mode: z.enum(["trash", "permanent"]), restorable_until: nstr }),
+  create_demand_with_subdemands: created({ result: json }),
+  reschedule_demand: updated({ result: record }),
+  demand_deadline_history: read({
+    demand: record, original_due_date: nstr, current_due_date: nstr, reschedule_count: num.int().nonnegative(), changes: rows,
+  }),
+
+  // ---- subtarefas
+  list_subtasks: listOf("subtasks"),
+  create_subtask: created({ subtask: row }),
+  toggle_subtask: updated({ subtask: record }),
+  update_subtask: updated({ subtask: record }),
+  delete_subtask: deleted(),
+
+  // ---- comentários
+  list_comments: listOf("comments"),
+  post_comment: created({ comment: row }),
+  delete_comment: deleted(),
+
+  // ---- anexos
+  list_attachments: listOf("attachments"),
+  get_attachment_url: read({ url: str, file_name: nstr, expires_in: num }),
+  delete_attachment: deleted({ steps: record, resumed: bool, attachment: record }),
+  request_attachment_upload: read({
+    upload_url: str, storage_path: str, file_name: str, content_type: nstr.optional(), file_size: num.nullable().optional(), instructions: str,
+  }),
+  confirm_attachment_upload: action({ attachment: row }),
+
+  // ---- tempo
+  start_demand_timer: created({ timer: row, closed_previous: num.int().nonnegative() }),
+  stop_demand_timer: updated({ stopped: list }),
+  get_active_timer: read({ timer: row }),
+  list_time_entries: listOf("entries"),
+  log_time_entry: created({ entry: row }),
+
+  // ---- serviços
+  list_services: listOf("services"),
+  get_service: read({ service: record }),
+  create_service: unavailable(),
+  update_service: unavailable(),
+  delete_service: unavailable(),
+
+  // ---- notas
+  list_notes: listOf("notes"),
+  get_note: read({ note: record }),
+  create_note: created({ note: row }),
+  update_note: updated({ note: record }),
+  archive_note: updated({ note: record }),
+
+  // ---- projetos
+  list_projects: listOf("projects"),
+  get_project: read({ project: record }),
+  create_project: created({ project: row }),
+  link_demand_to_project: created({ link: row }),
+
+  // ---- solicitações
+  list_demand_requests: listOf("requests"),
+  get_demand_request: read({ request: record }),
+  create_demand_request: created({ request: row }),
+  respond_to_request: updated({
+    request_id: str.describe("ID da solicitação respondida (não é o identificador da chamada)."),
+    status: z.enum(["approved", "rejected", "returned"]),
+    demand_created: bool.optional(),
+    request: record.optional(),
+    parent_id: str.optional(),
+    subdemand_ids: z.array(str).optional(),
+    meeting: record.nullable().optional(),
+  }),
+
+  // ---- modelos
+  list_templates: listOf("templates"),
+  get_template: read({ template: record }),
+  create_template: created({ template: row }),
+  update_template: updated({ template: record }),
+  delete_template: deleted(),
+
+  // ---- recorrências
+  list_recurring_demands: listOf("recurring"),
+  get_recurring_demand: read({ recurring: record }),
+  create_recurring_demand: created({ recurring: row }),
+  update_recurring_demand: updated({ recurring: record }),
+  pause_recurring: updated({ recurring: record }),
+  resume_recurring: updated({ recurring: record }),
+  delete_recurring: deleted(),
+
+  // ---- notificações
+  list_notifications: listOf("notifications"),
+  mark_notification_read: updated({ notification: record }),
+  mark_all_read: action({ updated: num.int().nonnegative() }),
+  get_notification_preferences: read({ preferences: record }),
+  update_notification_preferences: action({ updated: rows }),
+
+  // ---- links públicos
+  create_demand_share_token: created({ effect, token: record, share_url: str }),
+  list_demand_share_tokens: listOf("tokens"),
+  revoke_demand_share_token: deleted(),
+
+  // ---- resumos
+  board_summary_stats: summary({
+    board: json, timezone: nstr, today: nstr, scope: json, period: json, definitions: json,
+    current: json, period_flow: json, monthly_limit: json,
+  }),
+  overdue_demands: summary({
+    overdue: rows, count: num.int().nonnegative(), total_count: num.int().nonnegative(), truncated: bool,
+    deadline_history_available: bool, reference: record,
+  }),
+  due_soon_demands: summary({
+    due_soon: rows, count: num.int().nonnegative(), total_count: num.int().nonnegative(), truncated: bool, reference: record,
+  }),
+  get_operational_snapshot: summary({
+    status: str, scope: record, period: record, reference: record, counts: record, coverage: record,
+    by_status: record.nullable(), by_stage: list.nullable(), by_priority: record.nullable(),
+    capacity_by_user: list.nullable(), capacity: record.nullable(), alerts: list,
+  }),
+  risk_of_delay: listOf("at_risk"),
+  user_productivity_stats: summary({
+    user_id: str, period: record, total_time_seconds: num, total_time_hours: num, delivered_count: num.int().nonnegative(),
+  }),
+
+  // ---- diagnóstico
+  ping: read({ pong: z.literal(true) }),
+  get_server_version: read({ name: str, version: str, docs_url: str, protocol: str }),
+  list_capabilities: read({ domains: z.array(str), features: record, envelope: record, error_codes: z.array(str) }),
+};
+
+/** Conjunto usado por `withContract`: contrato exato de sucesso, contrato de erro e esquema publicado. */
+export function contractFor(name: string): ContractSet | undefined {
+  const success = OUTPUT_CONTRACTS[name];
+  if (!success) return undefined;
+  return { success, error: { ...ERROR_SHAPE, ...ERROR_EXTRA_SHAPE }, errorKeys: ERROR_KEYS, published: publishedShape(success) };
+}

@@ -52,10 +52,17 @@ export const boardSummaryStatsTool = defineTool({
       p_tz: tz,
     });
     if (error) return fromPgError(error);
-    if (!data || typeof data !== "object") {
-      return { content: [{ type: "text", text: "NOT_FOUND: board not found or not accessible" }], isError: true } as any;
-    }
-    return ok(data as Record<string, unknown>, { open_url: urls.board(board_id) });
+    const metrics = data && typeof data === "object" && !Array.isArray(data) ? data : null;
+    if (!metrics) return fromPgError(BOARD_NOT_VISIBLE);
+    // Só os blocos conhecidos do cálculo saem na resposta, um a um, para o contrato de saída ser exato.
+    return ok({
+      board: metrics.board ?? null, timezone: typeof metrics.timezone === "string" ? metrics.timezone : tz,
+      // o horário do cálculo vem do banco quando informado; senão vale o do envelope
+      ...(typeof metrics.generated_at === "string" ? { generated_at: metrics.generated_at } : {}),
+      today: typeof metrics.today === "string" ? metrics.today : null, scope: metrics.scope ?? null, period: metrics.period ?? null,
+      definitions: metrics.definitions ?? null, current: metrics.current ?? null,
+      period_flow: metrics.period_flow ?? null, monthly_limit: metrics.monthly_limit ?? null,
+    }, { open_url: urls.board(board_id) });
   },
 });
 

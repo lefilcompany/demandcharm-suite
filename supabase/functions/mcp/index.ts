@@ -19,6 +19,8 @@ function envelope(payload, extras = {}) {
     generated_at: (/* @__PURE__ */ new Date()).toISOString(),
     open_url: extras.open_url ?? null,
     warnings: extras.warnings ?? [],
+    // Dado parcial é sempre declarado; a ferramenta que souber que cortou ou perdeu parte envia `partial: true`.
+    partial: false,
     ...payload
   };
 }
@@ -50,45 +52,95 @@ var DEFAULT_MESSAGES = {
   AUTH_EXPIRED: "A conex\xE3o precisa ser renovada.",
   TIMEOUT: "A resposta demorou mais que o esperado.",
   PARTIAL_RESULT: "Parte das a\xE7\xF5es foi conclu\xEDda.",
-  UNSUPPORTED: "Esta opera\xE7\xE3o ainda n\xE3o est\xE1 dispon\xEDvel pelo MCP."
+  UNSUPPORTED: "Esta opera\xE7\xE3o ainda n\xE3o est\xE1 dispon\xEDvel pelo MCP.",
+  INTERNAL_ERROR: "O SoMA+ encontrou uma falha inesperada ao montar a resposta."
 };
 var DEFAULT_RECOVERY = {
   PERMISSION_DENIED: ["Criar uma solicita\xE7\xE3o", "Escolher outro quadro", "Pedir acesso ao administrador"],
   NOT_FOUND: ["Pesquisar novamente", "Atualizar o v\xEDnculo do projeto"],
   VALIDATION: ["Revisar os campos informados"],
   PLAN_LIMIT: ["Arquivar recursos", "Ajustar plano", "Escolher outro quadro"],
-  DB_ERROR: ["Tentar novamente em instantes"],
+  DB_ERROR: ["N\xE3o repetir a mesma chamada", "Informar o request_id ao suporte do SoMA+"],
   AUTH_EXPIRED: ["Reconectar a integra\xE7\xE3o"],
   TIMEOUT: ["Consultar o resultado antes de repetir"],
   PARTIAL_RESULT: ["Retomar apenas as a\xE7\xF5es que falharam"],
-  UNSUPPORTED: ["Usar a interface do SoMA+"]
+  UNSUPPORTED: ["Usar a interface do SoMA+"],
+  INTERNAL_ERROR: ["Consultar o estado atual antes de repetir", "Informar o request_id ao suporte do SoMA+"]
 };
+var ERROR_CODES = Object.keys(DEFAULT_MESSAGES);
+var DEFAULT_ERROR_TEXT = DEFAULT_MESSAGES;
+var RETRY_RECOVERY = ["Tentar novamente em instantes"];
+var SECRET_PATTERNS = [
+  [/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/g, "[oculto]"],
+  [/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, "Bearer [oculto]"],
+  [/\bsb_(secret|publishable)_[A-Za-z0-9_-]+/g, "[oculto]"],
+  [/([?&](?:token|apikey|access_token|refresh_token|signature|code)=)[^&\s"']+/gi, "$1[oculto]"],
+  [/https?:\/\/[^\s"']*\/(?:storage|auth|rest|functions)\/v1\/[^\s"']*/gi, "[endere\xE7o oculto]"],
+  [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[^\s"',;)]+/gi, "[caminho oculto]"]
+];
+var TECHNICAL = /\b(select\s.+\sfrom|insert\s+into|update\s+\S+\s+set|delete\s+from|relation|column|constraint|violates|syntax error|schema cache|operator does not exist|function\s+[\w.]+\(|pg_\w+|PGRST\d+|permission denied|row-level security|duplicate key|foreign key|null value in|invalid input syntax|could not find|stack depth|deadlock|statement timeout)\b/i;
+function redact(text) {
+  let out = text;
+  for (const [re, to] of SECRET_PATTERNS) out = out.replace(re, to);
+  return out;
+}
+function isTechnical(text) {
+  return TECHNICAL.test(text);
+}
+function isTransient(e) {
+  return /^(08|53|57P0[123]|40001|40P01|PGRST00[0-3])/.test(e.code ?? "") || /fetch failed|network|econnreset|etimedout|socket hang up|temporarily unavailable|too many connections|\b50[234]\b/i.test(e.message ?? "");
+}
+var RAW = /* @__PURE__ */ Symbol.for("soma.mcp.raw_error");
+function rawErrorOf(result) {
+  return result && typeof result === "object" ? result[RAW] : void 0;
+}
 function err(code, detail, extras) {
+  const retryable = extras?.retryable === true;
+  const guidance = extras?.recovery ?? (retryable ? RETRY_RECOVERY : DEFAULT_RECOVERY[code]);
+  const safeDetail = detail == null ? null : redact(detail);
   const payload = {
     success: false,
     error_code: code,
+    domain_code: code,
+    message: DEFAULT_MESSAGES[code],
     user_message: DEFAULT_MESSAGES[code],
-    detail: detail ?? null,
-    recovery_options: extras?.recovery ?? DEFAULT_RECOVERY[code],
-    hint: extras?.hint ?? null,
+    detail: safeDetail,
+    guidance,
+    recovery_options: guidance,
+    hint: extras?.hint ?? (retryable ? null : "N\xE3o repita a mesma chamada automaticamente."),
+    retryable,
+    request_id: null,
+    partial: code === "PARTIAL_RESULT",
     source: "soma",
     generated_at: (/* @__PURE__ */ new Date()).toISOString()
   };
-  return {
-    content: [{ type: "text", text: `${code}: ${detail ?? DEFAULT_MESSAGES[code]}` }],
+  const result = {
+    content: [{ type: "text", text: `${code}: ${safeDetail ?? DEFAULT_MESSAGES[code]}` }],
     structuredContent: payload,
     isError: true
   };
+  if (extras?.raw) Object.defineProperty(result, RAW, { value: extras.raw, enumerable: false });
+  return result;
 }
 function fromPgError(e) {
-  if (!e) return err("DB_ERROR", "Unknown error");
-  const msg = e.message ?? "Database error";
-  if (msg.startsWith("PLAN_LIMIT_")) return err("PLAN_LIMIT", msg);
-  if (e.code === "42501" || /permission denied|row-level security/i.test(msg)) return err("PERMISSION_DENIED", msg);
-  if (e.code === "PGRST116" || /not found|no rows/i.test(msg)) return err("NOT_FOUND", msg);
-  if (e.code === "23505") return err("VALIDATION", msg, { recovery: ["Usar um valor \xFAnico"] });
-  if (e.code === "23503") return err("VALIDATION", msg, { recovery: ["Verificar refer\xEAncias"] });
-  return err("DB_ERROR", msg);
+  if (!e) return err("DB_ERROR", "Falha sem descri\xE7\xE3o ao acessar os dados.");
+  const msg = e.message ?? "";
+  const raw = `${e.code ?? "-"} ${msg}`;
+  const shown = (fallback) => msg && !isTechnical(msg) ? msg : fallback;
+  if (msg.startsWith("PLAN_LIMIT_")) return err("PLAN_LIMIT", msg, { raw });
+  if (e.code === "42501" || /permission denied|row-level security/i.test(msg)) {
+    return err("PERMISSION_DENIED", "A conta n\xE3o tem permiss\xE3o para esta opera\xE7\xE3o. Nada foi alterado.", { raw });
+  }
+  if (e.code === "PGRST116" || /not found|no rows/i.test(msg)) {
+    return err("NOT_FOUND", shown("O recurso n\xE3o existe ou n\xE3o est\xE1 vis\xEDvel para sua conta."), { raw });
+  }
+  if (e.code === "23505") return err("VALIDATION", "J\xE1 existe um registro com esse valor.", { recovery: ["Usar um valor \xFAnico"], raw });
+  if (e.code === "23503") return err("VALIDATION", "Uma refer\xEAncia informada n\xE3o existe ou n\xE3o est\xE1 vis\xEDvel para sua conta.", { recovery: ["Verificar refer\xEAncias"], raw });
+  if (e.code === "57014") return err("TIMEOUT", "O banco interrompeu a opera\xE7\xE3o por tempo.", { raw });
+  if (isTransient(e)) {
+    return err("DB_ERROR", "O SoMA+ est\xE1 temporariamente indispon\xEDvel. A opera\xE7\xE3o n\xE3o foi confirmada.", { retryable: true, raw });
+  }
+  return err("DB_ERROR", shown("O SoMA+ n\xE3o conseguiu concluir a opera\xE7\xE3o. A falha \xE9 persistente: repetir a mesma chamada n\xE3o resolve."), { raw });
 }
 function requireAuth(ctx) {
   if (!ctx?.isAuthenticated?.() || !ctx.getUserId?.()) {
@@ -159,9 +211,9 @@ function affectedRow(data) {
 async function applyState(client, opts) {
   const select = opts.select ?? "*";
   const table = () => client.from(opts.table);
-  let read = table().select(select);
-  for (const [col, val] of Object.entries(opts.match)) read = read.eq(col, val);
-  const current = await read.maybeSingle();
+  let read2 = table().select(select);
+  for (const [col, val] of Object.entries(opts.match)) read2 = read2.eq(col, val);
+  const current = await read2.maybeSingle();
   if (current.error) return { response: fromPgError(current.error) };
   if (!current.data) return { response: noEffect(opts.resource) };
   if (opts.isApplied(current.data)) return { row: current.data, effect: "already_applied" };
@@ -447,15 +499,15 @@ var archiveBoardTool = defineTool3({
   }
 });
 var BOARD_MEMBER_SELECT = "id, board_id, user_id, role, added_by, joined_at, profiles:profiles!board_members_user_id_fkey(id, full_name, avatar_url, job_title)";
-function toBoardMember(row) {
-  const profile = Array.isArray(row.profiles) ? row.profiles[0] ?? null : row.profiles;
+function toBoardMember(row2) {
+  const profile = Array.isArray(row2.profiles) ? row2.profiles[0] ?? null : row2.profiles;
   return {
-    id: row.id,
-    board_id: row.board_id,
-    user_id: row.user_id,
-    role: row.role,
-    added_by: row.added_by,
-    joined_at: row.joined_at,
+    id: row2.id,
+    board_id: row2.board_id,
+    user_id: row2.user_id,
+    role: row2.role,
+    added_by: row2.added_by,
+    joined_at: row2.joined_at,
     profiles: profile ? {
       id: profile.id,
       full_name: profile.full_name,
@@ -546,24 +598,24 @@ var listBoardStatusesTool = defineTool3({
     if (statusesRes.error) return fromPgError(statusesRes.error);
     if (memberRes.error) return fromPgError(memberRes.error);
     const userRole = memberRes.data?.role ?? null;
-    const rows = statusesRes.data ?? [];
-    const statuses = rows.map((row) => {
-      if (!row.is_active) return null;
-      const st = Array.isArray(row.status) ? row.status[0] ?? null : row.status;
+    const rows2 = statusesRes.data ?? [];
+    const statuses = rows2.map((row2) => {
+      if (!row2.is_active) return null;
+      const st = Array.isArray(row2.status) ? row2.status[0] ?? null : row2.status;
       if (!st) return null;
-      const visibleTo = row.visible_to_roles && row.visible_to_roles.length > 0 ? row.visible_to_roles : null;
+      const visibleTo = row2.visible_to_roles && row2.visible_to_roles.length > 0 ? row2.visible_to_roles : null;
       if (userRole && visibleTo && !visibleTo.includes(userRole)) return null;
       return {
-        id: row.id,
-        board_status_id: row.id,
-        status_id: st.id ?? row.status_id,
-        board_id: row.board_id,
+        id: row2.id,
+        board_status_id: row2.id,
+        status_id: st.id ?? row2.status_id,
+        board_id: row2.board_id,
         name: st.name,
         color: st.color,
-        position: row.position,
-        is_active: row.is_active,
+        position: row2.position,
+        is_active: row2.is_active,
         is_system: st.is_system ?? false,
-        adjustment_type: row.adjustment_type ?? "none",
+        adjustment_type: row2.adjustment_type ?? "none",
         visible_to_roles: visibleTo
       };
     }).filter((item) => item !== null).sort((x, y) => x.position - y.position || x.id.localeCompare(y.id));
@@ -669,16 +721,16 @@ async function callReschedule(client, input) {
 
 // src/lib/mcp/tools/demands/index.ts
 var DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
-function allowedStages(rows, role) {
-  const list = Array.isArray(rows) ? rows : rows ? [rows] : [];
-  return list.flatMap((row) => {
-    if (row.is_active === false) return [];
-    const st = Array.isArray(row.status) ? row.status[0] : row.status;
-    const status_id = row.status_id ?? st?.id;
+function allowedStages(rows2, role) {
+  const list2 = Array.isArray(rows2) ? rows2 : rows2 ? [rows2] : [];
+  return list2.flatMap((row2) => {
+    if (row2.is_active === false) return [];
+    const st = Array.isArray(row2.status) ? row2.status[0] : row2.status;
+    const status_id = row2.status_id ?? st?.id;
     if (!status_id) return [];
-    const visibleTo = Array.isArray(row.visible_to_roles) && row.visible_to_roles.length ? row.visible_to_roles : null;
+    const visibleTo = Array.isArray(row2.visible_to_roles) && row2.visible_to_roles.length ? row2.visible_to_roles : null;
     if (role && visibleTo && !visibleTo.includes(role)) return [];
-    return [{ link_id: row.id, status_id, position: row.position ?? 0, name: String(st?.name ?? "") }];
+    return [{ link_id: row2.id, status_id, position: row2.position ?? 0, name: String(st?.name ?? "") }];
   });
 }
 function entryStage(stages) {
@@ -834,12 +886,12 @@ var createDemandTool = defineTool4({
       p_follower_user_ids: followers
     });
     if (error) return transactionError(error, "o quadro", "Nada foi criado.");
-    const created = jsonObject(data);
-    const demand = created?.demand;
+    const created2 = jsonObject(data);
+    const demand = created2?.demand;
     if (!demand?.id) return err("DB_ERROR", "O banco n\xE3o devolveu a demanda criada; a cria\xE7\xE3o n\xE3o foi confirmada.");
     const warnings = input.responsible_user_id ? [] : ["Nenhum respons\xE1vel foi informado: quem criou a demanda ficou como respons\xE1vel."];
     return okCreated(
-      { effect: "confirmed", demand, assignees: created.assignees ?? [], responsible_user_id: responsible },
+      { effect: "confirmed", demand, assignees: created2.assignees ?? [], responsible_user_id: responsible },
       { open_url: urls.demand(demand.id), warnings }
     );
   }
@@ -869,9 +921,9 @@ var updateDemandTool = defineTool4({
     });
     if (due_date === void 0 && !Object.keys(requested).length) return err("VALIDATION", "No fields to update");
     const client = sb(ctx);
-    const read = await client.from("demands").select(DEMAND_COLS).eq("id", demand_id).maybeSingle();
-    if (read.error) return fromPgError(read.error);
-    const current = read.data;
+    const read2 = await client.from("demands").select(DEMAND_COLS).eq("id", demand_id).maybeSingle();
+    if (read2.error) return fromPgError(read2.error);
+    const current = read2.data;
     if (!current) return noEffect("a demanda");
     const deadline = decideDeadline(current.due_date, due_date, due_date_reason);
     if (deadline.kind === "refuse") return deadline.response;
@@ -1002,7 +1054,7 @@ var archiveDemandTool = defineTool4({
       table: "demands",
       match: { id: demand_id },
       patch: { archived: true, archived_at: (/* @__PURE__ */ new Date()).toISOString() },
-      isApplied: (row) => row.archived === true,
+      isApplied: (row2) => row2.archived === true,
       resource: "a demanda",
       select: DEMAND_COLS
     });
@@ -1044,9 +1096,9 @@ var deleteDemandTool = defineTool4({
         recovery: ["Ler a demanda com get_demand e confirmar o t\xEDtulo com a pessoa"]
       });
     }
-    const row = current;
+    const row2 = current;
     if (permanent === true) {
-      if (!row.archived) {
+      if (!row2.archived) {
         return err("VALIDATION", "A exclus\xE3o definitiva s\xF3 vale para demandas que j\xE1 est\xE3o na lixeira. Nada foi exclu\xEDdo.", {
           recovery: ["Chamar delete_demand sem permanent para enviar a demanda \xE0 lixeira"]
         });
@@ -1056,11 +1108,11 @@ var deleteDemandTool = defineTool4({
       if (!affectedRow(data2)) return noEffect("a demanda");
       return okDeleted(demand_id, {}, { mode: "permanent", restorable_until: null });
     }
-    if (row.archived) {
+    if (row2.archived) {
       return okDeleted(demand_id, { open_url: urls.demand(demand_id) }, {
         effect: "already_applied",
         mode: "trash",
-        restorable_until: row.trash_expires_at ?? null
+        restorable_until: row2.trash_expires_at ?? null
       });
     }
     const { data, error } = await client.from("demands").update({ archived: true, archived_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", demand_id).eq("archived", false).select(TRASH_COLS).maybeSingle();
@@ -1125,9 +1177,9 @@ var rescheduleDemandTool = defineTool4({
     const a = requireAuth(ctx);
     if (a) return a;
     const client = sb(ctx);
-    const read = await client.from("demands").select("id, due_date, original_due_date").eq("id", demand_id).maybeSingle();
-    if (read.error) return fromPgError(read.error);
-    const current = read.data;
+    const read2 = await client.from("demands").select("id, due_date, original_due_date").eq("id", demand_id).maybeSingle();
+    if (read2.error) return fromPgError(read2.error);
+    const current = read2.data;
     if (!current) return noEffect("a demanda");
     const extras = { open_url: urls.demand(demand_id) };
     if (deadlineDay(current.due_date) === new_due_date) {
@@ -1344,9 +1396,14 @@ async function objectState(client, attachmentId) {
   return { state: { exists: d.object_exists, others: Number(d.other_references ?? 0) } };
 }
 function stageFailure(code, detail, x) {
-  const out = err(code, detail, {
+  const resumable = code === "PARTIAL_RESULT";
+  const out = err(code, detail, resumable ? {
+    retryable: true,
     recovery: ["Repetir delete_attachment com o mesmo attachment_id", "Conferir o anexo com list_attachments"],
     hint: "O registro do anexo foi mantido para permitir a retomada. Repetir a mesma chamada \xE9 seguro: ela confere o estado antes de agir."
+  } : {
+    recovery: ["Conferir o anexo com list_attachments", "Informar o request_id ao suporte do SoMA+"],
+    hint: "O registro do anexo foi mantido. N\xE3o repita a mesma chamada automaticamente."
   });
   return {
     ...out,
@@ -1377,9 +1434,9 @@ var deleteAttachmentTool = defineTool7({
     const a = requireAuth(ctx);
     if (a) return a;
     const client = sb(ctx);
-    const read = await client.from("demand_attachments").select("id, demand_id, file_name, file_path, uploaded_by").eq("id", attachment_id).maybeSingle();
-    if (read.error) return fromPgError(read.error);
-    const att = read.data;
+    const read2 = await client.from("demand_attachments").select("id, demand_id, file_name, file_path, uploaded_by").eq("id", attachment_id).maybeSingle();
+    if (read2.error) return fromPgError(read2.error);
+    const att = read2.data;
     if (!att) return noEffect("o anexo");
     if (att.uploaded_by !== ctx.getUserId()) {
       const out = err("PERMISSION_DENIED", "S\xF3 quem enviou o anexo pode exclu\xED-lo.", {
@@ -1418,8 +1475,8 @@ var deleteAttachmentTool = defineTool7({
       object = "removed";
     }
     const del = await client.from("demand_attachments").delete().eq("id", attachment_id).select("id");
-    const row = del.error ? null : affectedRow(del.data);
-    if (!row) {
+    const row2 = del.error ? null : affectedRow(del.data);
+    if (!row2) {
       if (object === "kept_shared") return del.error ? fromPgError(del.error) : noEffect("o anexo");
       return stageFailure(
         "PARTIAL_RESULT",
@@ -1765,7 +1822,7 @@ var archiveNoteTool = defineTool10({
       table: "notes",
       match: { id: note_id },
       patch: { archived: true },
-      isApplied: (row) => row.archived === true,
+      isApplied: (row2) => row2.archived === true,
       resource: "a nota"
     });
     if ("response" in r) return r.response;
@@ -1988,23 +2045,23 @@ var respondToRequestTool = defineTool12({
     follower_user_ids: z13.array(zUuid).max(20).optional().describe("approve: other assignees (followers).")
   },
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
-  handler: async ({ request_id, action, reason, due_date, responsible_user_id, follower_user_ids }, ctx) => {
+  handler: async ({ request_id, action: action2, reason, due_date, responsible_user_id, follower_user_ids }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
     const userId = ctx.getUserId();
     const text = (reason ?? "").trim();
-    if (action !== "approve" && text.length < MIN_REASON2) {
+    if (action2 !== "approve" && text.length < MIN_REASON2) {
       return err("VALIDATION", `Rejeitar e devolver exigem justificativa: informe reason (m\xEDnimo de ${MIN_REASON2} caracteres). Nada foi alterado.`);
     }
     const client = sb(ctx);
-    const read = await client.from("demand_requests").select("*").eq("id", request_id).maybeSingle();
-    if (read.error) return fromPgError(read.error);
-    const request = read.data;
+    const read2 = await client.from("demand_requests").select("*").eq("id", request_id).maybeSingle();
+    if (read2.error) return fromPgError(read2.error);
+    const request = read2.data;
     if (!request) return noEffect("a solicita\xE7\xE3o");
     const current = STATUS_LABEL[request.status] ?? request.status;
-    if (action !== "approve") {
-      const status = action === "reject" ? "rejected" : "returned";
-      const verb = action === "reject" ? "rejeitadas" : "devolvidas";
+    if (action2 !== "approve") {
+      const status = action2 === "reject" ? "rejected" : "returned";
+      const verb = action2 === "reject" ? "rejeitadas" : "devolvidas";
       const extras = { open_url: urls.request(request_id) };
       if (request.status === status) {
         return okUpdated({ effect: "already_applied", request_id, status, demand_created: false, request }, extras);
@@ -2019,9 +2076,9 @@ var respondToRequestTool = defineTool12({
       }
       const { data, error } = await client.from("demand_requests").update({ status, rejection_reason: text, responded_by: userId, responded_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", request_id).eq("status", "pending").select().maybeSingle();
       if (error) return fromPgError(error);
-      const updated = affectedRow(data);
-      if (!updated) return noEffect("a solicita\xE7\xE3o");
-      return okUpdated({ request_id, status, demand_created: false, request: updated }, extras);
+      const updated2 = affectedRow(data);
+      if (!updated2) return noEffect("a solicita\xE7\xE3o");
+      return okUpdated({ request_id, status, demand_created: false, request: updated2 }, extras);
     }
     const plan = request.meeting_plan;
     const assignees = [...new Set([responsible_user_id, ...follower_user_ids ?? []].filter(Boolean))];
@@ -2419,7 +2476,7 @@ var pauseRecurringTool = defineTool14({
       table: "recurring_demands",
       match: { id: recurring_id },
       patch: { is_active: false },
-      isApplied: (row) => row.is_active === false,
+      isApplied: (row2) => row2.is_active === false,
       resource: "a recorr\xEAncia"
     });
     if ("response" in r) return r.response;
@@ -2439,7 +2496,7 @@ var resumeRecurringTool = defineTool14({
       table: "recurring_demands",
       match: { id: recurring_id },
       patch: { is_active: true },
-      isApplied: (row) => row.is_active === true,
+      isApplied: (row2) => row2.is_active === true,
       resource: "a recorr\xEAncia"
     });
     if ("response" in r) return r.response;
@@ -2497,7 +2554,7 @@ var markNotificationReadTool = defineTool15({
       table: "notifications",
       match: { id: notification_id, user_id: ctx.getUserId() },
       patch: { read: true },
-      isApplied: (row) => row.read === true,
+      isApplied: (row2) => row2.read === true,
       resource: "a notifica\xE7\xE3o"
     });
     if ("response" in r) return r.response;
@@ -2530,7 +2587,7 @@ var getNotificationPreferencesTool = defineTool15({
     const { data, error } = await sb(ctx).from("user_preferences").select("preference_key, preference_value").eq("user_id", ctx.getUserId()).in("preference_key", ["notifications", "deadline_reminders", "email_notifications", "push_notifications"]);
     if (error) return fromPgError(error);
     const prefs = {};
-    for (const row of data ?? []) prefs[row.preference_key] = row.preference_value;
+    for (const row2 of data ?? []) prefs[row2.preference_key] = row2.preference_value;
     return ok({ preferences: prefs });
   }
 });
@@ -2546,12 +2603,12 @@ var updateNotificationPreferencesTool = defineTool15({
     const a = requireAuth(ctx);
     if (a) return a;
     const client = sb(ctx);
-    const rows = Object.entries(preferences).map(([k, v]) => ({
+    const rows2 = Object.entries(preferences).map(([k, v]) => ({
       user_id: ctx.getUserId(),
       preference_key: k,
       preference_value: v
     }));
-    const { data, error } = await client.from("user_preferences").upsert(rows, { onConflict: "user_id,preference_key" }).select();
+    const { data, error } = await client.from("user_preferences").upsert(rows2, { onConflict: "user_id,preference_key" }).select();
     if (error) return fromPgError(error);
     return ok({ success: true, updated: data ?? [] });
   }
@@ -2622,9 +2679,9 @@ var createDemandShareTokenTool = defineTool16({
     }
     const client = sb(ctx);
     const userId = ctx.getUserId();
-    const read = await client.from("demands").select("id, board_id, team_id").eq("id", demand_id).maybeSingle();
-    if (read.error) return fromPgError(read.error);
-    const demand = read.data;
+    const read2 = await client.from("demands").select("id, board_id, team_id").eq("id", demand_id).maybeSingle();
+    if (read2.error) return fromPgError(read2.error);
+    const demand = read2.data;
     if (!demand) return noEffect("a demanda");
     if (autoJoin) {
       const board = await client.from("board_members").select("role").eq("board_id", demand.board_id).eq("user_id", userId);
@@ -2654,14 +2711,14 @@ var createDemandShareTokenTool = defineTool16({
     const secret = generateShareSecret();
     const { data, error } = await client.from("demand_share_tokens").insert({ demand_id, token: secret, created_by: userId, expires_at: expiresAt, auto_join_board: autoJoin }).select(LINK_META).maybeSingle();
     if (error) return safeDbError(error, secret);
-    const row = affectedRow(data);
-    if (!row) return noEffect("a demanda");
+    const row2 = affectedRow(data);
+    if (!row2) return noEffect("a demanda");
     const warnings = [
       "Qualquer pessoa com este link v\xEA a demanda sem login. O endere\xE7o s\xF3 aparece nesta resposta: entregue-o ao usu\xE1rio e n\xE3o o guarde."
     ];
     if (expiresAt === null) warnings.push("Este link n\xE3o expira: ele vale at\xE9 ser revogado.");
     if (autoJoin) warnings.push("Ingresso autom\xE1tico ligado: integrantes da equipe que abrirem o link entram no quadro como agentes.");
-    return okCreated({ effect: "confirmed", token: toLinkJson(row, now), share_url: urls.sharedDemand(secret) }, { warnings });
+    return okCreated({ effect: "confirmed", token: toLinkJson(row2, now), share_url: urls.sharedDemand(secret) }, { warnings });
   }
 });
 var listDemandShareTokensTool = defineTool16({
@@ -2674,9 +2731,9 @@ var listDemandShareTokensTool = defineTool16({
     const a = requireAuth(ctx);
     if (a) return a;
     const client = sb(ctx);
-    const read = await client.from("demands").select("id").eq("id", demand_id).maybeSingle();
-    if (read.error) return fromPgError(read.error);
-    if (!read.data) return err("NOT_FOUND", "Demanda n\xE3o encontrada ou n\xE3o vis\xEDvel para sua conta.");
+    const read2 = await client.from("demands").select("id").eq("id", demand_id).maybeSingle();
+    if (read2.error) return fromPgError(read2.error);
+    if (!read2.data) return err("NOT_FOUND", "Demanda n\xE3o encontrada ou n\xE3o vis\xEDvel para sua conta.");
     const { data, error } = await client.from("demand_share_tokens").select(LINK_META).eq("demand_id", demand_id).order("created_at", { ascending: true });
     if (error) return fromPgError(error);
     const now = Date.now();
@@ -2736,14 +2793,14 @@ async function readBoardDeadlineFacts(client, boardId, timezone, rule, limit) {
   q = rule.kind === "overdue" ? q.eq("is_overdue_now", true) : q.eq("is_delivered", false).gte("due_in_days", 0).lte("due_in_days", rule.windowDays);
   const { data, error, count } = await q.order("due_on", { ascending: true }).order("id", { ascending: true }).limit(limit);
   if (error) return { error };
-  const rows = data ?? [];
-  return { rows, total: typeof count === "number" ? count : rows.length };
+  const rows2 = data ?? [];
+  return { rows: rows2, total: typeof count === "number" ? count : rows2.length };
 }
 async function readDeadlineFacts(client, scope, timezone, rule, limit) {
   const boards = await resolveBoardIds(client, scope);
   if (boards.error) return { error: boards.error };
   if (boards.notVisible) return { error: BOARD_NOT_VISIBLE };
-  const rows = [];
+  const rows2 = [];
   let total = 0;
   let failedBoards = 0;
   let firstError = null;
@@ -2757,32 +2814,32 @@ async function readDeadlineFacts(client, scope, timezone, rule, limit) {
         firstError ??= r.error;
         continue;
       }
-      rows.push(...r.rows);
+      rows2.push(...r.rows);
       total += r.total;
     }
   }
   if (firstError && failedBoards === boards.ids.length) return { error: firstError };
-  rows.sort((a, b) => (a.due_on ?? "") === (b.due_on ?? "") ? a.id < b.id ? -1 : 1 : (a.due_on ?? "") < (b.due_on ?? "") ? -1 : 1);
-  return { rows: rows.slice(0, limit), total, boards: boards.ids.length, failedBoards };
+  rows2.sort((a, b) => (a.due_on ?? "") === (b.due_on ?? "") ? a.id < b.id ? -1 : 1 : (a.due_on ?? "") < (b.due_on ?? "") ? -1 : 1);
+  return { rows: rows2.slice(0, limit), total, boards: boards.ids.length, failedBoards };
 }
 async function readDemandRows(client, ids, fields) {
   const byId = /* @__PURE__ */ new Map();
   for (let i = 0; i < ids.length; i += ID_BATCH) {
     const { data, error } = await client.from("demands").select(fields).in("id", ids.slice(i, i + ID_BATCH));
     if (error) return { byId, error };
-    for (const row of data ?? []) byId.set(row.id, row);
+    for (const row2 of data ?? []) byId.set(row2.id, row2);
   }
   return { byId };
 }
-function scopeWarnings(read, returned) {
+function scopeWarnings(read2, returned) {
   const warnings = [];
-  if (read.failedBoards > 0) {
+  if (read2.failedBoards > 0) {
     warnings.push(
-      `${read.failedBoards} quadro(s) do escopo n\xE3o puderam ser lidos; os totais cobrem apenas os demais.`
+      `${read2.failedBoards} quadro(s) do escopo n\xE3o puderam ser lidos; os totais cobrem apenas os demais.`
     );
   }
-  if (read.total > returned) {
-    warnings.push(`A lista traz ${returned} de ${read.total} demandas; aumente limit ou consulte por quadro.`);
+  if (read2.total > returned) {
+    warnings.push(`A lista traz ${returned} de ${read2.total} demandas; aumente limit ou consulte por quadro.`);
   }
   return warnings;
 }
@@ -2818,12 +2875,12 @@ async function readStageIds(client, boardIds) {
   for (let i = 0; i < boardIds.length; i += ID_BATCH2) {
     const { data, error } = await client.from("board_statuses").select("board_id, status_id, status:demand_statuses(name)").in("board_id", boardIds.slice(i, i + ID_BATCH2)).eq("is_active", true);
     if (error) return null;
-    for (const row of data ?? []) {
-      const name = row.status?.name;
+    for (const row2 of data ?? []) {
+      const name = row2.status?.name;
       if (!name) continue;
-      const names = byBoard.get(row.board_id) ?? /* @__PURE__ */ new Map();
-      names.set(name, row.status_id);
-      byBoard.set(row.board_id, names);
+      const names = byBoard.get(row2.board_id) ?? /* @__PURE__ */ new Map();
+      names.set(name, row2.status_id);
+      byBoard.set(row2.board_id, names);
     }
   }
   return byBoard;
@@ -2955,10 +3012,21 @@ var boardSummaryStatsTool = defineTool17({
       p_tz: tz
     });
     if (error) return fromPgError(error);
-    if (!data || typeof data !== "object") {
-      return { content: [{ type: "text", text: "NOT_FOUND: board not found or not accessible" }], isError: true };
-    }
-    return ok(data, { open_url: urls.board(board_id) });
+    const metrics = data && typeof data === "object" && !Array.isArray(data) ? data : null;
+    if (!metrics) return fromPgError(BOARD_NOT_VISIBLE);
+    return ok({
+      board: metrics.board ?? null,
+      timezone: typeof metrics.timezone === "string" ? metrics.timezone : tz,
+      // o horário do cálculo vem do banco quando informado; senão vale o do envelope
+      ...typeof metrics.generated_at === "string" ? { generated_at: metrics.generated_at } : {},
+      today: typeof metrics.today === "string" ? metrics.today : null,
+      scope: metrics.scope ?? null,
+      period: metrics.period ?? null,
+      definitions: metrics.definitions ?? null,
+      current: metrics.current ?? null,
+      period_flow: metrics.period_flow ?? null,
+      monthly_limit: metrics.monthly_limit ?? null
+    }, { open_url: urls.board(board_id) });
   }
 });
 var OVERDUE_FIELDS = "id, title, board_id, team_id, due_date, original_due_date, priority, status_id";
@@ -2982,11 +3050,11 @@ var overdueDemandsTool = defineTool17({
     const today = todayInTimezone(tz);
     if (!today) return invalidTimezone(tz);
     const client = sb(ctx);
-    const read = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "overdue" }, limit ?? 50);
-    if ("error" in read) return fromPgError(read.error);
-    const details = await readDemandRows(client, read.rows.map((f) => f.id), OVERDUE_FIELDS);
+    const read2 = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "overdue" }, limit ?? 50);
+    if ("error" in read2) return fromPgError(read2.error);
+    const details = await readDemandRows(client, read2.rows.map((f) => f.id), OVERDUE_FIELDS);
     if (details.error) return fromPgError(details.error);
-    const facts = read.rows.filter((f) => details.byId.has(f.id));
+    const facts = read2.rows.filter((f) => details.byId.has(f.id));
     const byDemand = /* @__PURE__ */ new Map();
     let historyAvailable = true;
     for (let i = 0; i < facts.length && historyAvailable; i += 100) {
@@ -2996,32 +3064,32 @@ var overdueDemandsTool = defineTool17({
         break;
       }
       for (const c of changes ?? []) {
-        const list = byDemand.get(c.demand_id) ?? [];
-        list.push(c);
-        byDemand.set(c.demand_id, list);
+        const list2 = byDemand.get(c.demand_id) ?? [];
+        list2.push(c);
+        byDemand.set(c.demand_id, list2);
       }
     }
     const overdue = facts.map((f) => {
-      const list = byDemand.get(f.id) ?? [];
+      const list2 = byDemand.get(f.id) ?? [];
       return {
         ...details.byId.get(f.id),
         is_overdue: true,
         due_on: f.due_on,
         days_overdue: f.days_overdue,
         stage_name: f.stage_name,
-        reschedule_count: historyAvailable ? list.length : null,
-        reschedule_reasons: historyAvailable ? list.map((c) => c.reason ?? "Sem justificativa registrada") : null,
-        deadline_changes: historyAvailable ? list : null
+        reschedule_count: historyAvailable ? list2.length : null,
+        reschedule_reasons: historyAvailable ? list2.map((c) => c.reason ?? "Sem justificativa registrada") : null,
+        deadline_changes: historyAvailable ? list2 : null
       };
     });
-    const warnings = scopeWarnings(read, overdue.length);
+    const warnings = scopeWarnings(read2, overdue.length);
     if (!historyAvailable) warnings.push(HISTORY_WARNING);
     return ok({
       overdue,
       count: overdue.length,
-      total_count: read.total,
-      truncated: read.total > overdue.length,
-      partial: read.failedBoards > 0,
+      total_count: read2.total,
+      truncated: read2.total > overdue.length,
+      partial: read2.failedBoards > 0,
       deadline_history_available: historyAvailable,
       reference: { today, timezone: tz, rule: "Aberta, n\xE3o arquivada, com prazo anterior a hoje." }
     }, { warnings });
@@ -3047,11 +3115,11 @@ var dueSoonDemandsTool = defineTool17({
     if (!today) return invalidTimezone(tz);
     const days = window_days ?? DEFAULT_WINDOW_DAYS;
     const client = sb(ctx);
-    const read = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "due_soon", windowDays: days }, limit ?? 50);
-    if ("error" in read) return fromPgError(read.error);
-    const details = await readDemandRows(client, read.rows.map((f) => f.id), DUE_SOON_FIELDS);
+    const read2 = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "due_soon", windowDays: days }, limit ?? 50);
+    if ("error" in read2) return fromPgError(read2.error);
+    const details = await readDemandRows(client, read2.rows.map((f) => f.id), DUE_SOON_FIELDS);
     if (details.error) return fromPgError(details.error);
-    const due_soon = read.rows.filter((f) => details.byId.has(f.id)).map((f) => ({
+    const due_soon = read2.rows.filter((f) => details.byId.has(f.id)).map((f) => ({
       ...details.byId.get(f.id),
       due_on: f.due_on,
       due_in_days: f.due_in_days,
@@ -3060,9 +3128,9 @@ var dueSoonDemandsTool = defineTool17({
     return ok({
       due_soon,
       count: due_soon.length,
-      total_count: read.total,
-      truncated: read.total > due_soon.length,
-      partial: read.failedBoards > 0,
+      total_count: read2.total,
+      truncated: read2.total > due_soon.length,
+      partial: read2.failedBoards > 0,
       reference: {
         today,
         timezone: tz,
@@ -3070,7 +3138,7 @@ var dueSoonDemandsTool = defineTool17({
         window_end: addDays(today, days),
         rule: "Aberta, n\xE3o arquivada, com prazo de hoje at\xE9 o \xFAltimo dia da janela (inclusive)."
       }
-    }, { warnings: scopeWarnings(read, due_soon.length) });
+    }, { warnings: scopeWarnings(read2, due_soon.length) });
   }
 });
 var getOperationalSnapshotTool = defineTool17({
@@ -3097,27 +3165,27 @@ var getOperationalSnapshotTool = defineTool17({
     if (!today) return invalidTimezone(tz);
     const days = window_days ?? DEFAULT_WINDOW_DAYS;
     const windowEnd = addDays(today, days);
-    const read = await readOperationalSnapshot(sb(ctx), { board_id, team_id }, tz, days);
-    if ("error" in read) return fromPgError(read.error);
-    if ("invalidScope" in read) {
+    const read2 = await readOperationalSnapshot(sb(ctx), { board_id, team_id }, tz, days);
+    if ("error" in read2) return fromPgError(read2.error);
+    if ("invalidScope" in read2) {
       return err("VALIDATION", "Combina\xE7\xE3o inv\xE1lida: o quadro informado n\xE3o pertence \xE0 equipe informada ou n\xE3o est\xE1 vis\xEDvel para sua conta.", {
         recovery: ["Informar apenas board_id", "Conferir a equipe do quadro com list_boards"]
       });
     }
-    const { counts } = read;
-    const partial = read.boards_failed > 0;
+    const { counts } = read2;
+    const partial = read2.boards_failed > 0;
     const warnings = [];
     const alerts = [];
     if (partial) {
-      const text = `Leitura parcial: ${read.boards_failed} de ${read.boards_total} quadro(s) n\xE3o puderam ser lidos; os n\xFAmeros cobrem apenas os demais e n\xE3o s\xE3o totais finais.`;
+      const text = `Leitura parcial: ${read2.boards_failed} de ${read2.boards_total} quadro(s) n\xE3o puderam ser lidos; os n\xFAmeros cobrem apenas os demais e n\xE3o s\xE3o totais finais.`;
       warnings.push(text);
       alerts.push(text);
     }
-    if (read.boards_total === 0) warnings.push("Nenhum quadro vis\xEDvel nesta equipe para sua conta; n\xE3o h\xE1 demandas a contar.");
-    if (!read.by_stage) warnings.push("Distribui\xE7\xE3o por etapa indispon\xEDvel; by_stage e by_status n\xE3o foram calculados.");
-    else if (!read.by_status) warnings.push("Identificadores de etapa indispon\xEDveis: by_status n\xE3o foi calculado; use by_stage (por nome).");
-    if (!read.by_priority) warnings.push("Distribui\xE7\xE3o por prioridade indispon\xEDvel; isso n\xE3o significa zero.");
-    const capacity = read.capacity;
+    if (read2.boards_total === 0) warnings.push("Nenhum quadro vis\xEDvel nesta equipe para sua conta; n\xE3o h\xE1 demandas a contar.");
+    if (!read2.by_stage) warnings.push("Distribui\xE7\xE3o por etapa indispon\xEDvel; by_stage e by_status n\xE3o foram calculados.");
+    else if (!read2.by_status) warnings.push("Identificadores de etapa indispon\xEDveis: by_status n\xE3o foi calculado; use by_stage (por nome).");
+    if (!read2.by_priority) warnings.push("Distribui\xE7\xE3o por prioridade indispon\xEDvel; isso n\xE3o significa zero.");
+    const capacity = read2.capacity;
     if (!capacity) {
       warnings.push("C\xE1lculo de capacidade indispon\xEDvel: capacity_by_user n\xE3o foi calculado. Isso n\xE3o significa que ningu\xE9m tem demandas.");
     } else if (capacity.length > CAPACITY_LIMIT) {
@@ -3125,7 +3193,7 @@ var getOperationalSnapshotTool = defineTool17({
     }
     if (counts.overdue > 0) alerts.push(`${counts.overdue} demanda(s) atrasada(s).`);
     if (counts.due_soon > 0) alerts.push(`${counts.due_soon} demanda(s) vencem nos pr\xF3ximos ${days} dia(s).`);
-    if (read.open_urgent) alerts.push(`${read.open_urgent} demanda(s) aberta(s) marcada(s) como urgentes.`);
+    if (read2.open_urgent) alerts.push(`${read2.open_urgent} demanda(s) aberta(s) marcada(s) como urgentes.`);
     const computed = counts.overdue > 5 ? "risco" : counts.overdue > 0 || counts.due_soon > 5 ? "atencao" : "ok";
     const status = partial && computed === "ok" ? "indeterminado" : computed;
     return ok({
@@ -3142,14 +3210,14 @@ var getOperationalSnapshotTool = defineTool17({
       counts,
       partial,
       coverage: {
-        boards_total: read.boards_total,
-        boards_read: read.boards_total - read.boards_failed,
-        boards_failed: read.boards_failed,
+        boards_total: read2.boards_total,
+        boards_read: read2.boards_total - read2.boards_failed,
+        boards_failed: read2.boards_failed,
         complete: !partial
       },
-      by_status: read.by_status,
-      by_stage: read.by_stage,
-      by_priority: read.by_priority,
+      by_status: read2.by_status,
+      by_stage: read2.by_stage,
+      by_priority: read2.by_priority,
       capacity_by_user: capacity ? capacity.slice(0, CAPACITY_LIMIT) : null,
       capacity: {
         available: capacity !== null,
@@ -3157,7 +3225,7 @@ var getOperationalSnapshotTool = defineTool17({
         total_users: capacity ? capacity.length : null,
         returned: capacity ? Math.min(capacity.length, CAPACITY_LIMIT) : null,
         truncated: capacity ? capacity.length > CAPACITY_LIMIT : null,
-        unassigned_active: read.unassigned_active
+        unassigned_active: read2.unassigned_active
       },
       alerts
     }, { warnings, open_url: board_id ? urls.board(board_id) : null });
@@ -3285,18 +3353,8 @@ var listCapabilitiesTool = defineTool18({
       notification_preferences: true,
       attachment_upload: true
     },
-    envelope: { source: "soma", fields: ["source", "generated_at", "open_url", "warnings"] },
-    error_codes: [
-      "PERMISSION_DENIED",
-      "NOT_FOUND",
-      "VALIDATION",
-      "PLAN_LIMIT",
-      "DB_ERROR",
-      "AUTH_EXPIRED",
-      "TIMEOUT",
-      "PARTIAL_RESULT",
-      "UNSUPPORTED"
-    ]
+    envelope: { source: "soma", fields: ["source", "generated_at", "open_url", "warnings", "partial", "meta"] },
+    error_codes: ERROR_CODES
   })
 });
 
@@ -3354,6 +3412,371 @@ function withRestriction(tool) {
   return { ...tool, handler };
 }
 
+// src/lib/mcp/_shared/contract.ts
+import { z as z19 } from "npm:zod@^3.25.76";
+function newRequestId() {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+function logFailure(entry) {
+  try {
+    console.error(JSON.stringify({ event: "mcp.tool_failure", ...entry }));
+  } catch {
+  }
+}
+var isErrorCode = (v) => typeof v === "string" && ERROR_CODES.includes(v);
+var cleanText = (v, fallback) => {
+  if (typeof v !== "string" || !v.trim()) return fallback;
+  const text = redact(v);
+  return isTechnical(text) ? fallback : text;
+};
+function finalizeError(tool, result, requestId, contract) {
+  const given = result.structuredContent ?? {};
+  const text = result.content?.find((c) => c.type === "text")?.text ?? "";
+  const fromText = /^([A-Z_]+):\s*(.*)$/s.exec(text);
+  const code = isErrorCode(given.error_code) ? given.error_code : fromText && isErrorCode(fromText[1]) ? fromText[1] : "INTERNAL_ERROR";
+  const base2 = err(code).structuredContent;
+  const fallback = DEFAULT_ERROR_TEXT[code];
+  const detailSource = given.detail ?? (fromText && isErrorCode(fromText[1]) ? fromText[2] : null);
+  const detail = detailSource == null ? null : cleanText(detailSource, fallback);
+  const guidance = Array.isArray(given.guidance) ? given.guidance : Array.isArray(given.recovery_options) ? given.recovery_options : base2.guidance;
+  const allowed = contract?.errorKeys;
+  const extras = allowed ? Object.fromEntries(Object.entries(given).filter(([k]) => allowed.includes(k))) : given;
+  const dropped = allowed ? Object.keys(given).filter((k) => !allowed.includes(k)) : [];
+  let structured = {
+    ...base2,
+    ...extras,
+    success: false,
+    error_code: code,
+    domain_code: code,
+    message: cleanText(given.message ?? given.user_message, fallback),
+    user_message: cleanText(given.user_message ?? given.message, fallback),
+    detail,
+    guidance: guidance.map((g) => redact(String(g))),
+    recovery_options: guidance.map((g) => redact(String(g))),
+    hint: given.hint == null ? base2.hint : cleanText(given.hint, base2.hint ?? ""),
+    retryable: given.retryable === true,
+    request_id: requestId,
+    partial: given.partial === true || code === "PARTIAL_RESULT"
+  };
+  if (contract && !z19.object(contract.error).strict().safeParse(structured).success) {
+    dropped.push(...Object.keys(extras).filter((k) => !(k in base2)));
+    structured = Object.fromEntries(Object.entries(structured).filter(([k]) => k in base2));
+  }
+  const raw = rawErrorOf(result);
+  logFailure({
+    request_id: requestId,
+    tool,
+    domain_code: code,
+    retryable: structured.retryable,
+    ...raw ? { raw: redact(raw) } : {},
+    ...dropped.length ? { dropped_fields: dropped } : {}
+  });
+  return {
+    content: [
+      { type: "text", text: `${code}: ${detail ?? fallback}` },
+      { type: "text", text: `request_id: ${requestId} \xB7 retryable: ${structured.retryable} \xB7 ${structured.guidance[0] ?? ""}`.trim() }
+    ],
+    structuredContent: structured,
+    isError: true
+  };
+}
+function internalError(tool, requestId, detail, raw, contract) {
+  return finalizeError(tool, err("INTERNAL_ERROR", detail, { raw }), requestId, contract);
+}
+function finalize(tool, contract, result, requestId) {
+  if (result == null) {
+    return internalError(tool, requestId, "A ferramenta n\xE3o devolveu resposta. A opera\xE7\xE3o pode ter sido conclu\xEDda: consulte o estado atual antes de repetir.", "handler returned no result", contract);
+  }
+  const structured = result.structuredContent;
+  if (result.isError === true || structured?.success === false) return finalizeError(tool, result, requestId, contract);
+  if (!structured) {
+    return internalError(tool, requestId, "A resposta veio sem conte\xFAdo estruturado. A opera\xE7\xE3o pode ter sido conclu\xEDda: consulte o estado atual antes de repetir.", "success without structuredContent", contract);
+  }
+  const out = { ...structured, meta: { request_id: requestId } };
+  if (contract) {
+    const parsed = z19.object(contract.success.shape).strict().safeParse(out);
+    if (!parsed.success) {
+      const where = parsed.error.issues.map((i) => `${i.path.join(".") || "(raiz)"}: ${i.code}`).join("; ");
+      return internalError(tool, requestId, "A resposta saiu fora do contrato da ferramenta e foi retida. A opera\xE7\xE3o pode ter sido conclu\xEDda: consulte o estado atual antes de repetir.", `output contract violation: ${where}`, contract);
+    }
+  }
+  return { content: [{ type: "text", text: JSON.stringify(out) }], structuredContent: out };
+}
+function withContract(tool, contract) {
+  const original = tool.handler;
+  const handler = (async (...args) => {
+    const requestId = newRequestId();
+    let result;
+    try {
+      result = await original(...args);
+    } catch (e) {
+      const raw = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+      return internalError(tool.name, requestId, "Falha inesperada ao executar a ferramenta. A opera\xE7\xE3o pode ter sido conclu\xEDda em parte: consulte o estado atual antes de repetir.", raw, contract);
+    }
+    return finalize(tool.name, contract, result, requestId);
+  });
+  return contract ? { ...tool, outputSchema: contract.published, handler } : { ...tool, handler };
+}
+
+// src/lib/mcp/contracts.ts
+import { z as z20 } from "npm:zod@^3.25.76";
+var record = z20.object({}).passthrough();
+var row = record.nullable();
+var rows = z20.array(record);
+var list = z20.array(z20.unknown());
+var str = z20.string();
+var nstr = z20.string().nullable();
+var num2 = z20.number();
+var bool = z20.boolean();
+var json = z20.unknown();
+var effect = z20.enum(["confirmed", "already_applied"]);
+var ENVELOPE_SHAPE = {
+  source: z20.literal("soma"),
+  generated_at: str,
+  open_url: nstr,
+  warnings: z20.array(str),
+  partial: bool.describe("true quando a resposta cobre s\xF3 parte do que foi pedido."),
+  meta: z20.object({ request_id: str }).describe("Identificador desta chamada, para suporte.")
+};
+var ERROR_SHAPE = {
+  success: z20.literal(false),
+  error_code: z20.enum(ERROR_CODES),
+  domain_code: z20.enum(ERROR_CODES),
+  message: str.min(1),
+  user_message: str.min(1),
+  detail: nstr,
+  guidance: z20.array(str).min(1),
+  recovery_options: z20.array(str).min(1),
+  hint: nstr,
+  retryable: bool,
+  request_id: str.min(1),
+  partial: bool,
+  source: z20.literal("soma"),
+  generated_at: str
+};
+var ERROR_EXTRA_SHAPE = {
+  effect: z20.enum(["none", "partial", "unverified"]).optional(),
+  attachment_id: str.optional(),
+  failed_step: str.optional(),
+  steps: record.optional(),
+  resume: record.optional()
+};
+var ERROR_KEYS = [...Object.keys(ERROR_SHAPE), ...Object.keys(ERROR_EXTRA_SHAPE)];
+var ALWAYS = ["source", "generated_at", "partial"];
+function publishedShape(contract) {
+  const failure = { ...ERROR_SHAPE, ...ERROR_EXTRA_SHAPE };
+  const out = {};
+  for (const key of /* @__PURE__ */ new Set([...Object.keys(contract.shape), ...Object.keys(failure)])) {
+    const ok2 = contract.shape[key];
+    const ko = failure[key];
+    if (ALWAYS.includes(key)) {
+      out[key] = ok2;
+      continue;
+    }
+    const base2 = ok2 && ko ? z20.union([ok2, ko]) : ok2 ?? ko;
+    out[key] = base2.optional().describe(ok2 && ko ? "Sucesso e erro." : ok2 ? "Presente no sucesso." : "Presente no erro de neg\xF3cio (isError: true).");
+  }
+  return out;
+}
+var make = (family, shape, extra = {}) => ({ family, shape: { ...ENVELOPE_SHAPE, ...shape }, ...extra });
+var listOf = (key, extra = {}) => make("lista", { [key]: rows, count: num2.int().nonnegative(), ...extra });
+var read = (shape) => make("leitura", shape);
+var created = (shape) => make("cria\xE7\xE3o", { success: z20.literal(true), operation: z20.literal("create"), ...shape });
+var updated = (shape) => make("altera\xE7\xE3o", { success: z20.literal(true), operation: z20.literal("update"), effect, ...shape });
+var deleted = (shape = {}) => make("exclus\xE3o", { success: z20.literal(true), operation: z20.literal("delete"), deleted_id: str, effect, ...shape });
+var action = (shape) => make("a\xE7\xE3o", { success: z20.literal(true), ...shape });
+var summary = (shape) => make("resumo", shape);
+var unavailable = () => make("indispon\xEDvel", {}, { neverSucceeds: true });
+var OUTPUT_CONTRACTS = {
+  // ---- sessão
+  whoami: read({ profile: record }),
+  get_profile: read({ profile: record }),
+  update_profile: action({ effect, profile: record }),
+  // ---- equipes
+  list_my_teams: listOf("teams"),
+  get_team: read({ team: record }),
+  list_team_members: listOf("members"),
+  list_team_positions: listOf("performances"),
+  join_team_with_code: action({ result: json }),
+  get_plan_limits: read({ subscription: row }),
+  // ---- quadros
+  list_boards: listOf("boards"),
+  get_board: read({ board: record }),
+  create_board: created({ board: row }),
+  update_board: updated({ board: record }),
+  archive_board: unavailable(),
+  list_board_members: listOf("members"),
+  add_board_member: created({ member: row }),
+  update_board_member_role: updated({ member: record }),
+  remove_board_member: deleted(),
+  list_board_statuses: listOf("statuses"),
+  list_board_services: listOf("services"),
+  attach_service_to_board: created({ attachment: row }),
+  // ---- demandas
+  list_demands: listOf("demands"),
+  search_demands: listOf("demands"),
+  get_demand: read({ demand: record, assignees: rows }),
+  create_demand: created({ effect, demand: record, assignees: list, responsible_user_id: str }),
+  update_demand: updated({ demand: record.optional(), deadline: record.optional() }),
+  move_demand: updated({ demand: record }),
+  assign_demand: updated({ assignee: record, previous_responsible_user_id: nstr, assignees: list }),
+  add_follower: created({ assignee: row }),
+  remove_follower: deleted(),
+  add_dependency: created({ dependency: row }),
+  archive_demand: updated({ demand: record }),
+  delete_demand: deleted({ mode: z20.enum(["trash", "permanent"]), restorable_until: nstr }),
+  create_demand_with_subdemands: created({ result: json }),
+  reschedule_demand: updated({ result: record }),
+  demand_deadline_history: read({
+    demand: record,
+    original_due_date: nstr,
+    current_due_date: nstr,
+    reschedule_count: num2.int().nonnegative(),
+    changes: rows
+  }),
+  // ---- subtarefas
+  list_subtasks: listOf("subtasks"),
+  create_subtask: created({ subtask: row }),
+  toggle_subtask: updated({ subtask: record }),
+  update_subtask: updated({ subtask: record }),
+  delete_subtask: deleted(),
+  // ---- comentários
+  list_comments: listOf("comments"),
+  post_comment: created({ comment: row }),
+  delete_comment: deleted(),
+  // ---- anexos
+  list_attachments: listOf("attachments"),
+  get_attachment_url: read({ url: str, file_name: nstr, expires_in: num2 }),
+  delete_attachment: deleted({ steps: record, resumed: bool, attachment: record }),
+  request_attachment_upload: read({
+    upload_url: str,
+    storage_path: str,
+    file_name: str,
+    content_type: nstr.optional(),
+    file_size: num2.nullable().optional(),
+    instructions: str
+  }),
+  confirm_attachment_upload: action({ attachment: row }),
+  // ---- tempo
+  start_demand_timer: created({ timer: row, closed_previous: num2.int().nonnegative() }),
+  stop_demand_timer: updated({ stopped: list }),
+  get_active_timer: read({ timer: row }),
+  list_time_entries: listOf("entries"),
+  log_time_entry: created({ entry: row }),
+  // ---- serviços
+  list_services: listOf("services"),
+  get_service: read({ service: record }),
+  create_service: unavailable(),
+  update_service: unavailable(),
+  delete_service: unavailable(),
+  // ---- notas
+  list_notes: listOf("notes"),
+  get_note: read({ note: record }),
+  create_note: created({ note: row }),
+  update_note: updated({ note: record }),
+  archive_note: updated({ note: record }),
+  // ---- projetos
+  list_projects: listOf("projects"),
+  get_project: read({ project: record }),
+  create_project: created({ project: row }),
+  link_demand_to_project: created({ link: row }),
+  // ---- solicitações
+  list_demand_requests: listOf("requests"),
+  get_demand_request: read({ request: record }),
+  create_demand_request: created({ request: row }),
+  respond_to_request: updated({
+    request_id: str.describe("ID da solicita\xE7\xE3o respondida (n\xE3o \xE9 o identificador da chamada)."),
+    status: z20.enum(["approved", "rejected", "returned"]),
+    demand_created: bool.optional(),
+    request: record.optional(),
+    parent_id: str.optional(),
+    subdemand_ids: z20.array(str).optional(),
+    meeting: record.nullable().optional()
+  }),
+  // ---- modelos
+  list_templates: listOf("templates"),
+  get_template: read({ template: record }),
+  create_template: created({ template: row }),
+  update_template: updated({ template: record }),
+  delete_template: deleted(),
+  // ---- recorrências
+  list_recurring_demands: listOf("recurring"),
+  get_recurring_demand: read({ recurring: record }),
+  create_recurring_demand: created({ recurring: row }),
+  update_recurring_demand: updated({ recurring: record }),
+  pause_recurring: updated({ recurring: record }),
+  resume_recurring: updated({ recurring: record }),
+  delete_recurring: deleted(),
+  // ---- notificações
+  list_notifications: listOf("notifications"),
+  mark_notification_read: updated({ notification: record }),
+  mark_all_read: action({ updated: num2.int().nonnegative() }),
+  get_notification_preferences: read({ preferences: record }),
+  update_notification_preferences: action({ updated: rows }),
+  // ---- links públicos
+  create_demand_share_token: created({ effect, token: record, share_url: str }),
+  list_demand_share_tokens: listOf("tokens"),
+  revoke_demand_share_token: deleted(),
+  // ---- resumos
+  board_summary_stats: summary({
+    board: json,
+    timezone: nstr,
+    today: nstr,
+    scope: json,
+    period: json,
+    definitions: json,
+    current: json,
+    period_flow: json,
+    monthly_limit: json
+  }),
+  overdue_demands: summary({
+    overdue: rows,
+    count: num2.int().nonnegative(),
+    total_count: num2.int().nonnegative(),
+    truncated: bool,
+    deadline_history_available: bool,
+    reference: record
+  }),
+  due_soon_demands: summary({
+    due_soon: rows,
+    count: num2.int().nonnegative(),
+    total_count: num2.int().nonnegative(),
+    truncated: bool,
+    reference: record
+  }),
+  get_operational_snapshot: summary({
+    status: str,
+    scope: record,
+    period: record,
+    reference: record,
+    counts: record,
+    coverage: record,
+    by_status: record.nullable(),
+    by_stage: list.nullable(),
+    by_priority: record.nullable(),
+    capacity_by_user: list.nullable(),
+    capacity: record.nullable(),
+    alerts: list
+  }),
+  risk_of_delay: listOf("at_risk"),
+  user_productivity_stats: summary({
+    user_id: str,
+    period: record,
+    total_time_seconds: num2,
+    total_time_hours: num2,
+    delivered_count: num2.int().nonnegative()
+  }),
+  // ---- diagnóstico
+  ping: read({ pong: z20.literal(true) }),
+  get_server_version: read({ name: str, version: str, docs_url: str, protocol: str }),
+  list_capabilities: read({ domains: z20.array(str), features: record, envelope: record, error_codes: z20.array(str) })
+};
+function contractFor(name) {
+  const success = OUTPUT_CONTRACTS[name];
+  if (!success) return void 0;
+  return { success, error: { ...ERROR_SHAPE, ...ERROR_EXTRA_SHAPE }, errorKeys: ERROR_KEYS, published: publishedShape(success) };
+}
+
 // src/lib/mcp/index.ts
 var projectRef = "erxhxmetrvkigjwxchbj";
 var mcp_default = defineMcp({
@@ -3370,11 +3793,16 @@ var mcp_default = defineMcp({
     "  - `generated_at` (ISO-8601)",
     "  - `open_url` \u2014 link can\xF4nico para abrir o recurso no SoMA+ (quando aplic\xE1vel)",
     "  - `warnings[]` \u2014 avisos n\xE3o fatais",
-    "  - payload espec\xEDfico da tool",
+    "  - `partial` \u2014 `true` quando a resposta cobre s\xF3 parte do que foi pedido",
+    "  - `meta.request_id` \u2014 identificador da chamada",
+    "  - payload espec\xEDfico da tool, conforme o `outputSchema` publicado",
     "",
-    "## C\xF3digos de erro (`isError: true` + `error_code`)",
-    "PERMISSION_DENIED \xB7 NOT_FOUND \xB7 VALIDATION \xB7 PLAN_LIMIT \xB7 DB_ERROR \xB7 AUTH_EXPIRED \xB7 TIMEOUT \xB7 PARTIAL_RESULT \xB7 UNSUPPORTED",
-    "Cada erro traz `user_message` (pt-BR) e `recovery_options[]`.",
+    "## Erros de neg\xF3cio (`isError: true`)",
+    "`domain_code` (igual a `error_code`): PERMISSION_DENIED \xB7 NOT_FOUND \xB7 VALIDATION \xB7 PLAN_LIMIT \xB7 DB_ERROR \xB7 AUTH_EXPIRED \xB7 TIMEOUT \xB7 PARTIAL_RESULT \xB7 UNSUPPORTED \xB7 INTERNAL_ERROR",
+    "Cada erro traz `message` (pt-BR), `detail`, `guidance[]`, `request_id` e `retryable`.",
+    "S\xF3 repita a chamada quando `retryable` for `true`. Com `retryable: false`, siga `guidance` e informe o `request_id` ao usu\xE1rio.",
+    "Com `partial: true` em um erro, parte da a\xE7\xE3o foi conclu\xEDda: consulte o estado antes de qualquer nova tentativa.",
+    "Um erro sem `domain_code` \xE9 de protocolo (argumento fora do esquema de entrada, ferramenta inexistente, conex\xE3o): corrija a chamada.",
     "",
     "## Fluxo can\xF4nico",
     "1. `whoami` \u2014 confirma identidade.",
@@ -3522,7 +3950,7 @@ var mcp_default = defineMcp({
     pingTool,
     getServerVersionTool,
     listCapabilitiesTool
-  ].map(withRestriction)
+  ].map(withRestriction).map((tool) => withContract(tool, contractFor(tool.name)))
 });
 
 // lovable-mcp-supabase-entry.ts

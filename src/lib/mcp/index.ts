@@ -79,6 +79,9 @@ import {
 import { pingTool, getServerVersionTool, listCapabilitiesTool } from "./tools/meta";
 // MCP-01: trava reversível dos fluxos P0 ainda não validados.
 import { withRestriction } from "./_shared/restrictions";
+// MCP-16: contrato de saída por ferramenta, request_id e falhas padronizadas em toda chamada.
+import { withContract } from "./_shared/contract";
+import { contractFor } from "./contracts";
 
 // Servidor MCP autenticado via OAuth 2.1 (Supabase como authorization server).
 const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unset";
@@ -98,11 +101,16 @@ export default defineMcp({
     "  - `generated_at` (ISO-8601)",
     "  - `open_url` — link canônico para abrir o recurso no SoMA+ (quando aplicável)",
     "  - `warnings[]` — avisos não fatais",
-    "  - payload específico da tool",
+    "  - `partial` — `true` quando a resposta cobre só parte do que foi pedido",
+    "  - `meta.request_id` — identificador da chamada",
+    "  - payload específico da tool, conforme o `outputSchema` publicado",
     "",
-    "## Códigos de erro (`isError: true` + `error_code`)",
-    "PERMISSION_DENIED · NOT_FOUND · VALIDATION · PLAN_LIMIT · DB_ERROR · AUTH_EXPIRED · TIMEOUT · PARTIAL_RESULT · UNSUPPORTED",
-    "Cada erro traz `user_message` (pt-BR) e `recovery_options[]`.",
+    "## Erros de negócio (`isError: true`)",
+    "`domain_code` (igual a `error_code`): PERMISSION_DENIED · NOT_FOUND · VALIDATION · PLAN_LIMIT · DB_ERROR · AUTH_EXPIRED · TIMEOUT · PARTIAL_RESULT · UNSUPPORTED · INTERNAL_ERROR",
+    "Cada erro traz `message` (pt-BR), `detail`, `guidance[]`, `request_id` e `retryable`.",
+    "Só repita a chamada quando `retryable` for `true`. Com `retryable: false`, siga `guidance` e informe o `request_id` ao usuário.",
+    "Com `partial: true` em um erro, parte da ação foi concluída: consulte o estado antes de qualquer nova tentativa.",
+    "Um erro sem `domain_code` é de protocolo (argumento fora do esquema de entrada, ferramenta inexistente, conexão): corrija a chamada.",
     "",
     "## Fluxo canônico",
     "1. `whoami` — confirma identidade.",
@@ -176,5 +184,5 @@ export default defineMcp({
     getOperationalSnapshotTool, riskOfDelayTool, userProductivityStatsTool,
     // meta
     pingTool, getServerVersionTool, listCapabilitiesTool,
-  ].map(withRestriction),
+  ].map(withRestriction).map((tool) => withContract(tool, contractFor(tool.name))),
 });
