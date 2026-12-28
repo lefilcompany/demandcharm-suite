@@ -358,5 +358,8 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] MCP-07 no servidor publicado — após publicação autorizada, repetir o panorama com OAuth de teste em equipe e quadro fictícios; não exercitado nesta issue.
 - [x] MCP-08 — função compartilhada de efeito (_shared/effect.ts) nas exclusões e atualizações unitárias; delete_demand segue a lixeira, exige confirm_title, distingue confirmado, já aplicado e recusado, e saiu da trava. 61 testes novos; E01 passa. Sem migração. Evidências em docs/mcp/MCP-08-efeito-de-gravacoes-e-exclusoes.md.
 - [ ] MCP-08 no servidor publicado — após publicação autorizada, repetir excluir, repetir, alvo de outra equipe e exclusão definitiva com OAuth de teste; não exercitado nesta issue.
-- [ ] MCP-09 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [x] MCP-09 (código) — create_demand e assign_demand gravam por duas funções de banco tudo ou nada; etapa por status_id ativo e permitido, aeiou_origin preservado, responsável obrigatório, troca com trava por demanda. 20 testes novos; E08 passa; funções validadas no banco em operação desfeita. Evidências em docs/mcp/MCP-09-criacao-e-atribuicao-em-transacao.md.
+- [ ] MCP-09 (banco) — aguarda o Kelven autorizar: instalar docs/mcp/sql/MCP-09-criar-demanda-e-trocar-responsavel.sql, retirar create_demand e assign_demand da trava, rodar build e testes, e então testar duas atribuições simultâneas com contas de teste.
+- [ ] MCP-09 no servidor publicado — após publicação autorizada, repetir criação, recusas e troca com OAuth de teste; não exercitado nesta issue.
+- [ ] MCP-10 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

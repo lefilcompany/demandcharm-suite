@@ -27,6 +27,12 @@
  * demanda que identifica o recurso. A chamada ganhou esse argumento para que o caso continue
  * exercitando a ausência de linha afetada, e não a validação de entrada. O roteiro simulado
  * (nenhuma linha) e a asserção continuam os originais.
+ *
+ * Adaptação MCP-09 (roteiro de E08): create_demand deixou de inserir direto em demands; a demanda
+ * e os responsáveis são gravados pela função de banco create_demand_with_assignees, depois de ler
+ * o papel da conta no quadro. O roteiro simulado ganhou essas duas respostas e a primeira asserção
+ * passou a olhar o status_id enviado à função (antes, o do insert). O valor esperado, a mensagem e
+ * a segunda asserção (somente etapas ativas) são os originais.
  */
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -124,9 +130,9 @@ test('E07 | falha no cálculo de capacidade precisa aparecer',async()=>{
   assert.ok(visible(r),'Capacidade vazia sem aviso')
 })
 test('E08 | etapa padrão usa status_id do vínculo ativo',async()=>{
-  const t=setup([['boards',ok({id:board,team_id:team})],['board_statuses',ok({id:mockId(7),status_id:mockId(8)})],['demands',ok({id:demand})]])
+  const t=setup([['boards',ok({id:board,team_id:team})],['board_statuses',ok({id:mockId(7),status_id:mockId(8)})],['board_members',ok({role:'admin'})],['rpc/create_demand_with_assignees',ok({demand:{id:demand,status_id:mockId(8)},assignees:[]})]])
   await t.run('create_demand',{board_id:board,title:'Teste'})
-  assert.equal(t.calls[2].steps.find(s=>s[0]==='insert')[1].status_id,mockId(8),'A criação usou o ID do vínculo')
+  assert.equal(t.calls[3].steps.find(s=>s[0]==='rpc')[1].p_demand.status_id,mockId(8),'A criação usou o ID do vínculo')
   assert.ok(t.calls[1].steps.some(s=>s[0]==='eq'&&s[1]==='is_active'&&s[2]===true))
 })
 test('E09 | falha no armazenamento não confirma exclusão completa',async()=>{

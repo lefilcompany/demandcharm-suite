@@ -8,6 +8,55 @@ import { zUuid, zPriority, zIsoDate, zAeiouOrigin } from "../../_shared/zod-comm
 
 const DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
 
+/** Prioridade do contrato do MCP → valor gravado no banco. */
+const PRIORITY_DB: Record<string, string> = { low: "baixa", medium: "média", high: "alta", urgent: "urgente" };
+
+type Stage = { link_id: string; status_id: string; position: number; name: string };
+
+/** Etapas ativas do quadro que o papel enxerga. `status_id` é o que a demanda grava; `link_id` é o vínculo. */
+function allowedStages(data: unknown, role: string | null): Stage[] {
+  const rows = (Array.isArray(data) ? data : data ? [data] : []) as any[];
+  return rows.flatMap((row) => {
+    if (row.is_active === false) return [];
+    const st = Array.isArray(row.status) ? row.status[0] : row.status;
+    const status_id = row.status_id ?? st?.id;
+    if (!status_id) return [];
+    const visibleTo = Array.isArray(row.visible_to_roles) && row.visible_to_roles.length ? row.visible_to_roles : null;
+    if (role && visibleTo && !visibleTo.includes(role)) return [];
+    return [{ link_id: row.id, status_id, position: row.position ?? 0, name: String(st?.name ?? "") }];
+  });
+}
+
+/** Etapa de entrada do quadro: espelho de `board_entry_status_id` no banco. */
+function entryStage(stages: Stage[]): Stage | undefined {
+  const rank = (name: string) => {
+    const n = name.trim().toLowerCase();
+    if (["fazendo", "em ajuste", "ajuste"].includes(n)) return 3;
+    if (["solicitações", "solicitacoes", "atrasado"].includes(n)) return 2;
+    if (n.startsWith("aprova") || n.startsWith("em revis") || n.startsWith("em_aprova")) return 1;
+    return 0;
+  };
+  return stages
+    .filter((s) => s.name.trim().toLowerCase() !== "entregue")
+    .sort((a, b) => rank(a.name) - rank(b.name) || a.position - b.position)[0];
+}
+
+/** Erro de uma função transacional: como ela é tudo ou nada, nenhuma parte ficou gravada. */
+function transactionError(e: { message?: string; code?: string }, resource: string, kept: string) {
+  const message = e.message ?? "";
+  const detail = (prefix: string) => `${message.slice(prefix.length).trim()} ${kept}`;
+  if (e.code === "PGRST202" || /could not find the function/i.test(message)) {
+    return err("UNSUPPORTED", `Esta operação ainda não está instalada no banco do SoMA+. ${kept}`, { recovery: ["Usar a interface do SoMA+"] });
+  }
+  if (message.startsWith("NOT_FOUND:") || e.code === "P0002") return noEffect(resource);
+  if (message.startsWith("VALIDATION:")) return err("VALIDATION", detail("VALIDATION:"));
+  if (message.startsWith("ASSIGNEE_UNAVAILABLE:")) {
+    return err("VALIDATION", detail("ASSIGNEE_UNAVAILABLE:"), { recovery: ["Escolher outra pessoa", "Ajustar o prazo da demanda"] });
+  }
+  if (message.startsWith("PERMISSION_DENIED:")) return err("PERMISSION_DENIED", detail("PERMISSION_DENIED:"));
+  return fromPgError(e);
+}
+
 export const listDemandsTool = defineTool({
   name: "list_demands",
   title: "List demands",
@@ -82,7 +131,12 @@ export const getDemandTool = defineTool({
 export const createDemandTool = defineTool({
   name: "create_demand",
   title: "Create demand",
-  description: "Create a demand on a board. If status_id is omitted, the board default is used. Optional assignees and AEIOU origin.",
+  description:
+    "Create a demand on a board together with its responsible and followers, in one database transaction: if any " +
+    "required link fails, nothing is created. `status_id` must be the status_id of an active stage of that board that " +
+    "your role can see (from list_board_statuses; not the board-stage link id); when omitted, the board entry stage " +
+    "is used. `responsible_user_id` and followers must be board members; when the responsible is omitted, the caller " +
+    "becomes the responsible. `aeiou_origin` is stored as sent.",
   inputSchema: {
     board_id: zUuid,
     title: z.string().trim().min(1).max(500),
@@ -91,7 +145,7 @@ export const createDemandTool = defineTool({
     due_date: zIsoDate.optional(),
     priority: zPriority.optional(),
     service_id: zUuid.optional(),
-    responsible_user_id: zUuid.optional().describe("Primary responsible (is_primary=true)."),
+    responsible_user_id: zUuid.optional().describe("Primary responsible (is_primary=true). Defaults to the caller."),
     follower_user_ids: z.array(zUuid).max(20).optional(),
     aeiou_origin: zAeiouOrigin.optional(),
   },
@@ -99,47 +153,73 @@ export const createDemandTool = defineTool({
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const client = sb(ctx);
+    const userId = ctx.getUserId()!;
 
-    // Resolve board team + default status
+    // Leitura com as políticas da conta: quadro invisível é igual a quadro inexistente.
     const { data: board, error: bErr } = await client.from("boards").select("id, team_id").eq("id", input.board_id).maybeSingle();
     if (bErr) return fromPgError(bErr);
-    if (!board) return err("NOT_FOUND", "Board not found");
+    if (!board) return err("NOT_FOUND", "Quadro não encontrado ou não visível para sua conta. Nada foi criado.");
+
+    // Etapas ativas do quadro que o papel da conta enxerga, identificadas por status_id.
+    const [stagesRes, memberRes] = await Promise.all([
+      client.from("board_statuses")
+        .select("id, status_id, position, is_active, visible_to_roles, status:demand_statuses(id, name)")
+        .eq("board_id", input.board_id)
+        .eq("is_active", true)
+        .order("position", { ascending: true })
+        .order("id", { ascending: true }),
+      client.from("board_members").select("role").eq("board_id", input.board_id).eq("user_id", userId).maybeSingle(),
+    ]);
+    if (stagesRes.error) return fromPgError(stagesRes.error);
+    if (memberRes.error) return fromPgError(memberRes.error);
+    const stages = allowedStages(stagesRes.data, (memberRes.data as any)?.role ?? null);
 
     let status_id = input.status_id;
-    if (!status_id) {
-      const { data: st } = await client.from("board_statuses").select("id").eq("board_id", input.board_id).order("position").limit(1).maybeSingle();
-      status_id = st?.id;
-      if (!status_id) return err("VALIDATION", "Board has no statuses");
+    if (status_id) {
+      if (!stages.some((s) => s.status_id === status_id)) {
+        const isLinkId = stages.some((s) => s.link_id === status_id);
+        return err(
+          "VALIDATION",
+          isLinkId
+            ? "O valor enviado é o ID do vínculo da etapa. Envie o status_id da etapa, como devolvido por list_board_statuses. Nada foi criado."
+            : "A etapa informada não é uma etapa ativa deste quadro disponível para o seu papel. Nada foi criado.",
+          { recovery: ["Consultar list_board_statuses deste quadro e usar o status_id"] },
+        );
+      }
+    } else {
+      status_id = entryStage(stages)?.status_id;
+      if (!status_id) return err("VALIDATION", "O quadro não tem etapa ativa disponível para receber a demanda. Nada foi criado.");
     }
 
-    const patch: Record<string, unknown> = {
+    const responsible = input.responsible_user_id ?? userId;
+    const followers = [...new Set(input.follower_user_ids ?? [])].filter((u) => u !== responsible);
+    const p_demand: Record<string, unknown> = {
       board_id: input.board_id,
-      team_id: board.team_id,
+      status_id,
       title: input.title,
       description: input.description,
-      status_id,
       due_date: input.due_date,
-      priority: input.priority,
+      priority: input.priority ? PRIORITY_DB[input.priority] : undefined,
       service_id: input.service_id,
-      created_by: ctx.getUserId(),
+      aeiou_origin: input.aeiou_origin,
     };
-    if (input.aeiou_origin) (patch as any).aeiou_origin = input.aeiou_origin;
-    Object.keys(patch).forEach(k => patch[k] === undefined && delete patch[k]);
+    Object.keys(p_demand).forEach(k => p_demand[k] === undefined && delete p_demand[k]);
 
-    const { data: demand, error } = await client.from("demands").insert(patch).select().maybeSingle();
-    if (error) return fromPgError(error);
-    if (!demand) return err("DB_ERROR", "Insert returned no row");
+    // Demanda e vínculos obrigatórios na mesma transação (função do banco, com as políticas da conta).
+    const { data, error } = await client.rpc("create_demand_with_assignees", {
+      p_demand, p_responsible_user_id: responsible, p_follower_user_ids: followers,
+    });
+    if (error) return transactionError(error, "o quadro", "Nada foi criado.");
+    const demand = (data as any)?.demand;
+    if (!demand?.id) return err("DB_ERROR", "O banco não devolveu a demanda criada; a criação não foi confirmada.");
 
-    // Assignees
-    const rows: Array<{ demand_id: string; user_id: string; is_primary: boolean }> = [];
-    if (input.responsible_user_id) rows.push({ demand_id: demand.id, user_id: input.responsible_user_id, is_primary: true });
-    for (const uid of input.follower_user_ids ?? []) if (uid !== input.responsible_user_id) rows.push({ demand_id: demand.id, user_id: uid, is_primary: false });
-    if (rows.length) {
-      const { error: aErr } = await client.from("demand_assignees").insert(rows);
-      if (aErr) return okCreated({ demand, warnings: [`Assignees not linked: ${aErr.message}`] }, { open_url: urls.demand(demand.id) });
-    }
-
-    return okCreated({ demand }, { open_url: urls.demand(demand.id) });
+    const warnings = input.responsible_user_id
+      ? []
+      : ["Nenhum responsável foi informado: quem criou a demanda ficou como responsável."];
+    return okCreated(
+      { effect: "confirmed", demand, assignees: (data as any).assignees ?? [], responsible_user_id: responsible },
+      { open_url: urls.demand(demand.id), warnings },
+    );
   },
 });
 
@@ -186,22 +266,26 @@ export const moveDemandTool = defineTool({
 export const assignDemandTool = defineTool({
   name: "assign_demand",
   title: "Assign responsible",
-  description: "Set the primary responsible for a demand. Any previous primary becomes a follower.",
+  description:
+    "Set the primary responsible for a demand in one database transaction: the previous responsible becomes a " +
+    "follower and nobody is removed. If the change fails, the original responsible stays. The person must be a member " +
+    "of the demand's board. `effect` is \"confirmed\" when changed now and \"already_applied\" when that person " +
+    "already was the responsible.",
   inputSchema: { demand_id: zUuid, user_id: zUuid },
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, user_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const client = sb(ctx);
-    // Demote current primary → follower
-    const { error: e1 } = await client.from("demand_assignees").update({ is_primary: false })
-      .eq("demand_id", demand_id).eq("is_primary", true);
-    if (e1) return fromPgError(e1);
-    // Upsert new primary
-    const { data, error } = await client.from("demand_assignees")
-      .upsert({ demand_id, user_id, is_primary: true }, { onConflict: "demand_id,user_id" })
-      .select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okUpdated({ assignee: data }, { open_url: urls.demand(demand_id) });
+    // Rebaixar o anterior e promover o novo acontecem juntos no banco, uma troca por vez em cada demanda.
+    const { data, error } = await sb(ctx).rpc("set_demand_responsible", { p_demand_id: demand_id, p_user_id: user_id });
+    if (error) return transactionError(error, "a demanda", "O responsável atual foi mantido.");
+    const result = data as any;
+    if (!result?.assignee) return noEffect("a demanda");
+    return okUpdated({
+      effect: result.effect === "already_applied" ? "already_applied" : "confirmed",
+      assignee: result.assignee,
+      previous_responsible_user_id: result.previous_responsible_user_id ?? null,
+      assignees: result.assignees ?? [],
+    }, { open_url: urls.demand(demand_id) });
   },
 });
 

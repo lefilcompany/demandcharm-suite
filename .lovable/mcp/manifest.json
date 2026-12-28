@@ -713,7 +713,7 @@
       {
         "name": "create_demand",
         "title": "Create demand",
-        "description": "Create a demand on a board. If status_id is omitted, the board default is used. Optional assignees and AEIOU origin.",
+        "description": "Create a demand on a board together with its responsible and followers, in one database transaction: if any required link fails, nothing is created. `status_id` must be the status_id of an active stage of that board that your role can see (from list_board_statuses; not the board-stage link id); when omitted, the board entry stage is used. `responsible_user_id` and followers must be board members; when the responsible is omitted, the caller becomes the responsible. `aeiou_origin` is stored as sent.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -757,7 +757,7 @@
             },
             "responsible_user_id": {
               "$ref": "#/properties/board_id",
-              "description": "Primary responsible (is_primary=true)."
+              "description": "Primary responsible (is_primary=true). Defaults to the caller."
             },
             "follower_user_ids": {
               "type": "array",
@@ -908,7 +908,7 @@
       {
         "name": "assign_demand",
         "title": "Assign responsible",
-        "description": "Set the primary responsible for a demand. Any previous primary becomes a follower.",
+        "description": "Set the primary responsible for a demand in one database transaction: the previous responsible becomes a follower and nobody is removed. If the change fails, the original responsible stays. The person must be a member of the demand's board. `effect` is \"confirmed\" when changed now and \"already_applied\" when that person already was the responsible.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": true,
