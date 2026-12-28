@@ -3,7 +3,8 @@ import { z } from "zod";
 import { sb } from "../../_shared/supabase";
 import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { affectedRow, applyState, noEffect } from "../../_shared/effect";
-import { zUuid, zPriority, zIsoDate } from "../../_shared/zod-common";
+import { calculateNextRunDate } from "../../../recurrence";
+import { zUuid, zPriority, zIsoDate, definedOnly, PRIORITY_DB } from "../../_shared/zod-common";
 
 export const listRecurringDemandsTool = defineTool({
   name: "list_recurring_demands",
@@ -61,7 +62,14 @@ export const createRecurringDemandTool = defineTool({
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("recurring_demands")
-      .insert({ ...input, created_by: ctx.getUserId(), is_active: true }).select().maybeSingle();
+      .insert({
+        ...input,
+        // Mesma gravação da tela: prioridade no valor do banco e próxima execução calculada na criação.
+        priority: input.priority ? PRIORITY_DB[input.priority] : undefined,
+        next_run_date: calculateNextRunDate(input.frequency, input.start_date, input.weekdays, input.day_of_month),
+        created_by: ctx.getUserId() as string,
+        is_active: true,
+      }).select().maybeSingle();
     if (error) return fromPgError(error);
     return okCreated({ recurring: data });
   },
@@ -84,9 +92,9 @@ export const updateRecurringDemandTool = defineTool({
     assignee_ids: z.array(zUuid).max(20).optional(),
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ recurring_id, ...patch }, ctx) => {
+  handler: async ({ recurring_id, ...fields }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    Object.keys(patch).forEach(k => (patch as any)[k] === undefined && delete (patch as any)[k]);
+    const patch = definedOnly(fields);
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("recurring_demands").update(patch).eq("id", recurring_id).select().maybeSingle();
     if (error) return fromPgError(error);
@@ -105,7 +113,7 @@ export const pauseRecurringTool = defineTool({
     const a = requireAuth(ctx); if (a) return a;
     const r = await applyState(sb(ctx), {
       table: "recurring_demands", match: { id: recurring_id }, patch: { is_active: false },
-      isApplied: (row: any) => row.is_active === false, resource: "a recorrência",
+      isApplied: (row) => row.is_active === false, resource: "a recorrência",
     });
     if ("response" in r) return r.response;
     return okUpdated({ recurring: r.row, effect: r.effect });
@@ -122,7 +130,7 @@ export const resumeRecurringTool = defineTool({
     const a = requireAuth(ctx); if (a) return a;
     const r = await applyState(sb(ctx), {
       table: "recurring_demands", match: { id: recurring_id }, patch: { is_active: true },
-      isApplied: (row: any) => row.is_active === true, resource: "a recorrência",
+      isApplied: (row) => row.is_active === true, resource: "a recorrência",
     });
     if ("response" in r) return r.response;
     return okUpdated({ recurring: r.row, effect: r.effect });

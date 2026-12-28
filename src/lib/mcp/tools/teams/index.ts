@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { sb } from "../../_shared/supabase";
+import { sb, type Row } from "../../_shared/supabase";
 import { ok, okList, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { urls } from "../../_shared/urls";
 import { zUuid } from "../../_shared/zod-common";
@@ -9,7 +9,9 @@ import { zUuid } from "../../_shared/zod-common";
 // não fazem parte da descoberta nem do detalhe operacional pelo MCP.
 const TEAM_OPERATIONAL_FIELDS = "id, name, description, created_at, updated_at, created_by, active";
 
-function toTeamOperational(team: any) {
+type TeamOperational = Pick<Row<"teams">, "id" | "name" | "description" | "created_at" | "updated_at" | "created_by" | "active">;
+
+function toTeamOperational(team: TeamOperational) {
   return {
     id: team.id,
     name: team.name,
@@ -21,7 +23,7 @@ function toTeamOperational(team: any) {
   };
 }
 
-function toTeamMembership(membership: any) {
+function toTeamMembership(membership: Pick<Row<"team_members">, "role" | "team_id" | "joined_at"> & { teams: TeamOperational | null }) {
   return {
     role: membership.role,
     team_id: membership.team_id,
@@ -114,7 +116,7 @@ export const getPlanLimitsTool = defineTool({
   handler: async ({ team_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data: sub, error } = await sb(ctx).from("subscriptions")
-      .select("plan_id, status, plans(id, name, max_boards, max_demands_per_month, max_team_members, max_services, max_notes)")
+      .select("plan_id, status, plans(id, name, max_boards, max_demands_per_month, max_team_members:max_members, max_services, max_notes)")
       .eq("team_id", team_id).maybeSingle();
     if (error) return fromPgError(error);
     return ok({ subscription: sub });

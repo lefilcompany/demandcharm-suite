@@ -4,7 +4,7 @@ import { sb } from "../../_shared/supabase";
 import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { affectedRow, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
-import { zUuid, zBoardRole } from "../../_shared/zod-common";
+import { zUuid, zBoardRole, definedOnly } from "../../_shared/zod-common";
 
 // boards não possui archived_at no esquema atual. O produto também não oferece
 // arquivamento de quadros; a leitura deve continuar útil sem inventar esse estado.
@@ -73,9 +73,9 @@ export const updateBoardTool = defineTool({
     description: z.string().max(2000).optional(),
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ board_id, ...patch }, ctx) => {
+  handler: async ({ board_id, ...fields }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    Object.keys(patch).forEach(k => (patch as any)[k] === undefined && delete (patch as any)[k]);
+    const patch = definedOnly(fields);
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("boards").update(patch).eq("id", board_id).select().maybeSingle();
     if (error) return fromPgError(error);

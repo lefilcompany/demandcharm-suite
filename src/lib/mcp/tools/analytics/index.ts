@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { sb } from "../../_shared/supabase";
+import { sb, type Row } from "../../_shared/supabase";
 import { ok, okList, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { DEFAULT_TIMEZONE, DEFAULT_WINDOW_DAYS, addDays, readDeadlineFacts, readDemandRows, scopeWarnings, todayInTimezone, resolveBoardIds, BOARD_NOT_VISIBLE } from "./deadlines";
 import { CAPACITY_LIMIT, readOperationalSnapshot } from "./snapshot";
@@ -92,7 +92,8 @@ export const overdueDemandsTool = defineTool({
     const facts = read.rows.filter((f) => details.byId.has(f.id));
 
     // Histórico auxiliar: uma falha aqui é avisada e nunca vira "zero reagendamentos".
-    const byDemand = new Map<string, any[]>();
+    type DeadlineChange = Pick<Row<"demand_due_date_changes">, "demand_id" | "previous_due_date" | "new_due_date" | "reason" | "created_at">;
+    const byDemand = new Map<string, DeadlineChange[]>();
     let historyAvailable = true;
     for (let i = 0; i < facts.length && historyAvailable; i += 100) {
       const { data: changes, error } = await client.from("demand_due_date_changes")
@@ -101,9 +102,9 @@ export const overdueDemandsTool = defineTool({
         .order("created_at", { ascending: true });
       if (error) { historyAvailable = false; break; }
       for (const c of changes ?? []) {
-        const list = byDemand.get((c as any).demand_id) ?? [];
+        const list = byDemand.get(c.demand_id) ?? [];
         list.push(c);
-        byDemand.set((c as any).demand_id, list);
+        byDemand.set(c.demand_id, list);
       }
     }
 

@@ -1,7 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { sb } from "../../_shared/supabase";
-import { ok, okList, okCreated, okUpdated, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { sb, type Db, type Row } from "../../_shared/supabase";
+import { ok, okList, okCreated, okUpdated, err, fromPgError, requireAuth, type ErrorCode } from "../../_shared/envelope";
 import { urls } from "../../_shared/urls";
 import { zUuid, zPriority, zIsoDate } from "../../_shared/zod-common";
 import { affectedRow, noEffect } from "../../_shared/effect";
@@ -23,19 +23,21 @@ function approvalError(e: { message?: string; code?: string }) {
   }
   if (e.code === "P0001" || /pendentes|sem quadro|status padr[ãa]o/i.test(message)) return err("VALIDATION", detail);
   const base = fromPgError(e);
-  return err(base.structuredContent.error_code as any, detail);
+  return err(base.structuredContent.error_code as ErrorCode, detail);
 }
 
 /** A conta é aprovadora desta solicitação? (administrador ou coordenador do quadro ou da equipe) */
-async function isApprover(client: ReturnType<typeof sb>, userId: string, request: any): Promise<boolean | { error: any }> {
+async function isApprover(
+  client: Db, userId: string, request: Pick<Row<"demand_requests">, "board_id" | "team_id">,
+): Promise<boolean | { error: { message?: string; code?: string } }> {
   if (request.board_id) {
     const { data, error } = await client.from("board_members").select("role").eq("board_id", request.board_id).eq("user_id", userId);
     if (error) return { error };
-    if ((data ?? []).some((m: any) => APPROVER_ROLES.includes(m.role))) return true;
+    if ((data ?? []).some((m) => APPROVER_ROLES.includes(m.role))) return true;
   }
   const { data, error } = await client.from("team_members").select("role").eq("team_id", request.team_id).eq("user_id", userId);
   if (error) return { error };
-  return (data ?? []).some((m: any) => APPROVER_ROLES.includes(m.role));
+  return (data ?? []).some((m) => APPROVER_ROLES.includes(m.role));
 }
 
 export const listDemandRequestsTool = defineTool({
@@ -126,7 +128,7 @@ export const respondToRequestTool = defineTool({
     const client = sb(ctx);
     const read = await client.from("demand_requests").select("*").eq("id", request_id).maybeSingle();
     if (read.error) return fromPgError(read.error);
-    const request = read.data as any;
+    const request = read.data;
     if (!request) return noEffect("a solicitação");
     const current = STATUS_LABEL[request.status] ?? request.status;
 
@@ -173,7 +175,7 @@ export const respondToRequestTool = defineTool({
       }
       const members = await client.from("board_members").select("user_id").eq("board_id", request.board_id).in("user_id", assignees);
       if (members.error) return fromPgError(members.error);
-      const found = new Set((members.data ?? []).map((m: any) => m.user_id));
+      const found = new Set((members.data ?? []).map((m) => m.user_id));
       if (assignees.some((id) => !found.has(id))) {
         return err("VALIDATION", `Responsável e acompanhantes precisam participar do quadro da solicitação. ${UNCHANGED}`, {
           recovery: ["Consultar list_board_members", "Adicionar a pessoa ao quadro antes de aprovar"],
@@ -214,14 +216,14 @@ export const respondToRequestTool = defineTool({
     if (repeated) {
       const subs = await client.from("demands").select("id").eq("parent_demand_id", parentId).order("created_at", { ascending: true });
       if (subs.error) warnings.push("As subdemandas não puderam ser lidas agora.");
-      else subdemandIds = (subs.data ?? []).map((d: any) => d.id);
+      else subdemandIds = (subs.data ?? []).map((d) => d.id);
     }
 
     let meeting: Record<string, unknown> | null = null;
     if (plan) {
       const existing = await client.from("demand_meetings")
         .select("id, starts_at, ends_at, timezone, sync_status").eq("demand_id", parentId).maybeSingle();
-      const found = existing.data as any;
+      const found = existing.data;
       if (found) {
         meeting = { scheduled: true, meeting_id: found.id, starts_at: found.starts_at, ends_at: found.ends_at, timezone: found.timezone, calendar_sync: found.sync_status };
       } else if (existing.error || !due_date) {

@@ -12,7 +12,7 @@
  * A recusa é a mesma para alvo inexistente, invisível ou sem permissão, para que a
  * resposta nunca revele se o recurso existe.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db, Row, TableName, Update } from "./supabase";
 import { err, fromPgError } from "./envelope";
 
 export type Effect = "confirmed" | "already_applied";
@@ -41,26 +41,31 @@ type StateResult<T> = { response: ReturnType<typeof noEffect> | ReturnType<typeo
  * Mudança de estado idempotente em um alvo único: lê a linha com as políticas da conta,
  * não grava se o estado pedido já vale e, se gravar, exige a linha alterada de volta.
  */
-export async function applyState<T = any>(
-  client: SupabaseClient,
+export async function applyState<N extends TableName>(
+  client: Db,
   opts: {
-    table: string;
-    match: Record<string, string>;
-    patch: Record<string, unknown>;
-    isApplied: (row: T) => boolean;
+    /** Tabela, colunas do filtro e campos gravados são conferidos com o esquema gerado. */
+    table: N;
+    match: Partial<Record<keyof Row<N> & string, string>>;
+    patch: Update<N>;
+    isApplied: (row: Row<N>) => boolean;
     resource: string;
+    /** Projeção devolvida; conferida no banco por e2e/mcp/contrato-esquema.mjs. */
     select?: string;
   },
-): Promise<StateResult<T>> {
+): Promise<StateResult<Row<N>>> {
+  type T = Row<N>;
   const select = opts.select ?? "*";
-  let read: any = client.from(opts.table).select(select);
+  // A tabela é genérica aqui dentro; a conferência de tipos acontece na assinatura acima.
+  const table = (): any => client.from(opts.table as TableName);
+  let read: any = table().select(select);
   for (const [col, val] of Object.entries(opts.match)) read = read.eq(col, val);
   const current = await read.maybeSingle();
   if (current.error) return { response: fromPgError(current.error) };
   if (!current.data) return { response: noEffect(opts.resource) };
   if (opts.isApplied(current.data as T)) return { row: current.data as T, effect: "already_applied" };
 
-  let write: any = client.from(opts.table).update(opts.patch);
+  let write: any = table().update(opts.patch);
   for (const [col, val] of Object.entries(opts.match)) write = write.eq(col, val);
   const changed = await write.select(select).maybeSingle();
   if (changed.error) return { response: fromPgError(changed.error) };

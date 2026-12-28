@@ -1,6 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
+import { definedOnly } from "../../_shared/zod-common";
 import { ok, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
@@ -50,8 +51,7 @@ export const updateProfileTool = defineTool({
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const patch: Record<string, unknown> = { ...input };
-    Object.keys(patch).forEach(k => patch[k] === undefined && delete patch[k]);
+    const patch = definedOnly(input);
     if (Object.keys(patch).length === 0) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("profiles").update(patch).eq("id", ctx.getUserId()).select().maybeSingle();
     if (error) return fromPgError(error);

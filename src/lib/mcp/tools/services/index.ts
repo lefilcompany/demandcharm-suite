@@ -14,7 +14,8 @@ export const listServicesTool = defineTool({
   handler: async ({ team_id, parent_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     let q = sb(ctx).from("services").select("*").eq("team_id", team_id).order("name");
-    if (parent_id !== undefined) q = q.is("parent_id", parent_id ?? null as any);
+    // `is` só aceita nulo: um ID informado é comparado por igualdade.
+    if (parent_id !== undefined) q = parent_id === null ? q.is("parent_id", null) : q.eq("parent_id", parent_id);
     const { data, error } = await q;
     if (error) return fromPgError(error);
     return okList("services", data ?? []);

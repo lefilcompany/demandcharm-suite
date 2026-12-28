@@ -1,23 +1,28 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { sb } from "../../_shared/supabase";
+import { sb, type Json, type Row, type Update } from "../../_shared/supabase";
+import { jsonObject } from "../../_shared/json";
 import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { affectedRow, applyState, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
-import { zUuid, zPriority, zIsoDate, zAeiouOrigin } from "../../_shared/zod-common";
+import { zUuid, zPriority, zIsoDate, zAeiouOrigin, PRIORITY_DB, definedOnly } from "../../_shared/zod-common";
 import { callReschedule, decideDeadline, deadlineDay, mixedDeadlineRefusal } from "./deadline";
 
 const DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
 
-/** Prioridade do contrato do MCP → valor gravado no banco. */
-const PRIORITY_DB: Record<string, string> = { low: "baixa", medium: "média", high: "alta", urgent: "urgente" };
+type EditableField = "title" | "description" | "priority" | "service_id";
 
 type Stage = { link_id: string; status_id: string; position: number; name: string };
 
 /** Etapas ativas do quadro que o papel enxerga. `status_id` é o que a demanda grava; `link_id` é o vínculo. */
-function allowedStages(data: unknown, role: string | null): Stage[] {
-  const rows = (Array.isArray(data) ? data : data ? [data] : []) as any[];
-  return rows.flatMap((row) => {
+type StageRow = Pick<Row<"board_statuses">, "id" | "status_id" | "position" | "is_active" | "visible_to_roles"> & {
+  status: Pick<Row<"demand_statuses">, "id" | "name"> | null;
+};
+
+function allowedStages(rows: StageRow[] | null, role: string | null): Stage[] {
+  // O tipo vem da projeção; a forma é conferida em tempo de execução (uma linha solta vira lista).
+  const list: StageRow[] = Array.isArray(rows) ? rows : rows ? [rows] : [];
+  return list.flatMap((row) => {
     if (row.is_active === false) return [];
     const st = Array.isArray(row.status) ? row.status[0] : row.status;
     const status_id = row.status_id ?? st?.id;
@@ -173,7 +178,7 @@ export const createDemandTool = defineTool({
     ]);
     if (stagesRes.error) return fromPgError(stagesRes.error);
     if (memberRes.error) return fromPgError(memberRes.error);
-    const stages = allowedStages(stagesRes.data, (memberRes.data as any)?.role ?? null);
+    const stages = allowedStages(stagesRes.data, memberRes.data?.role ?? null);
 
     let status_id = input.status_id;
     if (status_id) {
@@ -194,7 +199,7 @@ export const createDemandTool = defineTool({
 
     const responsible = input.responsible_user_id ?? userId;
     const followers = [...new Set(input.follower_user_ids ?? [])].filter((u) => u !== responsible);
-    const p_demand: Record<string, unknown> = {
+    const p_demand: Record<string, Json | undefined> = {
       board_id: input.board_id,
       status_id,
       title: input.title,
@@ -204,21 +209,21 @@ export const createDemandTool = defineTool({
       service_id: input.service_id,
       aeiou_origin: input.aeiou_origin,
     };
-    Object.keys(p_demand).forEach(k => p_demand[k] === undefined && delete p_demand[k]);
 
     // Demanda e vínculos obrigatórios na mesma transação (função do banco, com as políticas da conta).
     const { data, error } = await client.rpc("create_demand_with_assignees", {
-      p_demand, p_responsible_user_id: responsible, p_follower_user_ids: followers,
+      p_demand: definedOnly(p_demand), p_responsible_user_id: responsible, p_follower_user_ids: followers,
     });
     if (error) return transactionError(error, "o quadro", "Nada foi criado.");
-    const demand = (data as any)?.demand;
+    const created = jsonObject(data);
+    const demand = created?.demand;
     if (!demand?.id) return err("DB_ERROR", "O banco não devolveu a demanda criada; a criação não foi confirmada.");
 
     const warnings = input.responsible_user_id
       ? []
       : ["Nenhum responsável foi informado: quem criou a demanda ficou como responsável."];
     return okCreated(
-      { effect: "confirmed", demand, assignees: (data as any).assignees ?? [], responsible_user_id: responsible },
+      { effect: "confirmed", demand, assignees: created.assignees ?? [], responsible_user_id: responsible },
       { open_url: urls.demand(demand.id), warnings },
     );
   },
@@ -246,24 +251,28 @@ export const updateDemandTool = defineTool({
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ demand_id, due_date, due_date_reason, ...rest }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const requested: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(rest)) if (v !== undefined) requested[k] = v;
-    if (requested.priority !== undefined) requested.priority = PRIORITY_DB[requested.priority as string] ?? requested.priority;
+    // Só os campos editáveis por aqui, com os nomes e tipos da tabela.
+    const requested: Pick<Update<"demands">, EditableField> = definedOnly({
+      title: rest.title, description: rest.description, service_id: rest.service_id,
+      priority: rest.priority ? PRIORITY_DB[rest.priority] : undefined,
+    });
     if (due_date === undefined && !Object.keys(requested).length) return err("VALIDATION", "No fields to update");
 
     // Leitura com as políticas da conta: demanda invisível e inexistente recebem a mesma recusa.
     const client = sb(ctx);
     const read = await client.from("demands").select(DEMAND_COLS).eq("id", demand_id).maybeSingle();
     if (read.error) return fromPgError(read.error);
-    const current = read.data as any;
+    const current = read.data;
     if (!current) return noEffect("a demanda");
 
     // A regra de prazo decide antes de qualquer gravação.
     const deadline = decideDeadline(current.due_date, due_date, due_date_reason);
     if (deadline.kind === "refuse") return deadline.response;
 
-    const patch: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(requested)) if ((current[k] ?? null) !== (v ?? null)) patch[k] = v;
+    const patch: Update<"demands"> = {};
+    for (const k of Object.keys(requested) as EditableField[]) {
+      if ((current[k] ?? null) !== (requested[k] ?? null)) patch[k] = requested[k];
+    }
     if (deadline.kind === "first") patch.due_date = deadline.due_date;
     const extras = { open_url: urls.demand(demand_id) };
 
@@ -272,7 +281,7 @@ export const updateDemandTool = defineTool({
       const changed = await callReschedule(client, { demand_id, new_due_date: deadline.due_date, reason: deadline.reason });
       if ("response" in changed) return changed.response;
       const after = await client.from("demands").select(DEMAND_COLS).eq("id", demand_id).maybeSingle();
-      const demand = (after.data as any) ?? null;
+      const demand = after.data ?? null;
       const saved = demand ? deadlineDay(demand.due_date) === deadline.due_date : true;
       if (demand && !saved) {
         return err("DB_ERROR", "A mudança de prazo foi enviada, mas o prazo gravado não confere com o pedido. Consulte demand_deadline_history antes de repetir.");
@@ -331,7 +340,7 @@ export const assignDemandTool = defineTool({
     // Rebaixar o anterior e promover o novo acontecem juntos no banco, uma troca por vez em cada demanda.
     const { data, error } = await sb(ctx).rpc("set_demand_responsible", { p_demand_id: demand_id, p_user_id: user_id });
     if (error) return transactionError(error, "a demanda", "O responsável atual foi mantido.");
-    const result = data as any;
+    const result = jsonObject(data);
     if (!result?.assignee) return noEffect("a demanda");
     return okUpdated({
       effect: result.effect === "already_applied" ? "already_applied" : "confirmed",
@@ -400,7 +409,7 @@ export const archiveDemandTool = defineTool({
     const r = await applyState(sb(ctx), {
       table: "demands", match: { id: demand_id },
       patch: { archived: true, archived_at: new Date().toISOString() },
-      isApplied: (row: any) => row.archived === true, resource: "a demanda", select: DEMAND_COLS,
+      isApplied: (row) => row.archived === true, resource: "a demanda", select: DEMAND_COLS,
     });
     if ("response" in r) return r.response;
     return okUpdated({ demand: r.row, effect: r.effect });
@@ -447,12 +456,12 @@ export const deleteDemandTool = defineTool({
       .select(TRASH_COLS).eq("id", demand_id).maybeSingle();
     if (readError) return fromPgError(readError);
     if (!current) return noEffect("a demanda");
-    if (!sameTitle(String((current as any).title ?? ""), confirm_title)) {
+    if (!sameTitle(String(current.title ?? ""), confirm_title)) {
       return err("VALIDATION", "confirm_title não corresponde ao título atual desta demanda. Nada foi excluído.", {
         recovery: ["Ler a demanda com get_demand e confirmar o título com a pessoa"],
       });
     }
-    const row = current as any;
+    const row = current;
 
     if (permanent === true) {
       // Política do produto: exclusão definitiva só a partir da lixeira.
@@ -479,7 +488,7 @@ export const deleteDemandTool = defineTool({
     if (error) return fromPgError(error);
     if (!data) return noEffect("a demanda");
     return okDeleted(demand_id, { open_url: urls.demand(demand_id) }, {
-      mode: "trash", restorable_until: (data as any).trash_expires_at ?? null,
+      mode: "trash", restorable_until: data.trash_expires_at ?? null,
     });
   },
 });
@@ -514,7 +523,7 @@ export const createDemandWithSubdemandsTool = defineTool({
   handler: async ({ parent, subdemands, dependencies }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).rpc("create_demand_with_subdemands", {
-      p_parent: parent as any, p_subdemands: (subdemands ?? []) as any, p_dependencies: (dependencies ?? []) as any,
+      p_parent: parent, p_subdemands: subdemands ?? [], p_dependencies: dependencies ?? [],
     });
     if (error) return fromPgError(error);
     return okCreated({ result: data });
@@ -538,7 +547,7 @@ export const rescheduleDemandTool = defineTool({
     const client = sb(ctx);
     const read = await client.from("demands").select("id, due_date, original_due_date").eq("id", demand_id).maybeSingle();
     if (read.error) return fromPgError(read.error);
-    const current = read.data as any;
+    const current = read.data;
     if (!current) return noEffect("a demanda");
     const extras = { open_url: urls.demand(demand_id) };
     if (deadlineDay(current.due_date) === new_due_date) {
@@ -573,8 +582,8 @@ export const demandDeadlineHistoryTool = defineTool({
     if (cErr) return fromPgError(cErr);
     return ok({
       demand,
-      original_due_date: (demand as any).original_due_date,
-      current_due_date: (demand as any).due_date,
+      original_due_date: demand.original_due_date,
+      current_due_date: demand.due_date,
       reschedule_count: (changes ?? []).length,
       changes: changes ?? [],
     }, { open_url: urls.demand(demand_id) });

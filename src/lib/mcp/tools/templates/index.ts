@@ -3,7 +3,7 @@ import { z } from "zod";
 import { sb } from "../../_shared/supabase";
 import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { affectedRow, noEffect } from "../../_shared/effect";
-import { zUuid, zPriority } from "../../_shared/zod-common";
+import { zUuid, zPriority, definedOnly } from "../../_shared/zod-common";
 
 export const listTemplatesTool = defineTool({
   name: "list_templates",
@@ -71,9 +71,9 @@ export const updateTemplateTool = defineTool({
     service_id: zUuid.nullable().optional(),
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ template_id, ...patch }, ctx) => {
+  handler: async ({ template_id, ...fields }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    Object.keys(patch).forEach(k => (patch as any)[k] === undefined && delete (patch as any)[k]);
+    const patch = definedOnly(fields);
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("demand_templates").update(patch).eq("id", template_id).select().maybeSingle();
     if (error) return fromPgError(error);

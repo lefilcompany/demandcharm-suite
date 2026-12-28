@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { sb } from "../../_shared/supabase";
+import { sb, type Json } from "../../_shared/supabase";
 import { ok, okList, okUpdated, fromPgError, requireAuth } from "../../_shared/envelope";
 import { applyState } from "../../_shared/effect";
 import { zUuid } from "../../_shared/zod-common";
@@ -35,7 +35,7 @@ export const markNotificationReadTool = defineTool({
     const a = requireAuth(ctx); if (a) return a;
     const r = await applyState(sb(ctx), {
       table: "notifications", match: { id: notification_id, user_id: ctx.getUserId()! }, patch: { read: true },
-      isApplied: (row: any) => row.read === true, resource: "a notificação",
+      isApplied: (row) => row.read === true, resource: "a notificação",
     });
     if ("response" in r) return r.response;
     return okUpdated({ notification: r.row, effect: r.effect });
@@ -87,7 +87,7 @@ export const updateNotificationPreferencesTool = defineTool({
     const a = requireAuth(ctx); if (a) return a;
     const client = sb(ctx);
     const rows = Object.entries(preferences).map(([k, v]) => ({
-      user_id: ctx.getUserId(), preference_key: k, preference_value: v as any,
+      user_id: ctx.getUserId(), preference_key: k, preference_value: v as Json,
     }));
     const { data, error } = await client.from("user_preferences").upsert(rows, { onConflict: "user_id,preference_key" }).select();
     if (error) return fromPgError(error);

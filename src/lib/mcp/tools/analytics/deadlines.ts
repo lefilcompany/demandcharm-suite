@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db, Row } from "../../_shared/supabase";
 
 /**
  * Regra única de atraso e vencimento do MCP.
@@ -28,6 +28,8 @@ export type DeadlineFact = {
   due_in_days: number | null;
 };
 
+type DemandFields = Partial<Row<"demands">> & { id: string };
+
 export type DeadlineRule = { kind: "overdue" } | { kind: "due_soon"; windowDays: number };
 type PgError = { message?: string; code?: string; details?: string };
 
@@ -56,7 +58,7 @@ export const BOARD_NOT_VISIBLE: PgError = { code: "PGRST116", message: "Quadro n
 
 /** Quadros do escopo, na visão do próprio usuário (RLS). `notVisible`: o quadro pedido pelo ID não apareceu. */
 export async function resolveBoardIds(
-  client: SupabaseClient,
+  client: Db,
   scope: { board_id?: string; team_id?: string },
 ): Promise<{ ids: string[]; error?: PgError; notVisible?: boolean }> {
   let q = client.from("boards").select("id").order("created_at", { ascending: true }).order("id", { ascending: true });
@@ -64,15 +66,15 @@ export async function resolveBoardIds(
   if (scope.team_id) q = q.eq("team_id", scope.team_id);
   const { data, error } = await q;
   if (error) return { ids: [], error };
-  const ids = (data ?? []).map((b: any) => b.id);
+  const ids = (data ?? []).map((b) => b.id);
   return { ids, notVisible: !!scope.board_id && ids.length === 0 };
 }
 
 /** Linhas e contagem completa (no banco) de um quadro pela regra única. */
 export async function readBoardDeadlineFacts(
-  client: SupabaseClient, boardId: string, timezone: string, rule: DeadlineRule, limit: number,
+  client: Db, boardId: string, timezone: string, rule: DeadlineRule, limit: number,
 ) {
-  let q: any = client
+  let q = client
     .rpc("board_demand_facts", { p_board_id: boardId, p_tz: timezone }, { count: "exact" })
     .select(FACT_FIELDS);
   q = rule.kind === "overdue"
@@ -83,7 +85,7 @@ export async function readBoardDeadlineFacts(
     .order("id", { ascending: true })
     .limit(limit);
   if (error) return { error: error as PgError };
-  const rows = (data ?? []) as DeadlineFact[];
+  const rows: DeadlineFact[] = data ?? [];
   return { rows, total: typeof count === "number" ? count : rows.length };
 }
 
@@ -96,7 +98,7 @@ export type DeadlineRead =
  * limitada por `limit`, e é o número que reconcilia com o resumo do quadro.
  */
 export async function readDeadlineFacts(
-  client: SupabaseClient,
+  client: Db,
   scope: { board_id?: string; team_id?: string },
   timezone: string,
   rule: DeadlineRule,
@@ -130,15 +132,16 @@ export async function readDeadlineFacts(
 
 /** Campos da demanda para as linhas escolhidas pela regra, lidos com o RLS do usuário. */
 export async function readDemandRows(
-  client: SupabaseClient,
+  client: Db,
   ids: string[],
+  /** Só colunas de `demands`; a projeção é conferida no banco por e2e/mcp/contrato-esquema.mjs. */
   fields: string,
-): Promise<{ byId: Map<string, any>; error?: PgError }> {
-  const byId = new Map<string, any>();
+): Promise<{ byId: Map<string, DemandFields>; error?: PgError }> {
+  const byId = new Map<string, DemandFields>();
   for (let i = 0; i < ids.length; i += ID_BATCH) {
     const { data, error } = await client.from("demands").select(fields).in("id", ids.slice(i, i + ID_BATCH));
     if (error) return { byId, error };
-    for (const row of data ?? []) byId.set((row as any).id, row);
+    for (const row of (data ?? []) as unknown as DemandFields[]) byId.set(row.id, row);
   }
   return { byId };
 }

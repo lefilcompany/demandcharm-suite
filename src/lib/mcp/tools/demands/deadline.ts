@@ -11,7 +11,8 @@
  * A decisão é tomada antes de qualquer gravação, então uma recusa nunca altera
  * os outros campos do mesmo pedido.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../../_shared/supabase";
+import { jsonObject } from "../../_shared/json";
 import { err, fromPgError } from "../../_shared/envelope";
 import { noEffect } from "../../_shared/effect";
 
@@ -72,9 +73,9 @@ export function mixedDeadlineRefusal() {
 
 /** Caminho único para mudar um prazo existente: a função de negócio, com a justificativa. */
 export async function callReschedule(
-  client: SupabaseClient,
+  client: Db,
   input: { demand_id: string; new_due_date: string; reason: string },
-): Promise<{ result: any } | { response: ReturnType<typeof err> }> {
+): Promise<{ result: Record<string, any> } | { response: ReturnType<typeof err> }> {
   const { data, error } = await client.rpc("reschedule_demand", {
     p_demand_id: input.demand_id, p_new_due_date: input.new_due_date, p_reason: input.reason,
   });
@@ -85,6 +86,7 @@ export async function callReschedule(
     if (/justificativa/i.test(message)) return { response: err("VALIDATION", `${message}. O prazo não foi alterado.`) };
     return { response: fromPgError(error) };
   }
-  if (!data) return { response: noEffect("a demanda") };
-  return { result: data };
+  const result = jsonObject(data);
+  if (!result) return { response: noEffect("a demanda") };
+  return { result };
 }

@@ -1,6 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { sb } from "../../_shared/supabase";
+import { sb, type Row } from "../../_shared/supabase";
 import { okList, okCreated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { affectedRow, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
@@ -13,7 +13,7 @@ const HOUR = 3600_000;
 /** Validades oferecidas pelo produto na tela de compartilhamento. */
 const EXPIRES_IN_MS: Record<string, number | null> = { "1h": HOUR, "24h": 24 * HOUR, "7d": 7 * 24 * HOUR, "30d": 30 * 24 * HOUR, never: null };
 
-type LinkMeta = { id: string; demand_id: string; created_by: string; created_at: string; expires_at: string | null; is_active: boolean; auto_join_board: boolean };
+type LinkMeta = Pick<Row<"demand_share_tokens">, "id" | "demand_id" | "created_by" | "created_at" | "expires_at" | "is_active" | "auto_join_board">;
 
 const linkState = (l: LinkMeta, now: number) =>
   !l.is_active ? "revoked" : l.expires_at && new Date(l.expires_at).getTime() <= now ? "expired" : "active";
@@ -84,18 +84,18 @@ export const createDemandShareTokenTool = defineTool({
     const userId = ctx.getUserId() as string;
     const read = await client.from("demands").select("id, board_id, team_id").eq("id", demand_id).maybeSingle();
     if (read.error) return fromPgError(read.error);
-    const demand = read.data as any;
+    const demand = read.data;
     if (!demand) return noEffect("a demanda");
 
     if (autoJoin) {
       // Mesma regra da tela: só administrador ou coordenador do quadro, ou administrador da equipe.
       const board = await client.from("board_members").select("role").eq("board_id", demand.board_id).eq("user_id", userId);
       if (board.error) return fromPgError(board.error);
-      let allowed = (board.data ?? []).some((m: any) => AUTO_JOIN_ROLES.includes(m.role));
+      let allowed = (board.data ?? []).some((m) => AUTO_JOIN_ROLES.includes(m.role));
       if (!allowed) {
         const team = await client.from("team_members").select("role").eq("team_id", demand.team_id).eq("user_id", userId);
         if (team.error) return fromPgError(team.error);
-        allowed = (team.data ?? []).some((m: any) => m.role === "admin");
+        allowed = (team.data ?? []).some((m) => m.role === "admin");
       }
       if (!allowed) {
         return err("PERMISSION_DENIED", `Só administradores e coordenadores do quadro podem ligar o ingresso automático. ${NOTHING}`, {
@@ -107,7 +107,7 @@ export const createDemandShareTokenTool = defineTool({
     // Um link ativo por demanda, como na tela. O link existente não pode ser lido de novo.
     const existing = await client.from("demand_share_tokens").select(LINK_META).eq("demand_id", demand_id).eq("is_active", true);
     if (existing.error) return fromPgError(existing.error);
-    const active = ((existing.data ?? []) as unknown as LinkMeta[]).find((l) => linkState(l, now) === "active");
+    const active = (existing.data ?? []).find((l) => linkState(l, now) === "active");
     if (active) {
       return err("VALIDATION",
         `Esta demanda já tem um link público ativo (id ${active.id}, ${active.expires_at ? `expira em ${active.expires_at}` : "sem expiração"}). ` +
@@ -120,7 +120,7 @@ export const createDemandShareTokenTool = defineTool({
       .insert({ demand_id, token: secret, created_by: userId, expires_at: expiresAt, auto_join_board: autoJoin })
       .select(LINK_META).maybeSingle();
     if (error) return safeDbError(error, secret);
-    const row = affectedRow(data) as unknown as LinkMeta | null;
+    const row: LinkMeta | null = affectedRow(data);
     if (!row) return noEffect("a demanda");
 
     const warnings = [
@@ -150,7 +150,7 @@ export const listDemandShareTokensTool = defineTool({
       .eq("demand_id", demand_id).order("created_at", { ascending: true });
     if (error) return fromPgError(error);
     const now = Date.now();
-    return okList("tokens", ((data ?? []) as unknown as LinkMeta[]).map((l) => toLinkJson(l, now)));
+    return okList("tokens", (data ?? []).map((l) => toLinkJson(l, now)));
   },
 });
 

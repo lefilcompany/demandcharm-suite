@@ -386,5 +386,8 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] MCP-14 (banco) — aguarda o Kelven autorizar: instalar docs/mcp/sql/MCP-14-isolamento-do-resumo.sql. Até lá, uma conta conectada que conheça o ID de um quadro de outra equipe lê o resumo dele chamando a função do banco direto (fora do MCP).
 - [ ] MCP-14 no servidor publicado — republicar, repetir as jornadas com OAuth de teste e gravar/retirar o segredo de suspensão em uma rota; não exercitado.
 - [ ] Jornada de criação — depende da migração da MCP-09; create_demand e assign_demand fora do piloto.
-- [ ] MCP-15 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [x] MCP-15 — cliente do MCP preso aos tipos gerados do banco (0 diferenças na geração); exemplo controlado acusa 13 erros de contrato; 115 projeções conferidas no banco; corrigidas get_plan_limits, create_recurring_demand e list_services, que falhavam por coluna, campo obrigatório e filtro. 7 testes novos, 933 no total. Sem migração. Evidências em docs/mcp/MCP-15-cliente-vinculado-ao-esquema.md.
+- [ ] MCP-15 com sessão real — executar get_plan_limits, create_recurring_demand e list_services com conta de teste; não exercitado.
+- [ ] Prioridade em modelos, recorrências (edição) e solicitações pelo MCP — gravam low/medium/high/urgent em vez de baixa/média/alta/urgente; aguarda decisão do Kelven (fora da MCP-15).
+- [ ] MCP-16 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

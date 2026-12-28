@@ -4,7 +4,7 @@ import { sb } from "../../_shared/supabase";
 import { ok, okList, okCreated, okUpdated, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { applyState, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
-import { zUuid } from "../../_shared/zod-common";
+import { zUuid, definedOnly } from "../../_shared/zod-common";
 
 export const listNotesTool = defineTool({
   name: "list_notes",
@@ -71,9 +71,9 @@ export const updateNoteTool = defineTool({
     tags: z.array(z.string()).max(20).optional(),
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ note_id, ...patch }, ctx) => {
+  handler: async ({ note_id, ...fields }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    Object.keys(patch).forEach(k => (patch as any)[k] === undefined && delete (patch as any)[k]);
+    const patch = definedOnly(fields);
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("notes").update(patch).eq("id", note_id).select().maybeSingle();
     if (error) return fromPgError(error);
@@ -92,7 +92,7 @@ export const archiveNoteTool = defineTool({
     const a = requireAuth(ctx); if (a) return a;
     const r = await applyState(sb(ctx), {
       table: "notes", match: { id: note_id }, patch: { archived: true },
-      isApplied: (row: any) => row.archived === true, resource: "a nota",
+      isApplied: (row) => row.archived === true, resource: "a nota",
     });
     if ("response" in r) return r.response;
     return okUpdated({ note: r.row, effect: r.effect });

@@ -7,7 +7,7 @@ import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@0.22.2";
 
 // src/lib/mcp/tools/session/index.ts
 import { defineTool } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z } from "npm:zod@^3.25.76";
+import { z as z2 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/_shared/supabase.ts
 import { createClient } from "npm:@supabase/supabase-js@^2.110.7";
@@ -114,6 +114,32 @@ function sb(ctx) {
   );
 }
 
+// src/lib/mcp/_shared/zod-common.ts
+import { z } from "npm:zod@^3.25.76";
+var zUuid = z.string().uuid();
+var zIsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "ISO date YYYY-MM-DD");
+var zIsoDateTime = z.string().datetime({ offset: true });
+var zPriority = z.enum(["low", "medium", "high", "urgent"]);
+var PRIORITY_DB = { low: "baixa", medium: "m\xE9dia", high: "alta", urgent: "urgente" };
+function definedOnly(input) {
+  const out = {};
+  for (const k of Object.keys(input)) if (input[k] !== void 0) out[k] = input[k];
+  return out;
+}
+var zTeamRole = z.enum(["admin", "moderator", "member", "requester"]);
+var zBoardRole = z.enum(["admin", "moderator", "executor", "requester"]);
+var zPagination = {
+  limit: z.number().int().min(1).max(200).optional(),
+  offset: z.number().int().min(0).optional()
+};
+var zAeiouOrigin = z.object({
+  pillar: z.enum(["A", "E", "I", "O", "U"]),
+  source_tool: z.string().max(80).optional(),
+  source_ref: z.string().max(200).optional(),
+  recommendation_id: z.string().max(200).optional(),
+  marketing_os_project_id: z.string().uuid().optional()
+}).describe("Origem AEIOU: qual pilar do Marketing OS gerou a demanda.");
+
 // src/lib/mcp/_shared/effect.ts
 function noEffect(resource) {
   const out = err(
@@ -132,13 +158,14 @@ function affectedRow(data) {
 }
 async function applyState(client, opts) {
   const select = opts.select ?? "*";
-  let read = client.from(opts.table).select(select);
+  const table = () => client.from(opts.table);
+  let read = table().select(select);
   for (const [col, val] of Object.entries(opts.match)) read = read.eq(col, val);
   const current = await read.maybeSingle();
   if (current.error) return { response: fromPgError(current.error) };
   if (!current.data) return { response: noEffect(opts.resource) };
   if (opts.isApplied(current.data)) return { row: current.data, effect: "already_applied" };
-  let write = client.from(opts.table).update(opts.patch);
+  let write = table().update(opts.patch);
   for (const [col, val] of Object.entries(opts.match)) write = write.eq(col, val);
   const changed = await write.select(select).maybeSingle();
   if (changed.error) return { response: fromPgError(changed.error) };
@@ -184,7 +211,7 @@ var getProfileTool = defineTool({
   name: "get_profile",
   title: "Get profile",
   description: "Fetch any user's public profile (respects RLS).",
-  inputSchema: { user_id: z.string().uuid() },
+  inputSchema: { user_id: z2.string().uuid() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ user_id }, ctx) => {
     const a = requireAuth(ctx);
@@ -200,16 +227,15 @@ var updateProfileTool = defineTool({
   title: "Update my profile",
   description: "Update the signed-in user's own profile fields.",
   inputSchema: {
-    full_name: z.string().trim().min(1).max(200).optional(),
-    job_title: z.string().max(200).optional(),
-    avatar_url: z.string().url().optional()
+    full_name: z2.string().trim().min(1).max(200).optional(),
+    job_title: z2.string().max(200).optional(),
+    avatar_url: z2.string().url().optional()
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const patch = { ...input };
-    Object.keys(patch).forEach((k) => patch[k] === void 0 && delete patch[k]);
+    const patch = definedOnly(input);
     if (Object.keys(patch).length === 0) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("profiles").update(patch).eq("id", ctx.getUserId()).select().maybeSingle();
     if (error) return fromPgError(error);
@@ -221,28 +247,6 @@ var updateProfileTool = defineTool({
 // src/lib/mcp/tools/teams/index.ts
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@0.22.2";
 import { z as z3 } from "npm:zod@^3.25.76";
-
-// src/lib/mcp/_shared/zod-common.ts
-import { z as z2 } from "npm:zod@^3.25.76";
-var zUuid = z2.string().uuid();
-var zIsoDate = z2.string().regex(/^\d{4}-\d{2}-\d{2}$/, "ISO date YYYY-MM-DD");
-var zIsoDateTime = z2.string().datetime({ offset: true });
-var zPriority = z2.enum(["low", "medium", "high", "urgent"]);
-var zTeamRole = z2.enum(["admin", "moderator", "member", "requester"]);
-var zBoardRole = z2.enum(["admin", "moderator", "executor", "requester"]);
-var zPagination = {
-  limit: z2.number().int().min(1).max(200).optional(),
-  offset: z2.number().int().min(0).optional()
-};
-var zAeiouOrigin = z2.object({
-  pillar: z2.enum(["A", "E", "I", "O", "U"]),
-  source_tool: z2.string().max(80).optional(),
-  source_ref: z2.string().max(200).optional(),
-  recommendation_id: z2.string().max(200).optional(),
-  marketing_os_project_id: z2.string().uuid().optional()
-}).describe("Origem AEIOU: qual pilar do Marketing OS gerou a demanda.");
-
-// src/lib/mcp/tools/teams/index.ts
 var TEAM_OPERATIONAL_FIELDS = "id, name, description, created_at, updated_at, created_by, active";
 function toTeamOperational(team) {
   return {
@@ -343,7 +347,7 @@ var getPlanLimitsTool = defineTool2({
   handler: async ({ team_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data: sub, error } = await sb(ctx).from("subscriptions").select("plan_id, status, plans(id, name, max_boards, max_demands_per_month, max_team_members, max_services, max_notes)").eq("team_id", team_id).maybeSingle();
+    const { data: sub, error } = await sb(ctx).from("subscriptions").select("plan_id, status, plans(id, name, max_boards, max_demands_per_month, max_team_members:max_members, max_services, max_notes)").eq("team_id", team_id).maybeSingle();
     if (error) return fromPgError(error);
     return ok({ subscription: sub });
   }
@@ -412,10 +416,10 @@ var updateBoardTool = defineTool3({
     description: z4.string().max(2e3).optional()
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ board_id, ...patch }, ctx) => {
+  handler: async ({ board_id, ...fields }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    Object.keys(patch).forEach((k) => patch[k] === void 0 && delete patch[k]);
+    const patch = definedOnly(fields);
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("boards").update(patch).eq("id", board_id).select().maybeSingle();
     if (error) return fromPgError(error);
@@ -603,6 +607,11 @@ var attachServiceToBoardTool = defineTool3({
 import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@0.22.2";
 import { z as z5 } from "npm:zod@^3.25.76";
 
+// src/lib/mcp/_shared/json.ts
+function jsonObject(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+
 // src/lib/mcp/tools/demands/deadline.ts
 var MIN_REASON = 3;
 var deadlineDay = (value) => value ? String(value).substring(0, 10) : null;
@@ -653,16 +662,16 @@ async function callReschedule(client, input) {
     if (/justificativa/i.test(message)) return { response: err("VALIDATION", `${message}. O prazo n\xE3o foi alterado.`) };
     return { response: fromPgError(error) };
   }
-  if (!data) return { response: noEffect("a demanda") };
-  return { result: data };
+  const result = jsonObject(data);
+  if (!result) return { response: noEffect("a demanda") };
+  return { result };
 }
 
 // src/lib/mcp/tools/demands/index.ts
 var DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
-var PRIORITY_DB = { low: "baixa", medium: "m\xE9dia", high: "alta", urgent: "urgente" };
-function allowedStages(data, role) {
-  const rows = Array.isArray(data) ? data : data ? [data] : [];
-  return rows.flatMap((row) => {
+function allowedStages(rows, role) {
+  const list = Array.isArray(rows) ? rows : rows ? [rows] : [];
+  return list.flatMap((row) => {
     if (row.is_active === false) return [];
     const st = Array.isArray(row.status) ? row.status[0] : row.status;
     const status_id = row.status_id ?? st?.id;
@@ -819,18 +828,18 @@ var createDemandTool = defineTool4({
       service_id: input.service_id,
       aeiou_origin: input.aeiou_origin
     };
-    Object.keys(p_demand).forEach((k) => p_demand[k] === void 0 && delete p_demand[k]);
     const { data, error } = await client.rpc("create_demand_with_assignees", {
-      p_demand,
+      p_demand: definedOnly(p_demand),
       p_responsible_user_id: responsible,
       p_follower_user_ids: followers
     });
     if (error) return transactionError(error, "o quadro", "Nada foi criado.");
-    const demand = data?.demand;
+    const created = jsonObject(data);
+    const demand = created?.demand;
     if (!demand?.id) return err("DB_ERROR", "O banco n\xE3o devolveu a demanda criada; a cria\xE7\xE3o n\xE3o foi confirmada.");
     const warnings = input.responsible_user_id ? [] : ["Nenhum respons\xE1vel foi informado: quem criou a demanda ficou como respons\xE1vel."];
     return okCreated(
-      { effect: "confirmed", demand, assignees: data.assignees ?? [], responsible_user_id: responsible },
+      { effect: "confirmed", demand, assignees: created.assignees ?? [], responsible_user_id: responsible },
       { open_url: urls.demand(demand.id), warnings }
     );
   }
@@ -852,9 +861,12 @@ var updateDemandTool = defineTool4({
   handler: async ({ demand_id, due_date, due_date_reason, ...rest }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const requested = {};
-    for (const [k, v] of Object.entries(rest)) if (v !== void 0) requested[k] = v;
-    if (requested.priority !== void 0) requested.priority = PRIORITY_DB[requested.priority] ?? requested.priority;
+    const requested = definedOnly({
+      title: rest.title,
+      description: rest.description,
+      service_id: rest.service_id,
+      priority: rest.priority ? PRIORITY_DB[rest.priority] : void 0
+    });
     if (due_date === void 0 && !Object.keys(requested).length) return err("VALIDATION", "No fields to update");
     const client = sb(ctx);
     const read = await client.from("demands").select(DEMAND_COLS).eq("id", demand_id).maybeSingle();
@@ -864,7 +876,9 @@ var updateDemandTool = defineTool4({
     const deadline = decideDeadline(current.due_date, due_date, due_date_reason);
     if (deadline.kind === "refuse") return deadline.response;
     const patch = {};
-    for (const [k, v] of Object.entries(requested)) if ((current[k] ?? null) !== (v ?? null)) patch[k] = v;
+    for (const k of Object.keys(requested)) {
+      if ((current[k] ?? null) !== (requested[k] ?? null)) patch[k] = requested[k];
+    }
     if (deadline.kind === "first") patch.due_date = deadline.due_date;
     const extras = { open_url: urls.demand(demand_id) };
     if (deadline.kind === "reschedule") {
@@ -922,7 +936,7 @@ var assignDemandTool = defineTool4({
     if (a) return a;
     const { data, error } = await sb(ctx).rpc("set_demand_responsible", { p_demand_id: demand_id, p_user_id: user_id });
     if (error) return transactionError(error, "a demanda", "O respons\xE1vel atual foi mantido.");
-    const result = data;
+    const result = jsonObject(data);
     if (!result?.assignee) return noEffect("a demanda");
     return okUpdated({
       effect: result.effect === "already_applied" ? "already_applied" : "confirmed",
@@ -1600,7 +1614,7 @@ var listServicesTool = defineTool9({
     const a = requireAuth(ctx);
     if (a) return a;
     let q = sb(ctx).from("services").select("*").eq("team_id", team_id).order("name");
-    if (parent_id !== void 0) q = q.is("parent_id", parent_id ?? null);
+    if (parent_id !== void 0) q = parent_id === null ? q.is("parent_id", null) : q.eq("parent_id", parent_id);
     const { data, error } = await q;
     if (error) return fromPgError(error);
     return okList("services", data ?? []);
@@ -1727,10 +1741,10 @@ var updateNoteTool = defineTool10({
     tags: z11.array(z11.string()).max(20).optional()
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ note_id, ...patch }, ctx) => {
+  handler: async ({ note_id, ...fields }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    Object.keys(patch).forEach((k) => patch[k] === void 0 && delete patch[k]);
+    const patch = definedOnly(fields);
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("notes").update(patch).eq("id", note_id).select().maybeSingle();
     if (error) return fromPgError(error);
@@ -2179,10 +2193,10 @@ var updateTemplateTool = defineTool13({
     service_id: zUuid.nullable().optional()
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ template_id, ...patch }, ctx) => {
+  handler: async ({ template_id, ...fields }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    Object.keys(patch).forEach((k) => patch[k] === void 0 && delete patch[k]);
+    const patch = definedOnly(fields);
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("demand_templates").update(patch).eq("id", template_id).select().maybeSingle();
     if (error) return fromPgError(error);
@@ -2209,6 +2223,94 @@ var deleteTemplateTool = defineTool13({
 // src/lib/mcp/tools/recurring/index.ts
 import { defineTool as defineTool14 } from "npm:@lovable.dev/mcp-js@0.22.2";
 import { z as z15 } from "npm:zod@^3.25.76";
+
+// src/lib/recurrence.ts
+function calculateNextRunDate(frequency, startDate, weekdays, dayOfMonth) {
+  const today = /* @__PURE__ */ new Date();
+  today.setHours(0, 0, 0, 0);
+  const start = /* @__PURE__ */ new Date(startDate + "T00:00:00");
+  if (start >= today) {
+    if ((frequency === "weekly" || frequency === "biweekly") && weekdays && weekdays.length > 0) {
+      const d = new Date(start);
+      for (let i = 0; i < 7; i++) {
+        if (weekdays.includes(d.getDay())) {
+          return formatDate(adjustToBusinessDay(d));
+        }
+        d.setDate(d.getDate() + 1);
+      }
+    }
+    return formatDate(adjustToBusinessDay(start));
+  }
+  if (frequency === "daily") {
+    const tomorrow2 = new Date(today);
+    tomorrow2.setDate(tomorrow2.getDate() + 1);
+    return formatDate(adjustToBusinessDay(tomorrow2));
+  }
+  if (frequency === "weekly" && weekdays && weekdays.length > 0) {
+    const d = new Date(today);
+    d.setDate(d.getDate() + 1);
+    for (let i = 0; i < 7; i++) {
+      if (weekdays.includes(d.getDay())) {
+        return formatDate(adjustToBusinessDay(d));
+      }
+      d.setDate(d.getDate() + 1);
+    }
+  }
+  if (frequency === "biweekly") {
+    const d = new Date(today);
+    d.setDate(d.getDate() + 1);
+    if (weekdays && weekdays.length > 0) {
+      const startMs = start.getTime();
+      const diffMs = d.getTime() - startMs;
+      const diffDays = Math.floor(diffMs / (1e3 * 60 * 60 * 24));
+      const diffWeeks = Math.floor(diffDays / 7);
+      const weeksUntilNextCycle = diffWeeks % 2 === 0 ? 0 : 1;
+      const cycleStart = new Date(d);
+      if (weeksUntilNextCycle > 0) {
+        cycleStart.setDate(cycleStart.getDate() + 7 * weeksUntilNextCycle - (cycleStart.getDay() || 7) + 1);
+      }
+      for (let i = 0; i < 14; i++) {
+        const candidate = new Date(cycleStart);
+        candidate.setDate(candidate.getDate() + i);
+        if (candidate > today && weekdays.includes(candidate.getDay())) {
+          return formatDate(adjustToBusinessDay(candidate));
+        }
+      }
+    }
+    const next = new Date(today);
+    next.setDate(next.getDate() + 14);
+    return formatDate(adjustToBusinessDay(next));
+  }
+  if (frequency === "monthly") {
+    const day = dayOfMonth || start.getDate();
+    const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, Math.min(day, 28));
+    return formatDate(adjustToBusinessDay(nextMonth));
+  }
+  if (frequency === "yearly") {
+    const anchorMonth = start.getMonth();
+    const anchorDay = Math.min(start.getDate(), 28);
+    let candidate = new Date(today.getFullYear(), anchorMonth, anchorDay);
+    if (candidate <= today) {
+      candidate = new Date(today.getFullYear() + 1, anchorMonth, anchorDay);
+    }
+    return formatDate(adjustToBusinessDay(candidate));
+  }
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return formatDate(adjustToBusinessDay(tomorrow));
+}
+function adjustToBusinessDay(date) {
+  const d = new Date(date);
+  const dayOfWeek = d.getDay();
+  if (dayOfWeek === 0) d.setDate(d.getDate() + 1);
+  if (dayOfWeek === 6) d.setDate(d.getDate() + 2);
+  return d;
+}
+function formatDate(date) {
+  return date.toISOString().split("T")[0];
+}
+
+// src/lib/mcp/tools/recurring/index.ts
 var listRecurringDemandsTool = defineTool14({
   name: "list_recurring_demands",
   title: "List recurring demands",
@@ -2264,7 +2366,14 @@ var createRecurringDemandTool = defineTool14({
   handler: async (input, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("recurring_demands").insert({ ...input, created_by: ctx.getUserId(), is_active: true }).select().maybeSingle();
+    const { data, error } = await sb(ctx).from("recurring_demands").insert({
+      ...input,
+      // Mesma gravação da tela: prioridade no valor do banco e próxima execução calculada na criação.
+      priority: input.priority ? PRIORITY_DB[input.priority] : void 0,
+      next_run_date: calculateNextRunDate(input.frequency, input.start_date, input.weekdays, input.day_of_month),
+      created_by: ctx.getUserId(),
+      is_active: true
+    }).select().maybeSingle();
     if (error) return fromPgError(error);
     return okCreated({ recurring: data });
   }
@@ -2286,10 +2395,10 @@ var updateRecurringDemandTool = defineTool14({
     assignee_ids: z15.array(zUuid).max(20).optional()
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ recurring_id, ...patch }, ctx) => {
+  handler: async ({ recurring_id, ...fields }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    Object.keys(patch).forEach((k) => patch[k] === void 0 && delete patch[k]);
+    const patch = definedOnly(fields);
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("recurring_demands").update(patch).eq("id", recurring_id).select().maybeSingle();
     if (error) return fromPgError(error);
@@ -2694,7 +2803,7 @@ async function readBoard(client, boardId, timezone, windowDays) {
     p_tz: timezone
   });
   if (error) return { error };
-  const current = data?.current;
+  const current = jsonObject(data)?.current;
   const required = ["active_total", "open", "delivered_total", "overdue", "due_soon_7d"];
   if (!current || typeof current !== "object" || required.some((k) => !isCount(current[k]))) {
     return { error: { message: "Resposta incompleta do c\xE1lculo do quadro; os totais n\xE3o foram assumidos como zero." } };

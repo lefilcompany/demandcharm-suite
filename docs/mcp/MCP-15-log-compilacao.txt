@@ -1,0 +1,40 @@
+# MCP-15 — log de compilação e conferências (28/12/2026)
+
+## 1. Tipos gerados de novo a partir do banco
+diff entre o arquivo do projeto e o gerado agora: 0 linhas (8105 linhas, idênticos)
+
+## 2. Compilação do projeto com o cliente tipado (tsgo -b --noEmit)
+antes das correções: 5 erros (2 funções pendentes da MCP-09 sem assinatura, 2 gravações com chaves abertas, 1 campo obrigatório ausente)
+depois: 0 erros
+
+## 3. Exemplo controlado sem as marcas @ts-expect-error (13 erros acusados)
+exemplo.typecheck.ts(27,41): error TS2353: Object literal may only specify known properties, and 'titulo' does not exist in type 'RejectExcessProperties<{ aeiou_origin?: Json; archived?: boolean; arch
+exemplo.typecheck.ts(29,98): error TS2322: Type 'string' is not assignable to type 'never'.
+exemplo.typecheck.ts(31,49): error TS2345: Argument of type '{ team_id: string; board_id: string; status_id: string; title: string; frequency: string; start_date: string; created_by: string; }' is not
+exemplo.typecheck.ts(33,42): error TS2353: Object literal may only specify known properties, and 'prazo' does not exist in type '{ aeiou_origin?: Json; archived?: boolean; archived_at?: string; assign
+exemplo.typecheck.ts(37,91): error TS2353: Object literal may only specify known properties, and 'p_motivo' does not exist in type '{ p_demand_id: string; p_new_due_date: string; p_reason: string; }'.
+exemplo.typecheck.ts(39,66): error TS2353: Object literal may only specify known properties, and 'p_responsavel' does not exist in type '{ p_demand_id: string; p_user_id: string; }'.
+exemplo.typecheck.ts(41,20): error TS2345: Argument of type '"funcao_que_nao_existe"' is not assignable to parameter of type '"_finance_allocated_people" | "_finance_allocations" | "_finance_board_pro
+exemplo.typecheck.ts(43,15): error TS2769: No overload matches this call.
+exemplo.typecheck.ts(47,48): error TS2345: Argument of type '"quadro_id"' is not assignable to parameter of type '"aeiou_origin" | "archived" | "archived_at" | "assigned_to" | "board_id" | "board_sequ
+exemplo.typecheck.ts(50,26): error TS2339: Property 'id' does not exist on type 'SelectQueryError<"column 'max_team_members' does not exist on 'plans'.">'.
+exemplo.typecheck.ts(53,36): error TS2339: Property 'id' does not exist on type 'SelectQueryError<"could not find the relation between demands and quadros">'.
+exemplo.typecheck.ts(57,75): error TS2353: Object literal may only specify known properties, and 'arquivada' does not exist in type '{ archived?: boolean; content?: string; cover_url?: string; created
+exemplo.typecheck.ts(59,55): error TS2353: Object literal may only specify known properties, and 'nota_id' does not exist in type 'Partial<Record<"archived" | "content" | "cover_url" | "created_at" | 
+
+## 4. Inventário das consultas e conferência no banco (node e2e/mcp/contrato-esquema.mjs --live)
+arquivos 29 · projeções 115 · gravações 33 · funções 12 (11 distintas)
+  controle id,coluna_que_nao_existe: 42703 (esperado 42703)
+  controle id,relacao_que_nao_existe(id): PGRST200 (esperado PGRST200)
+
+banco: 67 projeções distintas · aceitas 67 · recusadas 0
+
+## 5. Parâmetros de função usados × banco (pg_proc)
+9 funções instaladas: todos os parâmetros usados existem com o mesmo nome.
+2 funções pendentes (create_demand_with_assignees, set_demand_responsible): ausentes do banco, como esperado; assinatura declarada igual à do arquivo docs/mcp/sql/MCP-09-*.sql.
+
+## 6. Testes
+vitest: 124 arquivos, 933 testes, 0 falhas (7 novos)
+suíte da revisão: 10 de 13 (3 controles, E01, E02, E05, E07, E08, E09, E10); E03, E04 e E06 seguem rastreadas
+trava: 14 de 14
+build: OK; manifesto: 101 ferramentas, sem diferença

@@ -1,4 +1,5 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Db } from "../../_shared/supabase";
+import { jsonObject } from "../../_shared/json";
 import { DEFAULT_WINDOW_DAYS, readBoardDeadlineFacts, resolveBoardIds, BOARD_NOT_VISIBLE } from "./deadlines";
 
 /**
@@ -46,12 +47,12 @@ type BoardRead =
   | { error: PgError }
   | { boardId: string; current: Record<string, any>; dueSoon: number };
 
-async function readBoard(client: SupabaseClient, boardId: string, timezone: string, windowDays: number): Promise<BoardRead> {
+async function readBoard(client: Db, boardId: string, timezone: string, windowDays: number): Promise<BoardRead> {
   const { data, error } = await client.rpc("get_board_metrics", {
     p_board_id: boardId, p_from: null, p_to: null, p_member_id: null, p_tz: timezone,
   });
   if (error) return { error };
-  const current = (data as any)?.current;
+  const current = jsonObject(data)?.current;
   const required = ["active_total", "open", "delivered_total", "overdue", "due_soon_7d"];
   if (!current || typeof current !== "object" || required.some((k) => !isCount(current[k]))) {
     return { error: { message: "Resposta incompleta do cálculo do quadro; os totais não foram assumidos como zero." } };
@@ -64,7 +65,7 @@ async function readBoard(client: SupabaseClient, boardId: string, timezone: stri
 }
 
 /** Nome da etapa → status_id, por quadro. Leitura auxiliar: se falhar, `by_status` fica nulo. */
-async function readStageIds(client: SupabaseClient, boardIds: string[]) {
+async function readStageIds(client: Db, boardIds: string[]) {
   const byBoard = new Map<string, Map<string, string>>();
   for (let i = 0; i < boardIds.length; i += ID_BATCH) {
     const { data, error } = await client.from("board_statuses")
@@ -72,7 +73,7 @@ async function readStageIds(client: SupabaseClient, boardIds: string[]) {
       .in("board_id", boardIds.slice(i, i + ID_BATCH))
       .eq("is_active", true);
     if (error) return null;
-    for (const row of (data ?? []) as any[]) {
+    for (const row of data ?? []) {
       const name = row.status?.name;
       if (!name) continue;
       const names = byBoard.get(row.board_id) ?? new Map<string, string>();
@@ -84,7 +85,7 @@ async function readStageIds(client: SupabaseClient, boardIds: string[]) {
 }
 
 export async function readOperationalSnapshot(
-  client: SupabaseClient,
+  client: Db,
   scope: Scope,
   timezone: string,
   windowDays: number,

@@ -4,6 +4,15 @@ export const zUuid = z.string().uuid();
 export const zIsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "ISO date YYYY-MM-DD");
 export const zIsoDateTime = z.string().datetime({ offset: true });
 export const zPriority = z.enum(["low", "medium", "high", "urgent"]);
+/** Prioridade do contrato do MCP → valor gravado no banco. */
+export const PRIORITY_DB: Record<z.infer<typeof zPriority>, string> = { low: "baixa", medium: "média", high: "alta", urgent: "urgente" };
+
+/** Copia só os campos informados, mantendo o tipo: o que sobra continua conferido com o esquema na gravação. */
+export function definedOnly<T extends object>(input: T): Partial<T> {
+  const out: Partial<T> = {};
+  for (const k of Object.keys(input) as (keyof T)[]) if (input[k] !== undefined) out[k] = input[k];
+  return out;
+}
 export const zTeamRole = z.enum(["admin", "moderator", "member", "requester"]);
 export const zBoardRole = z.enum(["admin", "moderator", "executor", "requester"]);
 export const zPagination = {
