@@ -1,0 +1,74 @@
+/**
+ * MCP-01 — verifica a trava dos fluxos P0 no código gerado (mesma montagem da
+ * suíte da revisão, com dependências simuladas). Uso na raiz do projeto:
+ *   node --test e2e/mcp/restricoes-p0.test.mjs
+ */
+import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+const source = readFileSync('supabase/functions/mcp/index.ts', 'utf8')
+const manifest = JSON.parse(readFileSync('.lovable/mcp/manifest.json', 'utf8')).mcp
+const entry = '// lovable-mcp-supabase-entry.ts'
+if (!source.includes(entry)) throw Error('Bundle diferente do esperado. Confira a montagem dos testes.')
+const body = source.split(entry)[0].replace(/^import .*;$/gm, '')
+const schema = new Proxy(() => {}, { get: () => schema, apply: () => schema })
+const ctx = { isAuthenticated: () => true, getUserId: () => '10000000-0000-4000-8000-000000000001', getToken: () => 'simulado' }
+const RESTRICTED = ['archive_board', 'assign_demand', 'create_demand', 'create_demand_share_token',
+  'delete_attachment', 'delete_demand', 'respond_to_request', 'update_demand']
+
+function setup(env = {}) {
+  const calls = []
+  const make = (table) => {
+    calls.push(table)
+    const chain = new Proxy({}, { get(_, key) {
+      if (key === 'then') return (resolve) => resolve({ data: null, error: { code: 'SIM', message: 'falha simulada' } })
+      return () => chain
+    } })
+    return chain
+  }
+  const client = { from: make, storage: { from: make }, rpc: (name) => make('rpc/' + name) }
+  const context = { process: { env }, createClient: () => client, defineMcp: x => x,
+    auth: { oauth: { issuer: x => x } }, defineTool: x => x, z: schema }
+  for (let n = 2; n <= 32; n++) { context['defineTool' + n] = context.defineTool; context['z' + n] = schema }
+  const registry = vm.runInNewContext(body + '\nmcp_default.tools', context, { timeout: 2000 })
+  return { calls, tools: new Map(registry.map(t => [t.name, t])) }
+}
+
+test('Trava | catálogo continua com os mesmos 101 nomes do manifesto', () => {
+  const { tools } = setup()
+  assert.deepEqual([...tools.keys()].sort(), manifest.tools.map(x => x.name).sort())
+  assert.equal(tools.size, 101)
+})
+
+for (const name of RESTRICTED) {
+  test('Trava | ' + name + ' responde UNSUPPORTED sem tocar no banco', async () => {
+    const t = setup()
+    const out = await t.tools.get(name).handler({}, ctx)
+    assert.equal(out.isError, true)
+    assert.equal(out.structuredContent.error_code, 'UNSUPPORTED')
+    assert.equal(t.calls.length, 0, 'A ferramenta restrita consultou o banco')
+  })
+}
+
+test('Trava | ferramenta fora da lista continua executando', async () => {
+  const t = setup()
+  await t.tools.get('list_demands').handler({ board_id: '10000000-0000-4000-8000-000000000002' }, ctx)
+  assert.deepEqual(t.calls, ['demands'])
+})
+
+test('Trava | liberar uma rota pelo ambiente restaura só essa rota', async () => {
+  const t = setup({ SOMA_MCP_RELEASED_TOOLS: 'delete_demand' })
+  await t.tools.get('delete_demand').handler({ demand_id: '10000000-0000-4000-8000-000000000003', confirm: true }, ctx)
+  assert.deepEqual(t.calls, ['demands'], 'A rota liberada não chegou ao handler original')
+  const still = await t.tools.get('update_demand').handler({}, ctx)
+  assert.equal(still.structuredContent.error_code, 'UNSUPPORTED')
+})
+
+test('Trava | nome digitado errado não libera nada', async () => {
+  const t = setup({ SOMA_MCP_RELEASED_TOOLS: 'delete_demnd' })
+  const out = await t.tools.get('delete_demand').handler({}, ctx)
+  assert.equal(out.structuredContent.error_code, 'UNSUPPORTED')
+  assert.equal(t.calls.length, 0)
+})

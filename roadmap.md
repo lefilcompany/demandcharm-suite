@@ -339,3 +339,10 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] Regra do Kelven: solicitante vê somente o que pediu; proteção no banco para demandas, detalhes, solicitações, busca, indicadores e leitura por projetos. Resumos antigos do quadro inteiro indisponíveis para solicitantes.
 - [x] Listas no servidor e no aparelho separadas por conta e revisão das permissões; anexos assinados e resumo gerado respeitam a leitura autorizada.
 - [x] Conferido como solicitante no navegador: 11 verificações (lista, consulta direta, cache, indicadores, comentários, anexos, solicitações, busca, projeto e abertura própria/alheia). Agente continua vendo as duas demandas; ao voltar a solicitante o cache operacional não vaza. 13 testes passaram. Projeto, quadro e dados fictícios removidos e ausência confirmada. Geração por IA do resumo não exercitada.
+
+## Refatoração do MCP (revisão de 28/12/2026, 52 issues)
+
+- [x] MCP-01 — referência fixada em 1c864ae2, suíte da revisão guardada (3 controles passam, E01–E10 falham como esperado), trava reversível das oito escritas P0 e ambiente sintético com duas equipes e quatro papéis. Detalhes em docs/mcp/MCP-01-referencia.md.
+- [ ] Publicar o app para a trava valer no servidor publicado e conferir uma rota travada por ele — depende de o Kelven publicar.
+- [ ] MCP-02 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+

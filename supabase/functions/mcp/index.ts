@@ -2146,6 +2146,44 @@ var listCapabilitiesTool = defineTool18({
   })
 });
 
+// src/lib/mcp/_shared/restrictions.ts
+var RESTRICTED_TOOLS = {
+  archive_board: { issue: "MCP-03", reason: "O arquivamento de quadros ainda n\xE3o tem persist\xEAncia nem restaura\xE7\xE3o definidas." },
+  create_demand: { issue: "MCP-09", reason: "A etapa padr\xE3o e a atribui\xE7\xE3o de respons\xE1veis ainda n\xE3o s\xE3o gravadas de forma at\xF4mica." },
+  assign_demand: { issue: "MCP-09", reason: "A troca de respons\xE1vel pode deixar a demanda sem respons\xE1vel principal se falhar no meio." },
+  update_demand: { issue: "MCP-10", reason: "A edi\xE7\xE3o ainda confirma sucesso sem linha alterada e permite mudar prazo sem justificativa." },
+  delete_demand: { issue: "MCP-08", reason: "A exclus\xE3o ainda confirma sucesso sem comprovar a linha removida." },
+  respond_to_request: { issue: "MCP-11", reason: "A aprova\xE7\xE3o ainda n\xE3o segue o fluxo da aplica\xE7\xE3o e pode aprovar sem criar a demanda." },
+  create_demand_share_token: { issue: "MCP-12", reason: "A cria\xE7\xE3o de links p\xFAblicos ainda n\xE3o foi validada (token, expira\xE7\xE3o e confirma\xE7\xE3o)." },
+  delete_attachment: { issue: "MCP-13", reason: "A exclus\xE3o de anexos ainda omite falhas do armazenamento." }
+};
+var RELEASE_ENV = "SOMA_MCP_RELEASED_TOOLS";
+function readReleaseEnv() {
+  return typeof process !== "undefined" ? process.env?.[RELEASE_ENV] : void 0;
+}
+function activeRestrictions(released = readReleaseEnv()) {
+  const names = new Set(Object.keys(RESTRICTED_TOOLS));
+  const value = (released ?? "").trim();
+  if (!value) return names;
+  if (value.toLowerCase() === "all") return /* @__PURE__ */ new Set();
+  for (const name of value.split(",")) names.delete(name.trim());
+  return names;
+}
+function restrictedResponse(name) {
+  const r = RESTRICTED_TOOLS[name];
+  return err(
+    "UNSUPPORTED",
+    `Opera\xE7\xE3o temporariamente restrita no MCP (${r.issue}): ${r.reason}`,
+    { recovery: ["Usar a interface do SoMA+"], hint: "Nenhum dado foi alterado. N\xE3o repita a chamada automaticamente." }
+  );
+}
+function withRestriction(tool) {
+  if (!(tool.name in RESTRICTED_TOOLS)) return tool;
+  const original = tool.handler;
+  const handler = ((...args) => activeRestrictions().has(tool.name) ? restrictedResponse(tool.name) : original(...args));
+  return { ...tool, handler };
+}
+
 // src/lib/mcp/index.ts
 var projectRef = "erxhxmetrvkigjwxchbj";
 var mcp_default = defineMcp({
@@ -2314,7 +2352,7 @@ var mcp_default = defineMcp({
     pingTool,
     getServerVersionTool,
     listCapabilitiesTool
-  ]
+  ].map(withRestriction)
 });
 
 // lovable-mcp-supabase-entry.ts

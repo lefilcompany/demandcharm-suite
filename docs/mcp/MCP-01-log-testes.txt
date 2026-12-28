@@ -1,0 +1,93 @@
+### node --test e2e/mcp/testes-mcp-soma.mjs (handlers reais, trava liberada na montagem)
+✔ Controle | manifesto e registro têm os mesmos nomes
+✔ Controle | lista de demandas propaga falha da leitura principal
+✔ Controle | prazo renegociado usa a função de negócio com justificativa
+✖ E01 | exclusão sem linha afetada não confirma exclusão
+✖ E02 | atualização sem linha não retorna sucesso
+✖ E03 | falha no encerramento de timer precisa aparecer
+✖ E04 | falha nas duas consultas de produtividade não vira zero
+✖ E05 | histórico indisponível não equivale a zero reagendamentos
+✖ E06 | falha ao buscar responsáveis precisa aparecer
+✖ E07 | falha no cálculo de capacidade precisa aparecer
+✖ E08 | etapa padrão usa status_id do vínculo ativo
+✖ E09 | falha no armazenamento não confirma exclusão completa
+✖ E10 | escopo ausente devolve o contrato de validação da ferramenta
+ℹ tests 13
+ℹ pass 3
+ℹ fail 10
+
+### node --test e2e/mcp/restricoes-p0.test.mjs
+✔ Trava | catálogo continua com os mesmos 101 nomes do manifesto
+✔ Trava | archive_board responde UNSUPPORTED sem tocar no banco
+✔ Trava | assign_demand responde UNSUPPORTED sem tocar no banco
+✔ Trava | create_demand responde UNSUPPORTED sem tocar no banco
+✔ Trava | create_demand_share_token responde UNSUPPORTED sem tocar no banco
+✔ Trava | delete_attachment responde UNSUPPORTED sem tocar no banco
+✔ Trava | delete_demand responde UNSUPPORTED sem tocar no banco
+✔ Trava | respond_to_request responde UNSUPPORTED sem tocar no banco
+✔ Trava | update_demand responde UNSUPPORTED sem tocar no banco
+✔ Trava | ferramenta fora da lista continua executando
+✔ Trava | liberar uma rota pelo ambiente restaura só essa rota
+✔ Trava | nome digitado errado não libera nada
+ℹ tests 12
+ℹ pass 12
+ℹ fail 0
+
+### bun e2e/mcp/papeis.ts (equipes fictícias, só leituras)
+ok   | adminA | whoami responde com a própria conta
+ok   | adminA | list_my_teams mostra só a equipe A | equipes=1
+ok   | adminA | list_demands do quadro A segue a regra do papel | visíveis=2
+ok   | adminA | não lê demandas da equipe B | OK
+ok   | adminA | get_demand da equipe B não devolve a demanda | NOT_FOUND
+ok   | adminA | get_team da equipe B não devolve a equipe | NOT_FOUND
+info | adminA | list_boards (descoberta, linha de base) | DB_ERROR
+info | adminA | list_board_statuses (descoberta, linha de base) | DB_ERROR
+info | adminA | list_board_members (descoberta, linha de base) | DB_ERROR
+info | adminA | get_board (descoberta, linha de base) | OK
+info | adminA | board_summary_stats (descoberta, linha de base) | OK
+ok   | moderatorA | whoami responde com a própria conta
+ok   | moderatorA | list_my_teams mostra só a equipe A | equipes=1
+ok   | moderatorA | list_demands do quadro A segue a regra do papel | visíveis=2
+ok   | moderatorA | não lê demandas da equipe B | OK
+ok   | moderatorA | get_demand da equipe B não devolve a demanda | NOT_FOUND
+ok   | moderatorA | get_team da equipe B não devolve a equipe | NOT_FOUND
+info | moderatorA | list_boards (descoberta, linha de base) | DB_ERROR
+info | moderatorA | list_board_statuses (descoberta, linha de base) | DB_ERROR
+info | moderatorA | list_board_members (descoberta, linha de base) | DB_ERROR
+info | moderatorA | get_board (descoberta, linha de base) | OK
+info | moderatorA | board_summary_stats (descoberta, linha de base) | OK
+ok   | executorA | whoami responde com a própria conta
+ok   | executorA | list_my_teams mostra só a equipe A | equipes=1
+ok   | executorA | list_demands do quadro A segue a regra do papel | visíveis=2
+ok   | executorA | não lê demandas da equipe B | OK
+ok   | executorA | get_demand da equipe B não devolve a demanda | NOT_FOUND
+ok   | executorA | get_team da equipe B não devolve a equipe | NOT_FOUND
+info | executorA | list_boards (descoberta, linha de base) | DB_ERROR
+info | executorA | list_board_statuses (descoberta, linha de base) | DB_ERROR
+info | executorA | list_board_members (descoberta, linha de base) | DB_ERROR
+info | executorA | get_board (descoberta, linha de base) | OK
+info | executorA | board_summary_stats (descoberta, linha de base) | OK
+ok   | requesterA | whoami responde com a própria conta
+ok   | requesterA | list_my_teams mostra só a equipe A | equipes=1
+ok   | requesterA | list_demands do quadro A segue a regra do papel | visíveis=1
+ok   | requesterA | não lê demandas da equipe B | OK
+ok   | requesterA | get_demand da equipe B não devolve a demanda | NOT_FOUND
+ok   | requesterA | get_team da equipe B não devolve a equipe | NOT_FOUND
+info | requesterA | list_boards (descoberta, linha de base) | DB_ERROR
+info | requesterA | list_board_statuses (descoberta, linha de base) | DB_ERROR
+info | requesterA | list_board_members (descoberta, linha de base) | DB_ERROR
+info | requesterA | get_board (descoberta, linha de base) | OK
+info | requesterA | board_summary_stats (descoberta, linha de base) | OK
+ok   | adminB | list_my_teams mostra só a equipe B
+ok   | adminB | não lê demandas da equipe A | OK
+ok   | adminB | lê a demanda do próprio quadro
+ok   | trava | archive_board recusada para o administrador
+ok   | trava | create_demand recusada para o administrador
+ok   | trava | assign_demand recusada para o administrador
+ok   | trava | update_demand recusada para o administrador
+ok   | trava | delete_demand recusada para o administrador
+ok   | trava | respond_to_request recusada para o administrador
+ok   | trava | create_demand_share_token recusada para o administrador
+ok   | trava | delete_attachment recusada para o administrador
+
+55 linhas, 0 falha(s)

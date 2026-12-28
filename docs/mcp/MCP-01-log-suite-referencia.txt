@@ -1,0 +1,174 @@
+✔ Controle | manifesto e registro têm os mesmos nomes (6.957804ms)
+✔ Controle | lista de demandas propaga falha da leitura principal (19.648136ms)
+✔ Controle | prazo renegociado usa a função de negócio com justificativa (2.039468ms)
+✖ E01 | exclusão sem linha afetada não confirma exclusão (2.470824ms)
+✖ E02 | atualização sem linha não retorna sucesso (2.362008ms)
+✖ E03 | falha no encerramento de timer precisa aparecer (1.853793ms)
+✖ E04 | falha nas duas consultas de produtividade não vira zero (1.956869ms)
+✖ E05 | histórico indisponível não equivale a zero reagendamentos (1.96411ms)
+✖ E06 | falha ao buscar responsáveis precisa aparecer (2.314497ms)
+✖ E07 | falha no cálculo de capacidade precisa aparecer (2.797798ms)
+✖ E08 | etapa padrão usa status_id do vínculo ativo (2.403612ms)
+✖ E09 | falha no armazenamento não confirma exclusão completa (2.943568ms)
+✖ E10 | escopo ausente devolve o contrato de validação da ferramenta (1.862497ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 3
+ℹ fail 10
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 155.444472
+
+✖ failing tests:
+
+test at ../tmp/mcp01/suite/testes-mcp-soma.mjs:73:1
+✖ E01 | exclusão sem linha afetada não confirma exclusão (2.470824ms)
+  AssertionError [ERR_ASSERTION]: Confirmou exclusão sem evidência
+      at TestContext.<anonymous> (file:///tmp/mcp01/suite/testes-mcp-soma.mjs:75:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at ../tmp/mcp01/suite/testes-mcp-soma.mjs:77:1
+✖ E02 | atualização sem linha não retorna sucesso (2.362008ms)
+  AssertionError [ERR_ASSERTION]: Confirmou atualização com demanda nula
+      at TestContext.<anonymous> (file:///tmp/mcp01/suite/testes-mcp-soma.mjs:79:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at ../tmp/mcp01/suite/testes-mcp-soma.mjs:81:1
+✖ E03 | falha no encerramento de timer precisa aparecer (1.853793ms)
+  AssertionError [ERR_ASSERTION]: O timer que falhou apareceu como encerrado
+      at TestContext.<anonymous> (file:///tmp/mcp01/suite/testes-mcp-soma.mjs:84:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at ../tmp/mcp01/suite/testes-mcp-soma.mjs:86:1
+✖ E04 | falha nas duas consultas de produtividade não vira zero (1.956869ms)
+  AssertionError [ERR_ASSERTION]: Consultas indisponíveis retornaram métricas numéricas
+      at TestContext.<anonymous> (file:///tmp/mcp01/suite/testes-mcp-soma.mjs:89:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at ../tmp/mcp01/suite/testes-mcp-soma.mjs:91:1
+✖ E05 | histórico indisponível não equivale a zero reagendamentos (1.96411ms)
+  AssertionError [ERR_ASSERTION]: Falha no histórico não sinalizada
+      at TestContext.<anonymous> (file:///tmp/mcp01/suite/testes-mcp-soma.mjs:94:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at ../tmp/mcp01/suite/testes-mcp-soma.mjs:96:1
+✖ E06 | falha ao buscar responsáveis precisa aparecer (2.314497ms)
+  AssertionError [ERR_ASSERTION]: Lista vazia sem aviso
+      at TestContext.<anonymous> (file:///tmp/mcp01/suite/testes-mcp-soma.mjs:99:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at ../tmp/mcp01/suite/testes-mcp-soma.mjs:101:1
+✖ E07 | falha no cálculo de capacidade precisa aparecer (2.797798ms)
+  AssertionError [ERR_ASSERTION]: Capacidade vazia sem aviso
+      at TestContext.<anonymous> (file:///tmp/mcp01/suite/testes-mcp-soma.mjs:104:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at ../tmp/mcp01/suite/testes-mcp-soma.mjs:106:1
+✖ E08 | etapa padrão usa status_id do vínculo ativo (2.403612ms)
+  AssertionError [ERR_ASSERTION]: A criação usou o ID do vínculo
+  + actual - expected
+  
+  + '10000000-0000-4000-8000-000000000007'
+  - '10000000-0000-4000-8000-000000000008'
+                                        ^
+  
+      at TestContext.<anonymous> (file:///tmp/mcp01/suite/testes-mcp-soma.mjs:109:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '10000000-0000-4000-8000-000000000007',
+    expected: '10000000-0000-4000-8000-000000000008',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at ../tmp/mcp01/suite/testes-mcp-soma.mjs:112:1
+✖ E09 | falha no armazenamento não confirma exclusão completa (2.943568ms)
+  AssertionError [ERR_ASSERTION]: Falha de remoção do objeto omitida
+      at TestContext.<anonymous> (file:///tmp/mcp01/suite/testes-mcp-soma.mjs:115:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at ../tmp/mcp01/suite/testes-mcp-soma.mjs:117:1
+✖ E10 | escopo ausente devolve o contrato de validação da ferramenta (1.862497ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + undefined
+  - 'VALIDATION'
+  
+      at TestContext.<anonymous> (file:///tmp/mcp01/suite/testes-mcp-soma.mjs:119:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: 'VALIDATION',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -1,0 +1,125 @@
+/**
+ * Testes locais dos handlers do SoMa. Uso na raiz de uma cópia confiável do projeto
+ *   node --test /caminho/testes-mcp-soma.mjs
+ * Node 22+. O arquivo de entrada é o bundle gerado pelo Vite em JavaScript válido.
+ * A execução de código do repositório pressupõe que ele é confiável. Não use com código desconhecido.
+ * Nenhum token, banco ou pacote adicional é necessário para esta versão.
+ * Os adaptadores de banco, Zod, registro MCP e autenticação são simulados.
+ * Os testes de regressão expressam o resultado desejado e falham na linha de base.
+ * Se mudar o empacotamento ou os métodos SQL, adapte a montagem e os roteiros.
+ *
+ * Adaptação MCP-01 (única diferença para o arquivo da revisão): a montagem define
+ * SOMA_MCP_RELEASED_TOOLS='all' para exercitar os handlers reais. Sem isso, a trava
+ * dos fluxos P0 responderia UNSUPPORTED e E01, E02 e E09 passariam pelo motivo errado.
+ * As asserções são as originais. A trava é verificada em restricoes-p0.test.mjs.
+ */
+import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+const source = readFileSync('supabase/functions/mcp/index.ts', 'utf8')
+const manifest = JSON.parse(readFileSync('.lovable/mcp/manifest.json', 'utf8')).mcp
+const entry = '// lovable-mcp-supabase-entry.ts'
+if (!source.includes(entry)) throw Error('Bundle diferente do esperado. Confira a montagem dos testes.')
+const body = source.split(entry)[0].replace(/^import .*;$/gm, '')
+const schema = new Proxy(()=>{}, {get:()=>schema,apply:()=>schema})
+const mockId = n => '10000000-0000-4000-8000-' + String(n).padStart(12,'0')
+const user = mockId(1), board = mockId(2), demand = mockId(3), team = mockId(4)
+const profile = {isAuthenticated:()=>true, getUserId:()=>user, getToken:()=> 'simulado'}
+const ok = data => ({data, error:null})
+const failed = {data:null,error:{code:'SIM',message:'falha simulada'}}
+const missing = {data:null,error:null,count:0}
+
+function setup(plan=[]) {
+  const calls = [], pending = [...plan]
+  const make = (table) => {
+    const call={table,steps:[]}
+    calls.push(call)
+    const chain = new Proxy({}, { get(_,key) {
+      if(key === 'then') return (resolve,reject) => {
+        if(!pending.length) return reject(Error('Chamada sem resposta simulada em '+table))
+        const [target,result] = pending.shift()
+        if(target!==table) return reject(Error('Esperava '+target+', recebeu '+table+'. Revise o roteiro.'))
+        resolve(result)
+      }
+      return (...args) => {call.steps.push([key,...args]);return chain}
+    }})
+    return chain
+  }
+  const client={from:make,storage:{from:make},rpc:(name,args)=>make('rpc/'+name).rpc(args)}
+  const context = {process:{env:{SOMA_MCP_RELEASED_TOOLS:'all'}}, createClient:()=>client, defineMcp:x=>x,
+    auth:{oauth:{issuer:x=>x}},defineTool:x=>x,z:schema}
+  for(let n=2;n<=32;n++) {context['defineTool'+n]=context.defineTool;context['z'+n]=schema}
+  const registry=vm.runInNewContext(body+'\nmcp_default.tools',context,{timeout:2000})
+  const handlers = new Map(registry.map(t=>[t.name,t.handler]))
+  return {handlers,calls,run:async(name,args)=>{
+    assert.ok(handlers.has(name),'Ferramenta ausente '+name)
+    const out=await handlers.get(name)(args,profile)
+    if (!out.isError) assert.equal(pending.length,0,'Fluxo mudou. Revise o roteiro de respostas simuladas.')
+    return JSON.parse(JSON.stringify(out))
+  }}
+}
+const caught = r => r.isError===true || r.structuredContent?.success===false
+const visible = r => caught(r)||r.structuredContent?.warnings?.length>0||r.structuredContent?.partial===true
+test('Controle | manifesto e registro têm os mesmos nomes',()=>{
+  const {handlers}=setup()
+  assert.deepEqual([...handlers.keys()].sort(),manifest.tools.map(x=>x.name).sort())
+})
+test('Controle | lista de demandas propaga falha da leitura principal',async()=>{
+  const r=await setup([['demands',failed]]).run('list_demands',{board_id:board})
+  assert.ok(caught(r))
+})
+test('Controle | prazo renegociado usa a função de negócio com justificativa',async()=>{
+  const t=setup([['rpc/reschedule_demand',ok({id:demand})]])
+  await t.run('reschedule_demand',{demand_id:demand,new_due_date:'2027-02-03',reason:'Teste local'})
+  assert.equal(t.calls[0].steps[0][1].p_reason,'Teste local')
+})
+test('E01 | exclusão sem linha afetada não confirma exclusão',async()=>{
+  const r=await setup([['demands',missing]]).run('delete_demand',{demand_id:demand,confirm:true})
+  assert.ok(caught(r)||r.structuredContent?.deleted===false,'Confirmou exclusão sem evidência')
+})
+test('E02 | atualização sem linha não retorna sucesso',async()=>{
+  const r=await setup([['demands',missing]]).run('update_demand',{demand_id:demand,title:'Teste'})
+  assert.ok(caught(r),'Confirmou atualização com demanda nula')
+})
+test('E03 | falha no encerramento de timer precisa aparecer',async()=>{
+  const t=setup([['demand_time_entries',ok([{id:mockId(6),started_at:'2026-01-01T00:00:00Z'}])],['demand_time_entries',failed]])
+  const r=await t.run('stop_demand_timer',{demand_id:demand})
+  assert.ok(visible(r),'O timer que falhou apareceu como encerrado')
+})
+test('E04 | falha nas duas consultas de produtividade não vira zero',async()=>{
+  const t=setup([['demand_time_entries',failed],['demands',failed]])
+  const r=await t.run('user_productivity_stats',{user_id:user,from:'2026-01-01T00:00:00Z',to:'2026-02-01T00:00:00Z'})
+  assert.ok(caught(r),'Consultas indisponíveis retornaram métricas numéricas')
+})
+test('E05 | histórico indisponível não equivale a zero reagendamentos',async()=>{
+  const t=setup([['demands',ok([{id:demand}])],['demand_due_date_changes',failed]])
+  const r=await t.run('overdue_demands',{board_id:board})
+  assert.ok(visible(r),'Falha no histórico não sinalizada')
+})
+test('E06 | falha ao buscar responsáveis precisa aparecer',async()=>{
+  const t=setup([['demands',ok({id:demand})],['demand_assignees',failed]])
+  const r=await t.run('get_demand',{demand_id:demand})
+  assert.ok(visible(r),'Lista vazia sem aviso')
+})
+test('E07 | falha no cálculo de capacidade precisa aparecer',async()=>{
+  const t=setup([['demands',ok([{id:demand,delivered_at:null}])],['demand_assignees',failed]])
+  const r=await t.run('get_operational_snapshot',{team_id:team})
+  assert.ok(visible(r),'Capacidade vazia sem aviso')
+})
+test('E08 | etapa padrão usa status_id do vínculo ativo',async()=>{
+  const t=setup([['boards',ok({id:board,team_id:team})],['board_statuses',ok({id:mockId(7),status_id:mockId(8)})],['demands',ok({id:demand})]])
+  await t.run('create_demand',{board_id:board,title:'Teste'})
+  assert.equal(t.calls[2].steps.find(s=>s[0]==='insert')[1].status_id,mockId(8),'A criação usou o ID do vínculo')
+  assert.ok(t.calls[1].steps.some(s=>s[0]==='eq'&&s[1]==='is_active'&&s[2]===true))
+})
+test('E09 | falha no armazenamento não confirma exclusão completa',async()=>{
+  const t=setup([['demand_attachments',ok({file_path:'teste'})],['demand-attachments',failed],['demand_attachments',ok(null)]])
+  const r=await t.run('delete_attachment',{attachment_id:mockId(9)})
+  assert.ok(visible(r),'Falha de remoção do objeto omitida')
+})
+test('E10 | escopo ausente devolve o contrato de validação da ferramenta',async()=>{
+  const r=await setup().run('get_operational_snapshot',{})
+  assert.equal(r.structuredContent?.error_code,'VALIDATION')
+})

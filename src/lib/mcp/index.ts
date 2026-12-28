@@ -77,6 +77,8 @@ import {
 } from "./tools/analytics";
 // Meta
 import { pingTool, getServerVersionTool, listCapabilitiesTool } from "./tools/meta";
+// MCP-01: trava reversível dos fluxos P0 ainda não validados.
+import { withRestriction } from "./_shared/restrictions";
 
 // Servidor MCP autenticado via OAuth 2.1 (Supabase como authorization server).
 const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unset";
@@ -174,5 +176,5 @@ export default defineMcp({
     getOperationalSnapshotTool, riskOfDelayTool, userProductivityStatsTool,
     // meta
     pingTool, getServerVersionTool, listCapabilitiesTool,
-  ],
+  ].map(withRestriction),
 });
