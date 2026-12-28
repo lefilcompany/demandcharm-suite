@@ -22,6 +22,11 @@
  * O roteiro simulado agora entrega os totais sem o bloco de capacidade (by_responsible), que
  * é a forma atual de a capacidade falhar com o restante disponível. A asserção é a original.
  * E10 não mudou.
+ *
+ * Adaptação MCP-08 (chamada de E01): delete_demand passou a exigir confirm_title, o título da
+ * demanda que identifica o recurso. A chamada ganhou esse argumento para que o caso continue
+ * exercitando a ausência de linha afetada, e não a validação de entrada. O roteiro simulado
+ * (nenhuma linha) e a asserção continuam os originais.
  */
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -86,7 +91,7 @@ test('Controle | prazo renegociado usa a função de negócio com justificativa'
   assert.equal(t.calls[0].steps[0][1].p_reason,'Teste local')
 })
 test('E01 | exclusão sem linha afetada não confirma exclusão',async()=>{
-  const r=await setup([['demands',missing]]).run('delete_demand',{demand_id:demand,confirm:true})
+  const r=await setup([['demands',missing]]).run('delete_demand',{demand_id:demand,confirm:true,confirm_title:'Teste'})
   assert.ok(caught(r)||r.structuredContent?.deleted===false,'Confirmou exclusão sem evidência')
 })
 test('E02 | atualização sem linha não retorna sucesso',async()=>{

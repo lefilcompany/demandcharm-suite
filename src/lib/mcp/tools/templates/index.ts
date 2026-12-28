@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
 import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { affectedRow, noEffect } from "../../_shared/effect";
 import { zUuid, zPriority } from "../../_shared/zod-common";
 
 export const listTemplatesTool = defineTool({
@@ -76,6 +77,7 @@ export const updateTemplateTool = defineTool({
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("demand_templates").update(patch).eq("id", template_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("o modelo");
     return okUpdated({ template: data });
   },
 });
@@ -88,8 +90,9 @@ export const deleteTemplateTool = defineTool({
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ template_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { error } = await sb(ctx).from("demand_templates").delete().eq("id", template_id);
+    const { data, error } = await sb(ctx).from("demand_templates").delete().eq("id", template_id).select("id");
     if (error) return fromPgError(error);
+    if (!affectedRow(data)) return noEffect("o modelo");
     return okDeleted(template_id);
   },
 });

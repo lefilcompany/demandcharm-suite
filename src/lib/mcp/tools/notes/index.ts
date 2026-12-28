@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
 import { ok, okList, okCreated, okUpdated, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { applyState, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
 import { zUuid } from "../../_shared/zod-common";
 
@@ -76,6 +77,7 @@ export const updateNoteTool = defineTool({
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("notes").update(patch).eq("id", note_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("a nota");
     return okUpdated({ note: data });
   },
 });
@@ -88,8 +90,11 @@ export const archiveNoteTool = defineTool({
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ note_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("notes").update({ archived: true }).eq("id", note_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okUpdated({ note: data });
+    const r = await applyState(sb(ctx), {
+      table: "notes", match: { id: note_id }, patch: { archived: true },
+      isApplied: (row: any) => row.archived === true, resource: "a nota",
+    });
+    if ("response" in r) return r.response;
+    return okUpdated({ note: r.row, effect: r.effect });
   },
 });

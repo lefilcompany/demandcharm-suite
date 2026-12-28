@@ -36,10 +36,10 @@ function okCreated(payload, extras = {}) {
   return ok({ success: true, operation: "create", ...payload }, extras);
 }
 function okUpdated(payload, extras = {}) {
-  return ok({ success: true, operation: "update", ...payload }, extras);
+  return ok({ success: true, operation: "update", effect: "confirmed", ...payload }, extras);
 }
-function okDeleted(id, extras = {}) {
-  return ok({ success: true, operation: "delete", deleted_id: id }, extras);
+function okDeleted(id, extras = {}, payload = {}) {
+  return ok({ success: true, operation: "delete", deleted_id: id, effect: "confirmed", ...payload }, extras);
 }
 var DEFAULT_MESSAGES = {
   PERMISSION_DENIED: "Voc\xEA n\xE3o tem permiss\xE3o para esta a\xE7\xE3o neste contexto.",
@@ -114,6 +114,38 @@ function sb(ctx) {
   );
 }
 
+// src/lib/mcp/_shared/effect.ts
+function noEffect(resource) {
+  const out = err(
+    "NOT_FOUND",
+    `Nenhuma altera\xE7\xE3o foi feita: ${resource} n\xE3o existe, n\xE3o est\xE1 vis\xEDvel para sua conta ou a a\xE7\xE3o n\xE3o \xE9 permitida para voc\xEA.`,
+    {
+      recovery: ["Conferir o identificador com uma consulta", "Pedir acesso ao administrador do quadro"],
+      hint: "Nenhum dado foi alterado. N\xE3o repita a chamada automaticamente."
+    }
+  );
+  return { ...out, structuredContent: { ...out.structuredContent, effect: "none" } };
+}
+function affectedRow(data) {
+  if (Array.isArray(data)) return data.length ? data[0] : null;
+  return data ?? null;
+}
+async function applyState(client, opts) {
+  const select = opts.select ?? "*";
+  let read = client.from(opts.table).select(select);
+  for (const [col, val] of Object.entries(opts.match)) read = read.eq(col, val);
+  const current = await read.maybeSingle();
+  if (current.error) return { response: fromPgError(current.error) };
+  if (!current.data) return { response: noEffect(opts.resource) };
+  if (opts.isApplied(current.data)) return { row: current.data, effect: "already_applied" };
+  let write = client.from(opts.table).update(opts.patch);
+  for (const [col, val] of Object.entries(opts.match)) write = write.eq(col, val);
+  const changed = await write.select(select).maybeSingle();
+  if (changed.error) return { response: fromPgError(changed.error) };
+  if (!changed.data) return { response: noEffect(opts.resource) };
+  return { row: changed.data, effect: "confirmed" };
+}
+
 // src/lib/mcp/_shared/urls.ts
 var APP_URL = typeof process !== "undefined" && process.env?.PUBLIC_APP_URL || "https://pla.soma.lefil.com.br";
 var base = () => APP_URL.replace(/\/$/, "");
@@ -180,7 +212,8 @@ var updateProfileTool = defineTool({
     if (Object.keys(patch).length === 0) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("profiles").update(patch).eq("id", ctx.getUserId()).select().maybeSingle();
     if (error) return fromPgError(error);
-    return ok({ success: true, profile: data });
+    if (!data) return noEffect("o perfil");
+    return ok({ success: true, effect: "confirmed", profile: data });
   }
 });
 
@@ -385,6 +418,7 @@ var updateBoardTool = defineTool3({
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("boards").update(patch).eq("id", board_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("o quadro");
     return okUpdated({ board: data }, { open_url: urls.board(board_id) });
   }
 });
@@ -469,6 +503,7 @@ var updateBoardMemberRoleTool = defineTool3({
     if (a) return a;
     const { data, error } = await sb(ctx).from("board_members").update({ role }).eq("board_id", board_id).eq("user_id", user_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("o integrante do quadro");
     return okUpdated({ member: data });
   }
 });
@@ -481,8 +516,9 @@ var removeBoardMemberTool = defineTool3({
   handler: async ({ board_id, user_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { error } = await sb(ctx).from("board_members").delete().eq("board_id", board_id).eq("user_id", user_id);
+    const { data, error } = await sb(ctx).from("board_members").delete().eq("board_id", board_id).eq("user_id", user_id).select("user_id");
     if (error) return fromPgError(error);
+    if (!affectedRow(data)) return noEffect("o integrante do quadro");
     return okDeleted(user_id);
   }
 });
@@ -721,6 +757,7 @@ var moveDemandTool = defineTool4({
     if (a) return a;
     const { data, error } = await sb(ctx).from("demands").update({ status_id, status_changed_at: (/* @__PURE__ */ new Date()).toISOString(), status_changed_by: ctx.getUserId() }).eq("id", demand_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("a demanda");
     return okUpdated({ demand: data }, { open_url: urls.demand(demand_id) });
   }
 });
@@ -764,8 +801,9 @@ var removeFollowerTool = defineTool4({
   handler: async ({ demand_id, user_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { error } = await sb(ctx).from("demand_assignees").delete().eq("demand_id", demand_id).eq("user_id", user_id).eq("is_primary", false);
+    const { data, error } = await sb(ctx).from("demand_assignees").delete().eq("demand_id", demand_id).eq("user_id", user_id).eq("is_primary", false).select("user_id");
     if (error) return fromPgError(error);
+    if (!affectedRow(data)) return noEffect("o acompanhante da demanda");
     return okDeleted(user_id);
   }
 });
@@ -786,29 +824,84 @@ var addDependencyTool = defineTool4({
 var archiveDemandTool = defineTool4({
   name: "archive_demand",
   title: "Archive demand",
-  description: "Archive a demand (reversible \u2014 removes from active views).",
+  description: 'Send a demand to the trash (reversible for 30 days \u2014 removes it from active views). Same effect as delete_demand without `permanent`. `effect` is "confirmed" when it was moved now and "already_applied" when it was already in the trash.',
   inputSchema: { demand_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demands").update({ archived: true, archived_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", demand_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okUpdated({ demand: data });
+    const r = await applyState(sb(ctx), {
+      table: "demands",
+      match: { id: demand_id },
+      patch: { archived: true, archived_at: (/* @__PURE__ */ new Date()).toISOString() },
+      isApplied: (row) => row.archived === true,
+      resource: "a demanda",
+      select: DEMAND_COLS
+    });
+    if ("response" in r) return r.response;
+    return okUpdated({ demand: r.row, effect: r.effect });
   }
 });
+var TRASH_COLS = "id, title, archived, archived_at, trash_expires_at";
+var sameTitle = (a, b) => {
+  const norm = (s) => s.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  return norm(a) === norm(b);
+};
 var deleteDemandTool = defineTool4({
   name: "delete_demand",
-  title: "Delete demand (irreversible)",
-  description: "Permanently delete a demand. Requires the user to have destructive permission.",
-  inputSchema: { demand_id: zUuid, confirm: z5.literal(true).describe("Must be `true` to confirm.") },
+  title: "Delete demand (to trash)",
+  description: 'Delete a demand following the app\'s trash policy: it goes to the trash and can be restored for 30 days (`restorable_until`). Requires `confirm: true` and `confirm_title` with the demand\'s exact current title (read it with get_demand and confirm with the user first). `effect` tells what happened: "confirmed" (moved now) or "already_applied" (it was already in the trash; nothing was written). `permanent: true` permanently deletes a demand that is already in the trash and cannot be undone. A demand that does not exist or is not visible to the account returns NOT_FOUND with effect "none".',
+  inputSchema: {
+    demand_id: zUuid,
+    confirm: z5.literal(true).describe("Must be `true` to confirm."),
+    confirm_title: z5.string().trim().min(1).max(500).describe("Exact current title of the demand being deleted, to prove the right resource was identified."),
+    permanent: z5.boolean().optional().describe("`true` permanently deletes a demand that is already in the trash. Irreversible.")
+  },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ demand_id }, ctx) => {
+  handler: async ({ demand_id, confirm, confirm_title, permanent }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { error } = await sb(ctx).from("demands").delete().eq("id", demand_id);
+    if (confirm !== true) return err("VALIDATION", "Confirma\xE7\xE3o ausente: envie confirm: true. Nada foi exclu\xEDdo.");
+    if (typeof confirm_title !== "string" || !confirm_title.trim()) {
+      return err("VALIDATION", "Informe confirm_title com o t\xEDtulo atual da demanda para identificar o que ser\xE1 exclu\xEDdo. Nada foi exclu\xEDdo.", {
+        recovery: ["Ler a demanda com get_demand e confirmar o t\xEDtulo com a pessoa"]
+      });
+    }
+    const client = sb(ctx);
+    const { data: current, error: readError } = await client.from("demands").select(TRASH_COLS).eq("id", demand_id).maybeSingle();
+    if (readError) return fromPgError(readError);
+    if (!current) return noEffect("a demanda");
+    if (!sameTitle(String(current.title ?? ""), confirm_title)) {
+      return err("VALIDATION", "confirm_title n\xE3o corresponde ao t\xEDtulo atual desta demanda. Nada foi exclu\xEDdo.", {
+        recovery: ["Ler a demanda com get_demand e confirmar o t\xEDtulo com a pessoa"]
+      });
+    }
+    const row = current;
+    if (permanent === true) {
+      if (!row.archived) {
+        return err("VALIDATION", "A exclus\xE3o definitiva s\xF3 vale para demandas que j\xE1 est\xE3o na lixeira. Nada foi exclu\xEDdo.", {
+          recovery: ["Chamar delete_demand sem permanent para enviar a demanda \xE0 lixeira"]
+        });
+      }
+      const { data: data2, error: error2 } = await client.from("demands").delete().eq("id", demand_id).eq("archived", true).select("id");
+      if (error2) return fromPgError(error2);
+      if (!affectedRow(data2)) return noEffect("a demanda");
+      return okDeleted(demand_id, {}, { mode: "permanent", restorable_until: null });
+    }
+    if (row.archived) {
+      return okDeleted(demand_id, { open_url: urls.demand(demand_id) }, {
+        effect: "already_applied",
+        mode: "trash",
+        restorable_until: row.trash_expires_at ?? null
+      });
+    }
+    const { data, error } = await client.from("demands").update({ archived: true, archived_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", demand_id).eq("archived", false).select(TRASH_COLS).maybeSingle();
     if (error) return fromPgError(error);
-    return okDeleted(demand_id);
+    if (!data) return noEffect("a demanda");
+    return okDeleted(demand_id, { open_url: urls.demand(demand_id) }, {
+      mode: "trash",
+      restorable_until: data.trash_expires_at ?? null
+    });
   }
 });
 var createDemandWithSubdemandsTool = defineTool4({
@@ -939,6 +1032,7 @@ var toggleSubtaskTool = defineTool5({
     if (a) return a;
     const { data, error } = await sb(ctx).from("demand_subtasks").update({ completed }).eq("id", subtask_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("a subtarefa");
     return okUpdated({ subtask: data });
   }
 });
@@ -953,6 +1047,7 @@ var updateSubtaskTool = defineTool5({
     if (a) return a;
     const { data, error } = await sb(ctx).from("demand_subtasks").update({ title }).eq("id", subtask_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("a subtarefa");
     return okUpdated({ subtask: data });
   }
 });
@@ -965,8 +1060,9 @@ var deleteSubtaskTool = defineTool5({
   handler: async ({ subtask_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { error } = await sb(ctx).from("demand_subtasks").delete().eq("id", subtask_id);
+    const { data, error } = await sb(ctx).from("demand_subtasks").delete().eq("id", subtask_id).select("id");
     if (error) return fromPgError(error);
+    if (!affectedRow(data)) return noEffect("a subtarefa");
     return okDeleted(subtask_id);
   }
 });
@@ -1021,8 +1117,9 @@ var deleteCommentTool = defineTool6({
   handler: async ({ comment_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { error } = await sb(ctx).from("demand_interactions").delete().eq("id", comment_id);
+    const { data, error } = await sb(ctx).from("demand_interactions").delete().eq("id", comment_id).select("id");
     if (error) return fromPgError(error);
+    if (!affectedRow(data)) return noEffect("o coment\xE1rio");
     return okDeleted(comment_id);
   }
 });
@@ -1393,6 +1490,7 @@ var updateNoteTool = defineTool10({
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("notes").update(patch).eq("id", note_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("a nota");
     return okUpdated({ note: data });
   }
 });
@@ -1405,9 +1503,15 @@ var archiveNoteTool = defineTool10({
   handler: async ({ note_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("notes").update({ archived: true }).eq("id", note_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okUpdated({ note: data });
+    const r = await applyState(sb(ctx), {
+      table: "notes",
+      match: { id: note_id },
+      patch: { archived: true },
+      isApplied: (row) => row.archived === true,
+      resource: "a nota"
+    });
+    if ("response" in r) return r.response;
+    return okUpdated({ note: r.row, effect: r.effect });
   }
 });
 
@@ -1639,6 +1743,7 @@ var updateTemplateTool = defineTool13({
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("demand_templates").update(patch).eq("id", template_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("o modelo");
     return okUpdated({ template: data });
   }
 });
@@ -1651,8 +1756,9 @@ var deleteTemplateTool = defineTool13({
   handler: async ({ template_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { error } = await sb(ctx).from("demand_templates").delete().eq("id", template_id);
+    const { data, error } = await sb(ctx).from("demand_templates").delete().eq("id", template_id).select("id");
     if (error) return fromPgError(error);
+    if (!affectedRow(data)) return noEffect("o modelo");
     return okDeleted(template_id);
   }
 });
@@ -1744,6 +1850,7 @@ var updateRecurringDemandTool = defineTool14({
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("recurring_demands").update(patch).eq("id", recurring_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("a recorr\xEAncia");
     return okUpdated({ recurring: data });
   }
 });
@@ -1756,9 +1863,15 @@ var pauseRecurringTool = defineTool14({
   handler: async ({ recurring_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("recurring_demands").update({ is_active: false }).eq("id", recurring_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okUpdated({ recurring: data });
+    const r = await applyState(sb(ctx), {
+      table: "recurring_demands",
+      match: { id: recurring_id },
+      patch: { is_active: false },
+      isApplied: (row) => row.is_active === false,
+      resource: "a recorr\xEAncia"
+    });
+    if ("response" in r) return r.response;
+    return okUpdated({ recurring: r.row, effect: r.effect });
   }
 });
 var resumeRecurringTool = defineTool14({
@@ -1770,9 +1883,15 @@ var resumeRecurringTool = defineTool14({
   handler: async ({ recurring_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("recurring_demands").update({ is_active: true }).eq("id", recurring_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okUpdated({ recurring: data });
+    const r = await applyState(sb(ctx), {
+      table: "recurring_demands",
+      match: { id: recurring_id },
+      patch: { is_active: true },
+      isApplied: (row) => row.is_active === true,
+      resource: "a recorr\xEAncia"
+    });
+    if ("response" in r) return r.response;
+    return okUpdated({ recurring: r.row, effect: r.effect });
   }
 });
 var deleteRecurringTool = defineTool14({
@@ -1784,8 +1903,9 @@ var deleteRecurringTool = defineTool14({
   handler: async ({ recurring_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { error } = await sb(ctx).from("recurring_demands").delete().eq("id", recurring_id);
+    const { data, error } = await sb(ctx).from("recurring_demands").delete().eq("id", recurring_id).select("id");
     if (error) return fromPgError(error);
+    if (!affectedRow(data)) return noEffect("a recorr\xEAncia");
     return okDeleted(recurring_id);
   }
 });
@@ -1821,9 +1941,15 @@ var markNotificationReadTool = defineTool15({
   handler: async ({ notification_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("notifications").update({ read: true }).eq("id", notification_id).eq("user_id", ctx.getUserId()).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okUpdated({ notification: data });
+    const r = await applyState(sb(ctx), {
+      table: "notifications",
+      match: { id: notification_id, user_id: ctx.getUserId() },
+      patch: { read: true },
+      isApplied: (row) => row.read === true,
+      resource: "a notifica\xE7\xE3o"
+    });
+    if ("response" in r) return r.response;
+    return okUpdated({ notification: r.row, effect: r.effect });
   }
 });
 var markAllReadTool = defineTool15({
@@ -1923,8 +2049,9 @@ var revokeDemandShareTokenTool = defineTool16({
   handler: async ({ token_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { error } = await sb(ctx).from("demand_share_tokens").delete().eq("id", token_id);
+    const { data, error } = await sb(ctx).from("demand_share_tokens").delete().eq("id", token_id).select("id");
     if (error) return fromPgError(error);
+    if (!affectedRow(data)) return noEffect("o link de compartilhamento");
     return okDeleted(token_id);
   }
 });
@@ -2529,7 +2656,6 @@ var RESTRICTED_TOOLS = {
   create_demand: { issue: "MCP-09", reason: "A etapa padr\xE3o e a atribui\xE7\xE3o de respons\xE1veis ainda n\xE3o s\xE3o gravadas de forma at\xF4mica." },
   assign_demand: { issue: "MCP-09", reason: "A troca de respons\xE1vel pode deixar a demanda sem respons\xE1vel principal se falhar no meio." },
   update_demand: { issue: "MCP-10", reason: "A edi\xE7\xE3o ainda confirma sucesso sem linha alterada e permite mudar prazo sem justificativa." },
-  delete_demand: { issue: "MCP-08", reason: "A exclus\xE3o ainda confirma sucesso sem comprovar a linha removida." },
   respond_to_request: { issue: "MCP-11", reason: "A aprova\xE7\xE3o ainda n\xE3o segue o fluxo da aplica\xE7\xE3o e pode aprovar sem criar a demanda." },
   create_demand_share_token: { issue: "MCP-12", reason: "A cria\xE7\xE3o de links p\xFAblicos ainda n\xE3o foi validada (token, expira\xE7\xE3o e confirma\xE7\xE3o)." },
   delete_attachment: { issue: "MCP-13", reason: "A exclus\xE3o de anexos ainda omite falhas do armazenamento." }

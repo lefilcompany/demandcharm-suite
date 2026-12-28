@@ -1,5 +1,6 @@
 /**
- * MCP-01 — verifica a trava dos fluxos P0 no código gerado (mesma montagem da
+ * MCP-01 — verifica a trava dos fluxos P0 no código gerado (delete_demand saiu da trava na MCP-08)
+ * — (mesma montagem da
  * suíte da revisão, com dependências simuladas). Uso na raiz do projeto:
  *   node --test e2e/mcp/restricoes-p0.test.mjs
  */
@@ -16,7 +17,7 @@ const body = source.split(entry)[0].replace(/^import .*;$/gm, '')
 const schema = new Proxy(() => {}, { get: () => schema, apply: () => schema })
 const ctx = { isAuthenticated: () => true, getUserId: () => '10000000-0000-4000-8000-000000000001', getToken: () => 'simulado' }
 const RESTRICTED = ['archive_board', 'assign_demand', 'create_demand', 'create_demand_share_token',
-  'delete_attachment', 'delete_demand', 'respond_to_request', 'update_demand']
+  'delete_attachment', 'respond_to_request', 'update_demand']
 
 function setup(env = {}) {
   const calls = []
@@ -59,16 +60,23 @@ test('Trava | ferramenta fora da lista continua executando', async () => {
 })
 
 test('Trava | liberar uma rota pelo ambiente restaura só essa rota', async () => {
-  const t = setup({ SOMA_MCP_RELEASED_TOOLS: 'delete_demand' })
-  await t.tools.get('delete_demand').handler({ demand_id: '10000000-0000-4000-8000-000000000003', confirm: true }, ctx)
-  assert.deepEqual(t.calls, ['demands'], 'A rota liberada não chegou ao handler original')
+  const t = setup({ SOMA_MCP_RELEASED_TOOLS: 'delete_attachment' })
+  await t.tools.get('delete_attachment').handler({ attachment_id: '10000000-0000-4000-8000-000000000003' }, ctx)
+  assert.equal(t.calls[0], 'demand_attachments', 'A rota liberada não chegou ao handler original')
   const still = await t.tools.get('update_demand').handler({}, ctx)
   assert.equal(still.structuredContent.error_code, 'UNSUPPORTED')
 })
 
+test('Trava | delete_demand, corrigida na MCP-08, chega ao handler e recusa sem confirmação do recurso', async () => {
+  const t = setup()
+  const out = await t.tools.get('delete_demand').handler({ demand_id: '10000000-0000-4000-8000-000000000003', confirm: true }, ctx)
+  assert.equal(out.structuredContent.error_code, 'VALIDATION')
+  assert.equal(t.calls.length, 0, 'Consultou o banco sem a confirmação que identifica o recurso')
+})
+
 test('Trava | nome digitado errado não libera nada', async () => {
-  const t = setup({ SOMA_MCP_RELEASED_TOOLS: 'delete_demnd' })
-  const out = await t.tools.get('delete_demand').handler({}, ctx)
+  const t = setup({ SOMA_MCP_RELEASED_TOOLS: 'delete_atachment' })
+  const out = await t.tools.get('delete_attachment').handler({}, ctx)
   assert.equal(out.structuredContent.error_code, 'UNSUPPORTED')
   assert.equal(t.calls.length, 0)
 })

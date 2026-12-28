@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
 import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { affectedRow, applyState, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
 import { zUuid, zPriority, zIsoDate, zAeiouOrigin } from "../../_shared/zod-common";
 
@@ -177,6 +178,7 @@ export const moveDemandTool = defineTool({
       .update({ status_id, status_changed_at: new Date().toISOString(), status_changed_by: ctx.getUserId() })
       .eq("id", demand_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("a demanda");
     return okUpdated({ demand: data }, { open_url: urls.demand(demand_id) });
   },
 });
@@ -227,9 +229,10 @@ export const removeFollowerTool = defineTool({
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, user_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { error } = await sb(ctx).from("demand_assignees").delete()
-      .eq("demand_id", demand_id).eq("user_id", user_id).eq("is_primary", false);
+    const { data, error } = await sb(ctx).from("demand_assignees").delete()
+      .eq("demand_id", demand_id).eq("user_id", user_id).eq("is_primary", false).select("user_id");
     if (error) return fromPgError(error);
+    if (!affectedRow(data)) return noEffect("o acompanhante da demanda");
     return okDeleted(user_id);
   },
 });
@@ -252,30 +255,95 @@ export const addDependencyTool = defineTool({
 export const archiveDemandTool = defineTool({
   name: "archive_demand",
   title: "Archive demand",
-  description: "Archive a demand (reversible — removes from active views).",
+  description: "Send a demand to the trash (reversible for 30 days — removes it from active views). Same effect as delete_demand without `permanent`. `effect` is \"confirmed\" when it was moved now and \"already_applied\" when it was already in the trash.",
   inputSchema: { demand_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("demands")
-      .update({ archived: true, archived_at: new Date().toISOString() })
-      .eq("id", demand_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okUpdated({ demand: data });
+    const r = await applyState(sb(ctx), {
+      table: "demands", match: { id: demand_id },
+      patch: { archived: true, archived_at: new Date().toISOString() },
+      isApplied: (row: any) => row.archived === true, resource: "a demanda", select: DEMAND_COLS,
+    });
+    if ("response" in r) return r.response;
+    return okUpdated({ demand: r.row, effect: r.effect });
   },
 });
 
+const TRASH_COLS = "id, title, archived, archived_at, trash_expires_at";
+const sameTitle = (a: string, b: string) => {
+  const norm = (s: string) => s.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  return norm(a) === norm(b);
+};
+
 export const deleteDemandTool = defineTool({
   name: "delete_demand",
-  title: "Delete demand (irreversible)",
-  description: "Permanently delete a demand. Requires the user to have destructive permission.",
-  inputSchema: { demand_id: zUuid, confirm: z.literal(true).describe("Must be `true` to confirm.") },
+  title: "Delete demand (to trash)",
+  description:
+    "Delete a demand following the app's trash policy: it goes to the trash and can be restored for 30 days " +
+    "(`restorable_until`). Requires `confirm: true` and `confirm_title` with the demand's exact current title " +
+    "(read it with get_demand and confirm with the user first). `effect` tells what happened: \"confirmed\" (moved now) " +
+    "or \"already_applied\" (it was already in the trash; nothing was written). `permanent: true` permanently deletes " +
+    "a demand that is already in the trash and cannot be undone. A demand that does not exist or is not visible to " +
+    "the account returns NOT_FOUND with effect \"none\".",
+  inputSchema: {
+    demand_id: zUuid,
+    confirm: z.literal(true).describe("Must be `true` to confirm."),
+    confirm_title: z.string().trim().min(1).max(500)
+      .describe("Exact current title of the demand being deleted, to prove the right resource was identified."),
+    permanent: z.boolean().optional()
+      .describe("`true` permanently deletes a demand that is already in the trash. Irreversible."),
+  },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ demand_id }, ctx) => {
+  handler: async ({ demand_id, confirm, confirm_title, permanent }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { error } = await sb(ctx).from("demands").delete().eq("id", demand_id);
+    if (confirm !== true) return err("VALIDATION", "Confirmação ausente: envie confirm: true. Nada foi excluído.");
+    if (typeof confirm_title !== "string" || !confirm_title.trim()) {
+      return err("VALIDATION", "Informe confirm_title com o título atual da demanda para identificar o que será excluído. Nada foi excluído.", {
+        recovery: ["Ler a demanda com get_demand e confirmar o título com a pessoa"],
+      });
+    }
+    const client = sb(ctx);
+
+    // Leitura com as políticas da conta: inexistente e invisível são indistinguíveis.
+    const { data: current, error: readError } = await client.from("demands")
+      .select(TRASH_COLS).eq("id", demand_id).maybeSingle();
+    if (readError) return fromPgError(readError);
+    if (!current) return noEffect("a demanda");
+    if (!sameTitle(String((current as any).title ?? ""), confirm_title)) {
+      return err("VALIDATION", "confirm_title não corresponde ao título atual desta demanda. Nada foi excluído.", {
+        recovery: ["Ler a demanda com get_demand e confirmar o título com a pessoa"],
+      });
+    }
+    const row = current as any;
+
+    if (permanent === true) {
+      // Política do produto: exclusão definitiva só a partir da lixeira.
+      if (!row.archived) {
+        return err("VALIDATION", "A exclusão definitiva só vale para demandas que já estão na lixeira. Nada foi excluído.", {
+          recovery: ["Chamar delete_demand sem permanent para enviar a demanda à lixeira"],
+        });
+      }
+      const { data, error } = await client.from("demands").delete()
+        .eq("id", demand_id).eq("archived", true).select("id");
+      if (error) return fromPgError(error);
+      if (!affectedRow(data)) return noEffect("a demanda");
+      return okDeleted(demand_id, {}, { mode: "permanent", restorable_until: null });
+    }
+
+    if (row.archived) {
+      return okDeleted(demand_id, { open_url: urls.demand(demand_id) }, {
+        effect: "already_applied", mode: "trash", restorable_until: row.trash_expires_at ?? null,
+      });
+    }
+    const { data, error } = await client.from("demands")
+      .update({ archived: true, archived_at: new Date().toISOString() })
+      .eq("id", demand_id).eq("archived", false).select(TRASH_COLS).maybeSingle();
     if (error) return fromPgError(error);
-    return okDeleted(demand_id);
+    if (!data) return noEffect("a demanda");
+    return okDeleted(demand_id, { open_url: urls.demand(demand_id) }, {
+      mode: "trash", restorable_until: (data as any).trash_expires_at ?? null,
+    });
   },
 });
 

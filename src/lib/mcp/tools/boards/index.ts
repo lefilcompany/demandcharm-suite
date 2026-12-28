@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
 import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { affectedRow, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
 import { zUuid, zBoardRole } from "../../_shared/zod-common";
 
@@ -78,6 +79,7 @@ export const updateBoardTool = defineTool({
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("boards").update(patch).eq("id", board_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("o quadro");
     return okUpdated({ board: data }, { open_url: urls.board(board_id) });
   },
 });
@@ -189,6 +191,7 @@ export const updateBoardMemberRoleTool = defineTool({
     const { data, error } = await sb(ctx).from("board_members")
       .update({ role }).eq("board_id", board_id).eq("user_id", user_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("o integrante do quadro");
     return okUpdated({ member: data });
   },
 });
@@ -201,8 +204,10 @@ export const removeBoardMemberTool = defineTool({
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, user_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { error } = await sb(ctx).from("board_members").delete().eq("board_id", board_id).eq("user_id", user_id);
+    const { data, error } = await sb(ctx).from("board_members").delete()
+      .eq("board_id", board_id).eq("user_id", user_id).select("user_id");
     if (error) return fromPgError(error);
+    if (!affectedRow(data)) return noEffect("o integrante do quadro");
     return okDeleted(user_id);
   },
 });

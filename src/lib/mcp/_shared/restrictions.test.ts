@@ -7,20 +7,20 @@ const tool = (name: string) => ({
 });
 
 describe("trava reversível dos fluxos P0 do MCP", () => {
-  it("restringe por padrão as oito escritas P0 apontadas pela revisão", () => {
+  it("restringe por padrão as escritas P0 ainda não corrigidas (delete_demand saiu na MCP-08)", () => {
     expect([...activeRestrictions(undefined)].sort()).toEqual([
       "archive_board", "assign_demand", "create_demand", "create_demand_share_token",
-      "delete_attachment", "delete_demand", "respond_to_request", "update_demand",
+      "delete_attachment", "respond_to_request", "update_demand",
     ]);
   });
 
   it("ferramenta restrita responde UNSUPPORTED sem executar o handler", async () => {
-    const t = tool("delete_demand");
+    const t = tool("delete_attachment");
     const out = await withRestriction(t).handler({}, {});
     expect(t.handler).not.toHaveBeenCalled();
     expect(out.isError).toBe(true);
     expect(out.structuredContent.error_code).toBe("UNSUPPORTED");
-    expect(out.structuredContent.detail).toContain(RESTRICTED_TOOLS.delete_demand.issue);
+    expect(out.structuredContent.detail).toContain(RESTRICTED_TOOLS.delete_attachment.issue);
   });
 
   it("ferramenta fora da lista não é alterada", () => {
@@ -29,9 +29,9 @@ describe("trava reversível dos fluxos P0 do MCP", () => {
   });
 
   it("liberação é por nome; erro de digitação não libera nada", () => {
-    expect(activeRestrictions("delete_demand , update_demand").has("delete_demand")).toBe(false);
-    expect(activeRestrictions("delete_demand").has("create_demand")).toBe(true);
-    expect(activeRestrictions("delete_demnd").size).toBe(Object.keys(RESTRICTED_TOOLS).length);
+    expect(activeRestrictions("delete_attachment , update_demand").has("delete_attachment")).toBe(false);
+    expect(activeRestrictions("delete_attachment").has("create_demand")).toBe(true);
+    expect(activeRestrictions("delete_atachment").size).toBe(Object.keys(RESTRICTED_TOOLS).length);
     expect(activeRestrictions("all").size).toBe(0);
   });
 

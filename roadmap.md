@@ -356,5 +356,7 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] MCP-06 no servidor publicado — após publicação autorizada, repetir resumo e listas com OAuth de teste em quadro fictício; não exercitado nesta issue.
 - [x] MCP-07 — get_operational_snapshot agregado no banco por get_board_metrics (mesma regra, fuso e data da MCP-06), escopo obrigatório e validado, cobertura, parcial e corte dos 20 responsáveis informados. 25 testes novos; massas de 999, 1.000, 1.001 e 5.000 conferem com a referência; E07 e E10 passam. Sem migração. Evidências em docs/mcp/MCP-07-panorama-agregado-no-banco.md.
 - [ ] MCP-07 no servidor publicado — após publicação autorizada, repetir o panorama com OAuth de teste em equipe e quadro fictícios; não exercitado nesta issue.
-- [ ] MCP-08 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [x] MCP-08 — função compartilhada de efeito (_shared/effect.ts) nas exclusões e atualizações unitárias; delete_demand segue a lixeira, exige confirm_title, distingue confirmado, já aplicado e recusado, e saiu da trava. 61 testes novos; E01 passa. Sem migração. Evidências em docs/mcp/MCP-08-efeito-de-gravacoes-e-exclusoes.md.
+- [ ] MCP-08 no servidor publicado — após publicação autorizada, repetir excluir, repetir, alvo de outra equipe e exclusão definitiva com OAuth de teste; não exercitado nesta issue.
+- [ ] MCP-09 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

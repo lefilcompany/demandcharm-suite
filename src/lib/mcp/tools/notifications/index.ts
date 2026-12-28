@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
 import { ok, okList, okUpdated, fromPgError, requireAuth } from "../../_shared/envelope";
+import { applyState } from "../../_shared/effect";
 import { zUuid } from "../../_shared/zod-common";
 
 export const listNotificationsTool = defineTool({
@@ -32,10 +33,12 @@ export const markNotificationReadTool = defineTool({
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ notification_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("notifications").update({ read: true })
-      .eq("id", notification_id).eq("user_id", ctx.getUserId()).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okUpdated({ notification: data });
+    const r = await applyState(sb(ctx), {
+      table: "notifications", match: { id: notification_id, user_id: ctx.getUserId()! }, patch: { read: true },
+      isApplied: (row: any) => row.read === true, resource: "a notificação",
+    });
+    if ("response" in r) return r.response;
+    return okUpdated({ notification: r.row, effect: r.effect });
   },
 });
 

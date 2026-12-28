@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
 import { ok, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
 
 export const whoamiTool = defineTool({
@@ -54,6 +55,7 @@ export const updateProfileTool = defineTool({
     if (Object.keys(patch).length === 0) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("profiles").update(patch).eq("id", ctx.getUserId()).select().maybeSingle();
     if (error) return fromPgError(error);
-    return ok({ success: true, profile: data });
+    if (!data) return noEffect("o perfil");
+    return ok({ success: true, effect: "confirmed", profile: data });
   },
 });

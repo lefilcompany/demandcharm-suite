@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
 import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { affectedRow, applyState, noEffect } from "../../_shared/effect";
 import { zUuid, zPriority, zIsoDate } from "../../_shared/zod-common";
 
 export const listRecurringDemandsTool = defineTool({
@@ -89,6 +90,7 @@ export const updateRecurringDemandTool = defineTool({
     if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
     const { data, error } = await sb(ctx).from("recurring_demands").update(patch).eq("id", recurring_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("a recorrência");
     return okUpdated({ recurring: data });
   },
 });
@@ -101,9 +103,12 @@ export const pauseRecurringTool = defineTool({
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ recurring_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("recurring_demands").update({ is_active: false }).eq("id", recurring_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okUpdated({ recurring: data });
+    const r = await applyState(sb(ctx), {
+      table: "recurring_demands", match: { id: recurring_id }, patch: { is_active: false },
+      isApplied: (row: any) => row.is_active === false, resource: "a recorrência",
+    });
+    if ("response" in r) return r.response;
+    return okUpdated({ recurring: r.row, effect: r.effect });
   },
 });
 
@@ -115,9 +120,12 @@ export const resumeRecurringTool = defineTool({
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ recurring_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("recurring_demands").update({ is_active: true }).eq("id", recurring_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okUpdated({ recurring: data });
+    const r = await applyState(sb(ctx), {
+      table: "recurring_demands", match: { id: recurring_id }, patch: { is_active: true },
+      isApplied: (row: any) => row.is_active === true, resource: "a recorrência",
+    });
+    if ("response" in r) return r.response;
+    return okUpdated({ recurring: r.row, effect: r.effect });
   },
 });
 
@@ -129,8 +137,9 @@ export const deleteRecurringTool = defineTool({
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ recurring_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { error } = await sb(ctx).from("recurring_demands").delete().eq("id", recurring_id);
+    const { data, error } = await sb(ctx).from("recurring_demands").delete().eq("id", recurring_id).select("id");
     if (error) return fromPgError(error);
+    if (!affectedRow(data)) return noEffect("a recorrência");
     return okDeleted(recurring_id);
   },
 });

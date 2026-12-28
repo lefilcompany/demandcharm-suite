@@ -2,6 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
 import { okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { affectedRow, noEffect } from "../../_shared/effect";
 import { zUuid } from "../../_shared/zod-common";
 
 export const listSubtasksTool = defineTool({
@@ -42,6 +43,7 @@ export const toggleSubtaskTool = defineTool({
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("demand_subtasks").update({ completed }).eq("id", subtask_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("a subtarefa");
     return okUpdated({ subtask: data });
   },
 });
@@ -56,6 +58,7 @@ export const updateSubtaskTool = defineTool({
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("demand_subtasks").update({ title }).eq("id", subtask_id).select().maybeSingle();
     if (error) return fromPgError(error);
+    if (!data) return noEffect("a subtarefa");
     return okUpdated({ subtask: data });
   },
 });
@@ -68,8 +71,9 @@ export const deleteSubtaskTool = defineTool({
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ subtask_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { error } = await sb(ctx).from("demand_subtasks").delete().eq("id", subtask_id);
+    const { data, error } = await sb(ctx).from("demand_subtasks").delete().eq("id", subtask_id).select("id");
     if (error) return fromPgError(error);
+    if (!affectedRow(data)) return noEffect("a subtarefa");
     return okDeleted(subtask_id);
   },
 });

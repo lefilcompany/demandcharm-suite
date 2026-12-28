@@ -1025,7 +1025,7 @@
       {
         "name": "archive_demand",
         "title": "Archive demand",
-        "description": "Archive a demand (reversible — removes from active views).",
+        "description": "Send a demand to the trash (reversible for 30 days — removes it from active views). Same effect as delete_demand without `permanent`. `effect` is \"confirmed\" when it was moved now and \"already_applied\" when it was already in the trash.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -1050,8 +1050,8 @@
       },
       {
         "name": "delete_demand",
-        "title": "Delete demand (irreversible)",
-        "description": "Permanently delete a demand. Requires the user to have destructive permission.",
+        "title": "Delete demand (to trash)",
+        "description": "Delete a demand following the app's trash policy: it goes to the trash and can be restored for 30 days (`restorable_until`). Requires `confirm: true` and `confirm_title` with the demand's exact current title (read it with get_demand and confirm with the user first). `effect` tells what happened: \"confirmed\" (moved now) or \"already_applied\" (it was already in the trash; nothing was written). `permanent: true` permanently deletes a demand that is already in the trash and cannot be undone. A demand that does not exist or is not visible to the account returns NOT_FOUND with effect \"none\".",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -1069,11 +1069,22 @@
               "type": "boolean",
               "const": true,
               "description": "Must be `true` to confirm."
+            },
+            "confirm_title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Exact current title of the demand being deleted, to prove the right resource was identified."
+            },
+            "permanent": {
+              "type": "boolean",
+              "description": "`true` permanently deletes a demand that is already in the trash. Irreversible."
             }
           },
           "required": [
             "demand_id",
-            "confirm"
+            "confirm",
+            "confirm_title"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"

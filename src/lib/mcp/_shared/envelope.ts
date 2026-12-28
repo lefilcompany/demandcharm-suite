@@ -36,12 +36,17 @@ export function okCreated(payload: Record<string, unknown>, extras: EnvelopeExtr
   return ok({ success: true, operation: "create", ...payload }, extras);
 }
 
+/**
+ * `effect` declara o que aconteceu: "confirmed" (a linha afetada voltou do banco) ou
+ * "already_applied" (o estado pedido já valia; nada foi gravado). Só chame depois de
+ * conferir a linha com `affectedRow`/`applyState` (ver ./effect).
+ */
 export function okUpdated(payload: Record<string, unknown>, extras: EnvelopeExtras = {}) {
-  return ok({ success: true, operation: "update", ...payload }, extras);
+  return ok({ success: true, operation: "update", effect: "confirmed", ...payload }, extras);
 }
 
-export function okDeleted(id: string, extras: EnvelopeExtras = {}) {
-  return ok({ success: true, operation: "delete", deleted_id: id }, extras);
+export function okDeleted(id: string, extras: EnvelopeExtras = {}, payload: Record<string, unknown> = {}) {
+  return ok({ success: true, operation: "delete", deleted_id: id, effect: "confirmed", ...payload }, extras);
 }
 
 export type ErrorCode =
