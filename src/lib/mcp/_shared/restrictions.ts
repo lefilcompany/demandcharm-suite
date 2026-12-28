@@ -16,7 +16,7 @@ import { err } from "./envelope";
 export type Restriction = { issue: string; reason: string };
 
 export const RESTRICTED_TOOLS: Readonly<Record<string, Restriction>> = {
-  archive_board: { issue: "MCP-03", reason: "O arquivamento de quadros ainda não tem persistência nem restauração definidas." },
+  archive_board: { issue: "MCP-03", reason: "O produto não possui arquivamento de quadros; a escrita permanece indisponível e nenhum dado deve ser alterado." },
   create_demand: { issue: "MCP-09", reason: "A etapa padrão e a atribuição de responsáveis ainda não são gravadas de forma atômica." },
   assign_demand: { issue: "MCP-09", reason: "A troca de responsável pode deixar a demanda sem responsável principal se falhar no meio." },
   update_demand: { issue: "MCP-10", reason: "A edição ainda confirma sucesso sem linha alterada e permite mudar prazo sem justificativa." },

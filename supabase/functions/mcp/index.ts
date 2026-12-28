@@ -318,20 +318,21 @@ var getPlanLimitsTool = defineTool2({
 // src/lib/mcp/tools/boards/index.ts
 import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.22.2";
 import { z as z4 } from "npm:zod@^3.25.76";
+var BOARD_OPERATIONAL_FIELDS = "id, name, description, team_id, created_at, created_by, updated_at, is_default, monthly_demand_limit";
+var BOARD_ARCHIVING_WARNING = "O SoMA+ n\xE3o possui arquivamento de quadros; include_archived n\xE3o altera o resultado.";
 var listBoardsTool = defineTool3({
   name: "list_boards",
   title: "List boards",
-  description: "List active boards for a team. Respects RLS \u2014 only boards the user can see.",
+  description: "List boards for a team. Board archiving is not supported, so include_archived has no effect. Respects RLS \u2014 only boards the user can see.",
   inputSchema: { team_id: zUuid, include_archived: z4.boolean().optional() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id, include_archived }, ctx) => {
+  handler: async ({ team_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    let q = sb(ctx).from("boards").select("id, name, description, team_id, archived_at, created_at, created_by").eq("team_id", team_id).order("created_at");
-    if (!include_archived) q = q.is("archived_at", null);
+    const q = sb(ctx).from("boards").select(BOARD_OPERATIONAL_FIELDS).eq("team_id", team_id).order("created_at");
     const { data, error } = await q;
     if (error) return fromPgError(error);
-    return okList("boards", data ?? []);
+    return okList("boards", data ?? [], { warnings: [BOARD_ARCHIVING_WARNING] });
   }
 });
 var getBoardTool = defineTool3({
@@ -390,15 +391,20 @@ var updateBoardTool = defineTool3({
 var archiveBoardTool = defineTool3({
   name: "archive_board",
   title: "Archive board",
-  description: "Archive a board (reversible \u2014 hides it from active views).",
+  description: "Board archiving is unavailable because the product has no board archive state.",
   inputSchema: { board_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id }, ctx) => {
+  handler: async (_i, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("boards").update({ archived_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", board_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okUpdated({ board: data });
+    return err(
+      "UNSUPPORTED",
+      "O SoMA+ n\xE3o possui arquivamento de quadros. Nenhum dado foi alterado.",
+      {
+        recovery: ["Usar a interface do SoMA+"],
+        hint: "A listagem continua dispon\xEDvel; include_archived n\xE3o altera o resultado."
+      }
+    );
   }
 });
 var listBoardMembersTool = defineTool3({
@@ -2168,7 +2174,7 @@ var listCapabilitiesTool = defineTool18({
 
 // src/lib/mcp/_shared/restrictions.ts
 var RESTRICTED_TOOLS = {
-  archive_board: { issue: "MCP-03", reason: "O arquivamento de quadros ainda n\xE3o tem persist\xEAncia nem restaura\xE7\xE3o definidas." },
+  archive_board: { issue: "MCP-03", reason: "O produto n\xE3o possui arquivamento de quadros; a escrita permanece indispon\xEDvel e nenhum dado deve ser alterado." },
   create_demand: { issue: "MCP-09", reason: "A etapa padr\xE3o e a atribui\xE7\xE3o de respons\xE1veis ainda n\xE3o s\xE3o gravadas de forma at\xF4mica." },
   assign_demand: { issue: "MCP-09", reason: "A troca de respons\xE1vel pode deixar a demanda sem respons\xE1vel principal se falhar no meio." },
   update_demand: { issue: "MCP-10", reason: "A edi\xE7\xE3o ainda confirma sucesso sem linha alterada e permite mudar prazo sem justificativa." },

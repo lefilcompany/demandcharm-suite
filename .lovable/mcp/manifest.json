@@ -233,7 +233,7 @@
       {
         "name": "list_boards",
         "title": "List boards",
-        "description": "List active boards for a team. Respects RLS — only boards the user can see.",
+        "description": "List boards for a team. Board archiving is not supported, so include_archived has no effect. Respects RLS — only boards the user can see.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -356,7 +356,7 @@
       {
         "name": "archive_board",
         "title": "Archive board",
-        "description": "Archive a board (reversible — hides it from active views).",
+        "description": "Board archiving is unavailable because the product has no board archive state.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
