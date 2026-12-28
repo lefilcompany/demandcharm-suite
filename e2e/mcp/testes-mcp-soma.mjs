@@ -33,6 +33,11 @@
  * o papel da conta no quadro. O roteiro simulado ganhou essas duas respostas e a primeira asserção
  * passou a olhar o status_id enviado à função (antes, o do insert). O valor esperado, a mensagem e
  * a segunda asserção (somente etapas ativas) são os originais.
+ *
+ * Adaptação MCP-10 (roteiro do controle de prazo): reschedule_demand passou a ler a demanda com as
+ * políticas da conta antes de chamar a função de negócio, porque a função só confere a participação
+ * no quadro. O roteiro simulado ganhou essa leitura e a asserção passou a olhar a chamada da função
+ * (antes, a primeira chamada). O valor esperado é o original. E02 não mudou.
  */
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -92,9 +97,9 @@ test('Controle | lista de demandas propaga falha da leitura principal',async()=>
   assert.ok(caught(r))
 })
 test('Controle | prazo renegociado usa a função de negócio com justificativa',async()=>{
-  const t=setup([['rpc/reschedule_demand',ok({id:demand})]])
+  const t=setup([['demands',ok({id:demand,due_date:'2027-01-20T23:59:59+00:00'})],['rpc/reschedule_demand',ok({id:demand})]])
   await t.run('reschedule_demand',{demand_id:demand,new_due_date:'2027-02-03',reason:'Teste local'})
-  assert.equal(t.calls[0].steps[0][1].p_reason,'Teste local')
+  assert.equal(t.calls.find(c=>c.table==='rpc/reschedule_demand').steps[0][1].p_reason,'Teste local')
 })
 test('E01 | exclusão sem linha afetada não confirma exclusão',async()=>{
   const r=await setup([['demands',missing]]).run('delete_demand',{demand_id:demand,confirm:true,confirm_title:'Teste'})

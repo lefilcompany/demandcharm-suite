@@ -601,6 +601,62 @@ var attachServiceToBoardTool = defineTool3({
 // src/lib/mcp/tools/demands/index.ts
 import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@0.22.2";
 import { z as z5 } from "npm:zod@^3.25.76";
+
+// src/lib/mcp/tools/demands/deadline.ts
+var MIN_REASON = 3;
+var deadlineDay = (value) => value ? String(value).substring(0, 10) : null;
+var KEPT = "Nada foi alterado, nem os outros campos deste pedido.";
+function decideDeadline(current, requested, reason) {
+  if (requested === void 0) return { kind: "keep" };
+  const currentDay = deadlineDay(current);
+  const requestedDay = deadlineDay(requested);
+  if (requestedDay === currentDay) return { kind: "keep" };
+  if (!requestedDay) {
+    return {
+      kind: "refuse",
+      response: err("VALIDATION", `O prazo \xE9 obrigat\xF3rio e n\xE3o pode ser removido. ${KEPT}`, {
+        recovery: ["Informar uma nova data com due_date_reason", "Usar reschedule_demand"]
+      })
+    };
+  }
+  if (!currentDay) return { kind: "first", due_date: requestedDay };
+  const text = (reason ?? "").trim();
+  if (text.length < MIN_REASON) {
+    return {
+      kind: "refuse",
+      response: err(
+        "VALIDATION",
+        `Mudar o prazo exige justificativa. Informe due_date_reason (m\xEDnimo de ${MIN_REASON} caracteres) junto com due_date, ou use reschedule_demand. ${KEPT}`,
+        { recovery: ["Repetir com due_date_reason", "Usar reschedule_demand com reason", "Repetir sem due_date para editar s\xF3 os outros campos"] }
+      )
+    };
+  }
+  return { kind: "reschedule", due_date: requestedDay, reason: text };
+}
+function mixedDeadlineRefusal() {
+  return err(
+    "VALIDATION",
+    `A mudan\xE7a de prazo \xE9 registrada no hist\xF3rico por uma opera\xE7\xE3o pr\xF3pria e n\xE3o pode ser gravada junto com outros campos. Fa\xE7a duas chamadas: uma s\xF3 com due_date e due_date_reason (ou reschedule_demand) e outra com os demais campos. ${KEPT}`,
+    { recovery: ["Enviar s\xF3 due_date e due_date_reason", "Enviar os outros campos em outra chamada"] }
+  );
+}
+async function callReschedule(client, input) {
+  const { data, error } = await client.rpc("reschedule_demand", {
+    p_demand_id: input.demand_id,
+    p_new_due_date: input.new_due_date,
+    p_reason: input.reason
+  });
+  if (error) {
+    const message = error.message ?? "";
+    if (/n[ãa]o encontrada|sem permiss[ãa]o/i.test(message)) return { response: noEffect("a demanda") };
+    if (/justificativa/i.test(message)) return { response: err("VALIDATION", `${message}. O prazo n\xE3o foi alterado.`) };
+    return { response: fromPgError(error) };
+  }
+  if (!data) return { response: noEffect("a demanda") };
+  return { result: data };
+}
+
+// src/lib/mcp/tools/demands/index.ts
 var DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
 var PRIORITY_DB = { low: "baixa", medium: "m\xE9dia", high: "alta", urgent: "urgente" };
 function allowedStages(data, role) {
@@ -781,24 +837,62 @@ var createDemandTool = defineTool4({
 var updateDemandTool = defineTool4({
   name: "update_demand",
   title: "Update demand",
-  description: "Update demand fields (title, description, due_date, priority, service_id).",
+  description: 'Update demand fields (title, description, priority, service_id, due_date). Title, description and priority can be edited on their own. The deadline is mandatory: it cannot be cleared, and changing an existing deadline requires `due_date_reason` in a call that carries only `due_date` (same rule as reschedule_demand; the change is logged and the original deadline stays frozen). A refused deadline change modifies nothing else in the request. `effect` is "confirmed" when saved now and "already_applied" when the demand already had those values.',
   inputSchema: {
     demand_id: zUuid,
     title: z5.string().trim().min(1).max(500).optional(),
     description: z5.string().max(2e4).optional(),
     due_date: zIsoDate.nullable().optional(),
+    due_date_reason: z5.string().trim().max(2e3).optional().describe("Why the deadline was renegotiated. Required (3+ characters) when due_date changes an existing deadline."),
     priority: zPriority.optional(),
     service_id: zUuid.nullable().optional()
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ demand_id, ...patch }, ctx) => {
+  handler: async ({ demand_id, due_date, due_date_reason, ...rest }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    Object.keys(patch).forEach((k) => patch[k] === void 0 && delete patch[k]);
-    if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
-    const { data, error } = await sb(ctx).from("demands").update(patch).eq("id", demand_id).select().maybeSingle();
+    const requested = {};
+    for (const [k, v] of Object.entries(rest)) if (v !== void 0) requested[k] = v;
+    if (requested.priority !== void 0) requested.priority = PRIORITY_DB[requested.priority] ?? requested.priority;
+    if (due_date === void 0 && !Object.keys(requested).length) return err("VALIDATION", "No fields to update");
+    const client = sb(ctx);
+    const read = await client.from("demands").select(DEMAND_COLS).eq("id", demand_id).maybeSingle();
+    if (read.error) return fromPgError(read.error);
+    const current = read.data;
+    if (!current) return noEffect("a demanda");
+    const deadline = decideDeadline(current.due_date, due_date, due_date_reason);
+    if (deadline.kind === "refuse") return deadline.response;
+    const patch = {};
+    for (const [k, v] of Object.entries(requested)) if ((current[k] ?? null) !== (v ?? null)) patch[k] = v;
+    if (deadline.kind === "first") patch.due_date = deadline.due_date;
+    const extras = { open_url: urls.demand(demand_id) };
+    if (deadline.kind === "reschedule") {
+      if (Object.keys(patch).length) return mixedDeadlineRefusal();
+      const changed = await callReschedule(client, { demand_id, new_due_date: deadline.due_date, reason: deadline.reason });
+      if ("response" in changed) return changed.response;
+      const after = await client.from("demands").select(DEMAND_COLS).eq("id", demand_id).maybeSingle();
+      const demand2 = after.data ?? null;
+      const saved = demand2 ? deadlineDay(demand2.due_date) === deadline.due_date : true;
+      if (demand2 && !saved) {
+        return err("DB_ERROR", "A mudan\xE7a de prazo foi enviada, mas o prazo gravado n\xE3o confere com o pedido. Consulte demand_deadline_history antes de repetir.");
+      }
+      return okUpdated({
+        ...demand2 ? { demand: demand2 } : {},
+        deadline: {
+          previous_due_date: current.due_date,
+          new_due_date: demand2?.due_date ?? changed.result.new_due_date ?? deadline.due_date,
+          original_due_date: demand2?.original_due_date ?? changed.result.original_due_date ?? null,
+          reason: deadline.reason,
+          reschedule_count: changed.result.reschedule_count ?? null
+        }
+      }, demand2 ? extras : { ...extras, warnings: ["O prazo foi alterado e registrado, mas a demanda n\xE3o p\xF4de ser relida agora."] });
+    }
+    if (!Object.keys(patch).length) return okUpdated({ effect: "already_applied", demand: current }, extras);
+    const { data, error } = await client.from("demands").update(patch).eq("id", demand_id).select(DEMAND_COLS).maybeSingle();
     if (error) return fromPgError(error);
-    return okUpdated({ demand: data }, { open_url: urls.demand(demand_id) });
+    const demand = affectedRow(data);
+    if (!demand) return noEffect("a demanda");
+    return okUpdated({ demand }, extras);
   }
 });
 var moveDemandTool = defineTool4({
@@ -1005,7 +1099,7 @@ var createDemandWithSubdemandsTool = defineTool4({
 var rescheduleDemandTool = defineTool4({
   name: "reschedule_demand",
   title: "Reschedule demand deadline",
-  description: "Change a demand deadline with a mandatory justification. The original (first) deadline stays frozen and every change is logged.",
+  description: 'Change a demand deadline with a mandatory justification. The original (first) deadline stays frozen and every change is logged. `effect` is "already_applied" when the demand already has that deadline (nothing is logged).',
   inputSchema: {
     demand_id: zUuid,
     new_due_date: zIsoDate,
@@ -1015,13 +1109,21 @@ var rescheduleDemandTool = defineTool4({
   handler: async ({ demand_id, new_due_date, reason }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).rpc("reschedule_demand", {
-      p_demand_id: demand_id,
-      p_new_due_date: new_due_date,
-      p_reason: reason
-    });
-    if (error) return fromPgError(error);
-    return okUpdated({ result: data }, { open_url: urls.demand(demand_id) });
+    const client = sb(ctx);
+    const read = await client.from("demands").select("id, due_date, original_due_date").eq("id", demand_id).maybeSingle();
+    if (read.error) return fromPgError(read.error);
+    const current = read.data;
+    if (!current) return noEffect("a demanda");
+    const extras = { open_url: urls.demand(demand_id) };
+    if (deadlineDay(current.due_date) === new_due_date) {
+      return okUpdated({
+        effect: "already_applied",
+        result: { demand_id, original_due_date: current.original_due_date ?? null, new_due_date: current.due_date }
+      }, extras);
+    }
+    const changed = await callReschedule(client, { demand_id, new_due_date, reason });
+    if ("response" in changed) return changed.response;
+    return okUpdated({ result: changed.result }, extras);
   }
 });
 var demandDeadlineHistoryTool = defineTool4({
@@ -2714,7 +2816,6 @@ var RESTRICTED_TOOLS = {
   archive_board: { issue: "MCP-03", reason: "O produto n\xE3o possui arquivamento de quadros; a escrita permanece indispon\xEDvel e nenhum dado deve ser alterado." },
   create_demand: { issue: "MCP-09", reason: "A cria\xE7\xE3o em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." },
   assign_demand: { issue: "MCP-09", reason: "A troca em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." },
-  update_demand: { issue: "MCP-10", reason: "A edi\xE7\xE3o ainda confirma sucesso sem linha alterada e permite mudar prazo sem justificativa." },
   respond_to_request: { issue: "MCP-11", reason: "A aprova\xE7\xE3o ainda n\xE3o segue o fluxo da aplica\xE7\xE3o e pode aprovar sem criar a demanda." },
   create_demand_share_token: { issue: "MCP-12", reason: "A cria\xE7\xE3o de links p\xFAblicos ainda n\xE3o foi validada (token, expira\xE7\xE3o e confirma\xE7\xE3o)." },
   delete_attachment: { issue: "MCP-13", reason: "A exclus\xE3o de anexos ainda omite falhas do armazenamento." }

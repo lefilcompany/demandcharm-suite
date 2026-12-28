@@ -1,5 +1,11 @@
 # Roadmap
 
+
+## MCP-10 — prazo original e edição de demandas (28/12/2026)
+- [x] `update_demand`: regra de prazo única, recusa antes de qualquer gravação, efeito conferido, fora da trava; `reschedule_demand` lê a demanda com as políticas da conta. 23 testes novos, E02 passa.
+- [ ] Aguardando publicação autorizada: repetir no servidor publicado com OAuth de teste (edição mista recusada, mudança justificada com um evento, solicitante sem acesso).
+- [ ] Decisão do Kelven: a função `reschedule_demand` do banco, usada também pelo aplicativo, aceita mudança de prazo de solicitante em demanda que ele não enxerga; corrigir exige migração.
+
 ## Autenticação da documentação MCP (28/12/2026)
 - [x] Retirar login por senha e tokens copiados: não são autorização OAuth de um cliente MCP. Manter exemplos e preparação de parâmetros sem executar chamadas.
 - [x] Descontinuar mcp-test-login sem processar credenciais; função publicada conferida: 410 oauth_required, sem tokens.

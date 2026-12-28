@@ -5,6 +5,7 @@ import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireA
 import { affectedRow, applyState, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
 import { zUuid, zPriority, zIsoDate, zAeiouOrigin } from "../../_shared/zod-common";
+import { callReschedule, decideDeadline, deadlineDay, mixedDeadlineRefusal } from "./deadline";
 
 const DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
 
@@ -226,23 +227,75 @@ export const createDemandTool = defineTool({
 export const updateDemandTool = defineTool({
   name: "update_demand",
   title: "Update demand",
-  description: "Update demand fields (title, description, due_date, priority, service_id).",
+  description:
+    "Update demand fields (title, description, priority, service_id, due_date). Title, description and priority can be " +
+    "edited on their own. The deadline is mandatory: it cannot be cleared, and changing an existing deadline requires " +
+    "`due_date_reason` in a call that carries only `due_date` (same rule as reschedule_demand; the change is logged and " +
+    "the original deadline stays frozen). A refused deadline change modifies nothing else in the request. `effect` is " +
+    "\"confirmed\" when saved now and \"already_applied\" when the demand already had those values.",
   inputSchema: {
     demand_id: zUuid,
     title: z.string().trim().min(1).max(500).optional(),
     description: z.string().max(20000).optional(),
     due_date: zIsoDate.nullable().optional(),
+    due_date_reason: z.string().trim().max(2000).optional()
+      .describe("Why the deadline was renegotiated. Required (3+ characters) when due_date changes an existing deadline."),
     priority: zPriority.optional(),
     service_id: zUuid.nullable().optional(),
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ demand_id, ...patch }, ctx) => {
+  handler: async ({ demand_id, due_date, due_date_reason, ...rest }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    Object.keys(patch).forEach(k => (patch as any)[k] === undefined && delete (patch as any)[k]);
-    if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
-    const { data, error } = await sb(ctx).from("demands").update(patch).eq("id", demand_id).select().maybeSingle();
+    const requested: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(rest)) if (v !== undefined) requested[k] = v;
+    if (requested.priority !== undefined) requested.priority = PRIORITY_DB[requested.priority as string] ?? requested.priority;
+    if (due_date === undefined && !Object.keys(requested).length) return err("VALIDATION", "No fields to update");
+
+    // Leitura com as políticas da conta: demanda invisível e inexistente recebem a mesma recusa.
+    const client = sb(ctx);
+    const read = await client.from("demands").select(DEMAND_COLS).eq("id", demand_id).maybeSingle();
+    if (read.error) return fromPgError(read.error);
+    const current = read.data as any;
+    if (!current) return noEffect("a demanda");
+
+    // A regra de prazo decide antes de qualquer gravação.
+    const deadline = decideDeadline(current.due_date, due_date, due_date_reason);
+    if (deadline.kind === "refuse") return deadline.response;
+
+    const patch: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(requested)) if ((current[k] ?? null) !== (v ?? null)) patch[k] = v;
+    if (deadline.kind === "first") patch.due_date = deadline.due_date;
+    const extras = { open_url: urls.demand(demand_id) };
+
+    if (deadline.kind === "reschedule") {
+      if (Object.keys(patch).length) return mixedDeadlineRefusal();
+      const changed = await callReschedule(client, { demand_id, new_due_date: deadline.due_date, reason: deadline.reason });
+      if ("response" in changed) return changed.response;
+      const after = await client.from("demands").select(DEMAND_COLS).eq("id", demand_id).maybeSingle();
+      const demand = (after.data as any) ?? null;
+      const saved = demand ? deadlineDay(demand.due_date) === deadline.due_date : true;
+      if (demand && !saved) {
+        return err("DB_ERROR", "A mudança de prazo foi enviada, mas o prazo gravado não confere com o pedido. Consulte demand_deadline_history antes de repetir.");
+      }
+      return okUpdated({
+        ...(demand ? { demand } : {}),
+        deadline: {
+          previous_due_date: current.due_date,
+          new_due_date: demand?.due_date ?? changed.result.new_due_date ?? deadline.due_date,
+          original_due_date: demand?.original_due_date ?? changed.result.original_due_date ?? null,
+          reason: deadline.reason,
+          reschedule_count: changed.result.reschedule_count ?? null,
+        },
+      }, demand ? extras : { ...extras, warnings: ["O prazo foi alterado e registrado, mas a demanda não pôde ser relida agora."] });
+    }
+
+    if (!Object.keys(patch).length) return okUpdated({ effect: "already_applied", demand: current }, extras);
+
+    const { data, error } = await client.from("demands").update(patch).eq("id", demand_id).select(DEMAND_COLS).maybeSingle();
     if (error) return fromPgError(error);
-    return okUpdated({ demand: data }, { open_url: urls.demand(demand_id) });
+    const demand = affectedRow(data);
+    if (!demand) return noEffect("a demanda");
+    return okUpdated({ demand }, extras);
   },
 });
 
@@ -471,7 +524,7 @@ export const createDemandWithSubdemandsTool = defineTool({
 export const rescheduleDemandTool = defineTool({
   name: "reschedule_demand",
   title: "Reschedule demand deadline",
-  description: "Change a demand deadline with a mandatory justification. The original (first) deadline stays frozen and every change is logged.",
+  description: "Change a demand deadline with a mandatory justification. The original (first) deadline stays frozen and every change is logged. `effect` is \"already_applied\" when the demand already has that deadline (nothing is logged).",
   inputSchema: {
     demand_id: zUuid,
     new_due_date: zIsoDate,
@@ -480,11 +533,23 @@ export const rescheduleDemandTool = defineTool({
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ demand_id, new_due_date, reason }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).rpc("reschedule_demand", {
-      p_demand_id: demand_id, p_new_due_date: new_due_date, p_reason: reason,
-    });
-    if (error) return fromPgError(error);
-    return okUpdated({ result: data }, { open_url: urls.demand(demand_id) });
+    // A função de negócio só confere a participação no quadro. A leitura com as políticas da conta
+    // garante que ninguém mude o prazo de uma demanda que não enxerga (ex.: solicitante).
+    const client = sb(ctx);
+    const read = await client.from("demands").select("id, due_date, original_due_date").eq("id", demand_id).maybeSingle();
+    if (read.error) return fromPgError(read.error);
+    const current = read.data as any;
+    if (!current) return noEffect("a demanda");
+    const extras = { open_url: urls.demand(demand_id) };
+    if (deadlineDay(current.due_date) === new_due_date) {
+      return okUpdated({
+        effect: "already_applied",
+        result: { demand_id, original_due_date: current.original_due_date ?? null, new_due_date: current.due_date },
+      }, extras);
+    }
+    const changed = await callReschedule(client, { demand_id, new_due_date, reason });
+    if ("response" in changed) return changed.response;
+    return okUpdated({ result: changed.result }, extras);
   },
 });
 

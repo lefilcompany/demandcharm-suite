@@ -815,7 +815,7 @@
       {
         "name": "update_demand",
         "title": "Update demand",
-        "description": "Update demand fields (title, description, due_date, priority, service_id).",
+        "description": "Update demand fields (title, description, priority, service_id, due_date). Title, description and priority can be edited on their own. The deadline is mandatory: it cannot be cleared, and changing an existing deadline requires `due_date_reason` in a call that carries only `due_date` (same rule as reschedule_demand; the change is logged and the original deadline stays frozen). A refused deadline change modifies nothing else in the request. `effect` is \"confirmed\" when saved now and \"already_applied\" when the demand already had those values.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,
@@ -847,6 +847,11 @@
                   "type": "null"
                 }
               ]
+            },
+            "due_date_reason": {
+              "type": "string",
+              "maxLength": 2000,
+              "description": "Why the deadline was renegotiated. Required (3+ characters) when due_date changes an existing deadline."
             },
             "priority": {
               "type": "string",
@@ -1210,7 +1215,7 @@
       {
         "name": "reschedule_demand",
         "title": "Reschedule demand deadline",
-        "description": "Change a demand deadline with a mandatory justification. The original (first) deadline stays frozen and every change is logged.",
+        "description": "Change a demand deadline with a mandatory justification. The original (first) deadline stays frozen and every change is logged. `effect` is \"already_applied\" when the demand already has that deadline (nothing is logged).",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,

@@ -19,7 +19,6 @@ export const RESTRICTED_TOOLS: Readonly<Record<string, Restriction>> = {
   archive_board: { issue: "MCP-03", reason: "O produto não possui arquivamento de quadros; a escrita permanece indisponível e nenhum dado deve ser alterado." },
   create_demand: { issue: "MCP-09", reason: "A criação em transação já está no código, mas depende de duas funções de banco ainda não instaladas (docs/mcp/sql/MCP-09-*.sql)." },
   assign_demand: { issue: "MCP-09", reason: "A troca em transação já está no código, mas depende de duas funções de banco ainda não instaladas (docs/mcp/sql/MCP-09-*.sql)." },
-  update_demand: { issue: "MCP-10", reason: "A edição ainda confirma sucesso sem linha alterada e permite mudar prazo sem justificativa." },
   respond_to_request: { issue: "MCP-11", reason: "A aprovação ainda não segue o fluxo da aplicação e pode aprovar sem criar a demanda." },
   create_demand_share_token: { issue: "MCP-12", reason: "A criação de links públicos ainda não foi validada (token, expiração e confirmação)." },
   delete_attachment: { issue: "MCP-13", reason: "A exclusão de anexos ainda omite falhas do armazenamento." },
