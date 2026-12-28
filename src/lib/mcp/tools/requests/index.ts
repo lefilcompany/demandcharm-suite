@@ -1,10 +1,11 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { idempotentWrite, unprotected, zIdempotencyKey, NO_KEY_WARNING } from "../../_shared/idempotency";
 import { openPage, project, zPage, zView } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb, type Db, type Row } from "../../_shared/supabase";
 import { ok, okCreated, okUpdated, err, fromPgError, requireAuth, type ErrorCode } from "../../_shared/envelope";
 import { urls } from "../../_shared/urls";
-import { zUuid, zPriority, zIsoDate } from "../../_shared/zod-common";
+import { zUuid, zPriority, zIsoDate, definedOnly } from "../../_shared/zod-common";
 import { affectedRow, noEffect } from "../../_shared/effect";
 import { buildMeetingRange, emptyMeetingForm, DEFAULT_MEETING_TIMEZONE } from "../../../meetingUtils";
 
@@ -81,7 +82,7 @@ export const getDemandRequestTool = defineTool({
 export const createDemandRequestTool = defineTool({
   name: "create_demand_request",
   title: "Create demand request",
-  description: "Create a solicitation. Use when the user is a requester or shouldn't create a demand directly.",
+  description: "Create a solicitation. Use when the user is a requester or shouldn't create a demand directly. Send `idempotency_key` so a retried call does not create the request twice.",
   inputSchema: {
     team_id: zUuid,
     title: z.string().min(1).max(500),
@@ -89,14 +90,25 @@ export const createDemandRequestTool = defineTool({
     board_id: zUuid.optional(),
     service_id: zUuid.optional(),
     priority: zPriority.optional(),
+    idempotency_key: zIdempotencyKey,
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_requests")
-      .insert({ ...input, created_by: ctx.getUserId(), status: "pending" }).select().maybeSingle();
+    const { idempotency_key, ...fields } = input;
+    const client = sb(ctx);
+    if (idempotency_key) {
+      const { team_id, ...row } = fields;
+      const w = await idempotentWrite(client, { teamId: team_id, operation: "create_demand_request", args: { row: definedOnly(row) }, key: idempotency_key, input });
+      if ("error" in w) return w.error;
+      const request = w.result.row;
+      const id = request && typeof request === "object" && !Array.isArray(request) && typeof request.id === "string" ? request.id : null;
+      return okCreated({ request: request ?? null, idempotency: w.idempotency }, { open_url: id ? urls.request(id) : null });
+    }
+    const { data, error } = await client.from("demand_requests")
+      .insert({ ...fields, created_by: ctx.getUserId(), status: "pending" }).select().maybeSingle();
     if (error) return fromPgError(error);
-    return okCreated({ request: data }, { open_url: data ? urls.request(data.id) : null });
+    return okCreated({ request: data, idempotency: unprotected() }, { open_url: data ? urls.request(data.id) : null, warnings: [NO_KEY_WARNING] });
   },
 });
 

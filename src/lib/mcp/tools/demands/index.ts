@@ -1,4 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { idempotentWrite, unprotected, zIdempotencyKey, NO_KEY_WARNING } from "../../_shared/idempotency";
 import { openPage, project, zPage, zView, filterValue } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb, type Json, type Row, type Update } from "../../_shared/supabase";
@@ -145,7 +146,8 @@ export const createDemandTool = defineTool({
     "required link fails, nothing is created. `status_id` must be the status_id of an active stage of that board that " +
     "your role can see (from list_board_statuses; not the board-stage link id); when omitted, the board entry stage " +
     "is used. `responsible_user_id` and followers must be board members; when the responsible is omitted, the caller " +
-    "becomes the responsible. `aeiou_origin` is stored as sent.",
+    "becomes the responsible. `aeiou_origin` is stored as sent. Send `idempotency_key` so a retried call returns the same demand " +
+    "instead of creating another; `effect` is \"already_applied\" on a repeat.",
   inputSchema: {
     board_id: zUuid,
     title: z.string().trim().min(1).max(500),
@@ -157,6 +159,7 @@ export const createDemandTool = defineTool({
     responsible_user_id: zUuid.optional().describe("Primary responsible (is_primary=true). Defaults to the caller."),
     follower_user_ids: z.array(zUuid).max(20).optional(),
     aeiou_origin: zAeiouOrigin.optional(),
+    idempotency_key: zIdempotencyKey,
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -214,19 +217,32 @@ export const createDemandTool = defineTool({
     };
 
     // Demanda e vínculos obrigatórios na mesma transação (função do banco, com as políticas da conta).
-    const { data, error } = await client.rpc("create_demand_with_assignees", {
-      p_demand: definedOnly(p_demand), p_responsible_user_id: responsible, p_follower_user_ids: followers,
-    });
-    if (error) return transactionError(error, "o quadro", "Nada foi criado.");
-    const created = jsonObject(data);
+    // Com idempotency_key, o registro da chave entra na mesma transação: repetir devolve a mesma demanda.
+    let created: Record<string, any> | null;
+    let idempotency = unprotected();
+    if (input.idempotency_key) {
+      const w = await idempotentWrite(client, {
+        teamId: board.team_id, operation: "create_demand", key: input.idempotency_key, input,
+        args: { demand: definedOnly(p_demand), responsible_user_id: responsible, follower_user_ids: followers },
+      });
+      if ("error" in w) return w.error;
+      created = w.result; idempotency = w.idempotency;
+    } else {
+      const { data, error } = await client.rpc("create_demand_with_assignees", {
+        p_demand: definedOnly(p_demand), p_responsible_user_id: responsible, p_follower_user_ids: followers,
+      });
+      if (error) return transactionError(error, "o quadro", "Nada foi criado.");
+      created = jsonObject(data);
+    }
     const demand = created?.demand;
     if (!demand?.id) return err("DB_ERROR", "O banco não devolveu a demanda criada; a criação não foi confirmada.");
 
     const warnings = input.responsible_user_id
       ? []
       : ["Nenhum responsável foi informado: quem criou a demanda ficou como responsável."];
+    if (!idempotency.protected) warnings.push(NO_KEY_WARNING);
     return okCreated(
-      { effect: "confirmed", demand, assignees: created.assignees ?? [], responsible_user_id: responsible },
+      { effect: idempotency.replayed ? "already_applied" : "confirmed", demand, assignees: created.assignees ?? [], responsible_user_id: responsible, idempotency },
       { open_url: urls.demand(demand.id), warnings },
     );
   },
@@ -499,7 +515,11 @@ export const deleteDemandTool = defineTool({
 export const createDemandWithSubdemandsTool = defineTool({
   name: "create_demand_with_subdemands",
   title: "Create demand with subdemands",
-  description: "Atomically create a parent demand and its subdemands (and optional dependencies) using the SoMA+ RPC.",
+  description:
+    "Atomically create a parent demand and its subdemands (and optional dependencies) using the SoMA+ RPC. `status_id` must be the " +
+    "status_id of an active stage of the board; when omitted, the board entry stage is used (subdemands start there too). " +
+    "`aeiou_origin` is stored on the parent and on every subdemand. Send `idempotency_key` so a retried call returns the same " +
+    "parent_id and subdemand_ids instead of creating the set again. Dependency indexes are 1-based positions in `subdemands`.",
   inputSchema: {
     parent: z.object({
       board_id: zUuid,
@@ -521,15 +541,67 @@ export const createDemandWithSubdemandsTool = defineTool({
       demand_index: z.number().int().min(0),
       depends_on_index: z.number().int().min(0),
     })).max(100).optional(),
+    aeiou_origin: zAeiouOrigin.optional(),
+    idempotency_key: zIdempotencyKey,
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ parent, subdemands, dependencies }, ctx) => {
+  handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).rpc("create_demand_with_subdemands", {
-      p_parent: parent, p_subdemands: subdemands ?? [], p_dependencies: dependencies ?? [],
+    const { parent, subdemands, dependencies, aeiou_origin, idempotency_key } = input;
+    const client = sb(ctx);
+    const userId = ctx.getUserId()!;
+
+    // Quadro lido com as políticas da conta: a equipe e a etapa vêm dele, nunca da entrada.
+    const { data: board, error: bErr } = await client.from("boards").select("id, team_id").eq("id", parent.board_id).maybeSingle();
+    if (bErr) return fromPgError(bErr);
+    if (!board) return err("NOT_FOUND", "Quadro não encontrado ou não visível para sua conta. Nada foi criado.");
+    const [stagesRes, memberRes] = await Promise.all([
+      client.from("board_statuses")
+        .select("id, status_id, position, is_active, visible_to_roles, status:demand_statuses(id, name)")
+        .eq("board_id", parent.board_id)
+        .eq("is_active", true)
+        .order("position", { ascending: true })
+        .order("id", { ascending: true }),
+      client.from("board_members").select("role").eq("board_id", parent.board_id).eq("user_id", userId).maybeSingle(),
+    ]);
+    if (stagesRes.error) return fromPgError(stagesRes.error);
+    if (memberRes.error) return fromPgError(memberRes.error);
+    const stages = allowedStages(stagesRes.data, memberRes.data?.role ?? null);
+    const entry = entryStage(stages)?.status_id;
+    if (parent.status_id && !stages.some((s) => s.status_id === parent.status_id)) {
+      return err("VALIDATION", "A etapa informada não é uma etapa ativa deste quadro disponível para o seu papel. Nada foi criado.", {
+        recovery: ["Consultar list_board_statuses deste quadro e usar o status_id"],
+      });
+    }
+    const parentStatus = parent.status_id ?? entry;
+    if (!parentStatus || !entry) return err("VALIDATION", "O quadro não tem etapa ativa disponível para receber a demanda. Nada foi criado.");
+
+    // O banco guarda a prioridade em português; equipe e etapa acompanham cada linha.
+    const toDb = (d: { priority?: keyof typeof PRIORITY_DB }) => (d.priority ? { priority: PRIORITY_DB[d.priority] } : {});
+    const p_parent = definedOnly({ ...parent, ...toDb(parent), status_id: parentStatus, team_id: board.team_id });
+    const p_subdemands = (subdemands ?? []).map((sub) => definedOnly({ ...sub, ...toDb(sub), status_id: entry }));
+    const p_dependencies = dependencies ?? [];
+
+    let result: Json | undefined;
+    let idempotency = unprotected();
+    if (idempotency_key || aeiou_origin) {
+      // Criação, origem AEIOU e registro da chave na mesma transação.
+      const w = await idempotentWrite(client, {
+        teamId: board.team_id, operation: "create_demand_with_subdemands", key: idempotency_key, input,
+        args: definedOnly({ parent: p_parent, subdemands: p_subdemands, dependencies: p_dependencies, aeiou_origin }),
+      });
+      if ("error" in w) return w.error;
+      result = w.result; idempotency = w.idempotency;
+    } else {
+      const { data, error } = await client.rpc("create_demand_with_subdemands", { p_parent, p_subdemands, p_dependencies });
+      if (error) return fromPgError(error);
+      result = data;
+    }
+    const created = jsonObject(result ?? null);
+    if (typeof created?.parent_id !== "string") return err("DB_ERROR", "O banco não devolveu a demanda criada; a criação não foi confirmada.");
+    return okCreated({ result: created, idempotency }, {
+      open_url: urls.demand(created.parent_id), warnings: idempotency.protected ? [] : [NO_KEY_WARNING],
     });
-    if (error) return fromPgError(error);
-    return okCreated({ result: data });
   },
 });
 

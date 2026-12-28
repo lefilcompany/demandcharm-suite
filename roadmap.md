@@ -394,5 +394,10 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] MCP-17 — paginação por cursor em 21 listas (limit, cursor, next_cursor, has_more, returned_count; total_count só quando confiável), ordem por campo de negócio + ID, projeção resumida em 9 listas (52% a 77% menor) e cliente antigo preservado. Banco local isolado: 103 conferências, 0 falhas, com 1.250 demandas, empates e página final exata. 41 testes novos. Sem migração. Evidências em docs/mcp/MCP-17-paginacao-estavel-e-respostas-compactas.md.
 - [ ] MCP-17 com sessão real e no servidor publicado — repetir um percurso com contas de teste (políticas por linha, ordenação de nomes acentuados) e, após publicação autorizada, com OAuth de teste, inclusive tools/list; não exercitado.
 - [ ] Projeção padrão das listas — hoje `full` (compatível); trocar para `summary` aguarda decisão do Kelven.
-- [ ] MCP-18 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [x] MCP-18 (código) — idempotency_key por equipe, conta e operação em seis comandos (criar demanda, criar com subdemandas, solicitação, comentário, tempo, subtarefa), com efeito e registro na mesma transação, conflito para conteúdo diferente e retenção de 7 dias; origem AEIOU também nas criações compostas. Banco local isolado: 61 conferências, 0 falhas. Evidências em docs/mcp/MCP-18-escritas-sem-duplicidade.md.
+- [ ] MCP-18 (banco) — aguarda o Kelven autorizar: instalar docs/mcp/sql/MCP-18-idempotencia-de-gravacoes.sql e repetir repetição, conflito e concorrência com contas de teste. Até lá, chamadas com chave respondem UNSUPPORTED sem gravar.
+- [ ] MCP-18 sem chave — em uso: gravar e avisar; aguarda o Kelven confirmar ou pedir recusa quando houver origem AEIOU.
+- [ ] MCP-18 próxima leva — create_note, create_template, create_recurring_demand, create_project, create_board e confirm_attachment_upload ainda duplicam se repetidos.
+- [ ] Origem AEIOU em solicitações — demand_requests não tem a coluna; a demanda criada pela aprovação fica sem origem.
+- [ ] MCP-19 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

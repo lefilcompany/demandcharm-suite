@@ -40,6 +40,11 @@ const num = z.number();
 const bool = z.boolean();
 const json = z.unknown();
 const effect = z.enum(["confirmed", "already_applied"]);
+/** MCP-18 — estado da proteção contra repetição da gravação. */
+const idempotency = z.object({
+  key: nstr, protected: bool, replayed: bool.describe("true when this result comes from an earlier call with the same key; nothing was written now."),
+  recorded_at: nstr, expires_at: nstr,
+}).describe("Idempotency state of this write.");
 
 /** Envelope comum a todo sucesso. */
 export const ENVELOPE_SHAPE = {
@@ -150,7 +155,7 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   list_demands: pageOf("demands"),
   search_demands: pageOf("demands"),
   get_demand: read({ demand: record, assignees: rows }),
-  create_demand: created({ effect, demand: record, assignees: list, responsible_user_id: str }),
+  create_demand: created({ effect, demand: record, assignees: list, responsible_user_id: str, idempotency }),
   update_demand: updated({ demand: record.optional(), deadline: record.optional() }),
   move_demand: updated({ demand: record }),
   assign_demand: updated({ assignee: record, previous_responsible_user_id: nstr, assignees: list }),
@@ -159,7 +164,7 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   add_dependency: created({ dependency: row }),
   archive_demand: updated({ demand: record }),
   delete_demand: deleted({ mode: z.enum(["trash", "permanent"]), restorable_until: nstr }),
-  create_demand_with_subdemands: created({ result: json }),
+  create_demand_with_subdemands: created({ result: record, idempotency }),
   reschedule_demand: updated({ result: record }),
   demand_deadline_history: read({
     demand: record, original_due_date: nstr, current_due_date: nstr, reschedule_count: num.int().nonnegative(), changes: rows,
@@ -167,14 +172,14 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
 
   // ---- subtarefas
   list_subtasks: pageOf("subtasks"),
-  create_subtask: created({ subtask: row }),
+  create_subtask: created({ subtask: row, idempotency }),
   toggle_subtask: updated({ subtask: record }),
   update_subtask: updated({ subtask: record }),
   delete_subtask: deleted(),
 
   // ---- comentários
   list_comments: pageOf("comments"),
-  post_comment: created({ comment: row }),
+  post_comment: created({ comment: row, idempotency }),
   delete_comment: deleted(),
 
   // ---- anexos
@@ -191,7 +196,7 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   stop_demand_timer: updated({ stopped: list }),
   get_active_timer: read({ timer: row }),
   list_time_entries: pageOf("entries"),
-  log_time_entry: created({ entry: row }),
+  log_time_entry: created({ entry: row, idempotency }),
 
   // ---- serviços
   list_services: pageOf("services"),
@@ -216,7 +221,7 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   // ---- solicitações
   list_demand_requests: pageOf("requests"),
   get_demand_request: read({ request: record }),
-  create_demand_request: created({ request: row }),
+  create_demand_request: created({ request: row, idempotency }),
   respond_to_request: updated({
     request_id: str.describe("ID da solicitação respondida (não é o identificador da chamada)."),
     status: z.enum(["approved", "rejected", "returned"]),

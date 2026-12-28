@@ -1,0 +1,81 @@
+MCP-18 — idempotência no banco local isolado · 2026-12-28T16:11:27.423Z
+conferências: 61 · falhas: 0
+
+## 1. Repetição após resposta perdida: um efeito, os mesmos IDs
+ok   | create_demand | 3 chamadas com a mesma chave: 1 linha(s) criada(s), mesmos IDs | OK/OK/OK · IDs …2ce55c · linhas +1
+ok   | create_demand | a 1ª resposta diz gravado agora; as repetições dizem recuperado | replayed false/true/true · effect confirmed/already_applied
+ok   | create_demand_with_subdemands | 3 chamadas com a mesma chave: 3 linha(s) criada(s), mesmos IDs | OK/OK/OK · IDs …6e1639,…ef8ddb,…d74962 · linhas +3
+ok   | create_demand_with_subdemands | a 1ª resposta diz gravado agora; as repetições dizem recuperado | replayed false/true/true
+ok   | create_demand_request | 3 chamadas com a mesma chave: 1 linha(s) criada(s), mesmos IDs | OK/OK/OK · IDs …825b9f · linhas +1
+ok   | create_demand_request | a 1ª resposta diz gravado agora; as repetições dizem recuperado | replayed false/true/true
+ok   | post_comment | 3 chamadas com a mesma chave: 1 linha(s) criada(s), mesmos IDs | OK/OK/OK · IDs …9032ce · linhas +1
+ok   | post_comment | a 1ª resposta diz gravado agora; as repetições dizem recuperado | replayed false/true/true
+ok   | log_time_entry | 3 chamadas com a mesma chave: 1 linha(s) criada(s), mesmos IDs | OK/OK/OK · IDs …dc80ae · linhas +1
+ok   | log_time_entry | a 1ª resposta diz gravado agora; as repetições dizem recuperado | replayed false/true/true
+ok   | create_subtask | 3 chamadas com a mesma chave: 1 linha(s) criada(s), mesmos IDs | OK/OK/OK · IDs …7c116e · linhas +1
+ok   | create_subtask | a 1ª resposta diz gravado agora; as repetições dizem recuperado | replayed false/true/true
+
+## 2. Mesma chave, outro conteúdo: conflito, nada gravado
+ok   | create_demand | conteúdo alterado com a chave já usada é recusado; o original continua recuperável | CONFLICT · Esta idempotency_key já foi usada nesta equipe com outro conteúdo. Nada foi gravado.
+ok   | create_demand_with_subdemands | conteúdo alterado com a chave já usada é recusado; o original continua recuperável | CONFLICT · Esta idempotency_key já foi usada nesta equipe com outro conteúdo. Nada foi gravado.
+ok   | create_demand_request | conteúdo alterado com a chave já usada é recusado; o original continua recuperável | CONFLICT · Esta idempotency_key já foi usada nesta equipe com outro conteúdo. Nada foi gravado.
+ok   | post_comment | conteúdo alterado com a chave já usada é recusado; o original continua recuperável | CONFLICT · Esta idempotency_key já foi usada nesta equipe com outro conteúdo. Nada foi gravado.
+ok   | log_time_entry | conteúdo alterado com a chave já usada é recusado; o original continua recuperável | CONFLICT · Esta idempotency_key já foi usada nesta equipe com outro conteúdo. Nada foi gravado.
+ok   | create_subtask | conteúdo alterado com a chave já usada é recusado; o original continua recuperável | CONFLICT · Esta idempotency_key já foi usada nesta equipe com outro conteúdo. Nada foi gravado.
+
+## 3. Chamadas simultâneas com a mesma chave
+ok   | create_demand | 12 chamadas ao mesmo tempo: um efeito, um único conjunto de IDs, uma só resposta "gravado agora" | respostas OK 12/12 · conjuntos de IDs 1 · gravado agora 1 · linhas +1
+ok   | create_demand_with_subdemands | 12 chamadas ao mesmo tempo: um efeito, um único conjunto de IDs, uma só resposta "gravado agora" | respostas OK 12/12 · conjuntos de IDs 1 · gravado agora 1 · linhas +3
+ok   | create_demand_request | 12 chamadas ao mesmo tempo: um efeito, um único conjunto de IDs, uma só resposta "gravado agora" | respostas OK 12/12 · conjuntos de IDs 1 · gravado agora 1 · linhas +1
+ok   | post_comment | 12 chamadas ao mesmo tempo: um efeito, um único conjunto de IDs, uma só resposta "gravado agora" | respostas OK 12/12 · conjuntos de IDs 1 · gravado agora 1 · linhas +1
+ok   | log_time_entry | 12 chamadas ao mesmo tempo: um efeito, um único conjunto de IDs, uma só resposta "gravado agora" | respostas OK 12/12 · conjuntos de IDs 1 · gravado agora 1 · linhas +1
+ok   | create_subtask | 12 chamadas ao mesmo tempo: um efeito, um único conjunto de IDs, uma só resposta "gravado agora" | respostas OK 12/12 · conjuntos de IDs 1 · gravado agora 1 · linhas +1
+ok   | 10 chamadas ao mesmo tempo com chaves diferentes: 10 efeitos (a trava é por chave, não por demanda)
+
+## 4. Duas intenções da mesma recomendação AEIOU
+ok   | mesma recomendação, chaves diferentes: cada chave gera a própria demanda, todas com a origem gravada | IDs …20a8f7,…d0090b,…4e06a7
+ok   | conteúdo idêntico com outra chave é outra intenção (a origem não é usada como chave)
+ok   | criação composta: a origem fica na demanda principal e em cada subdemanda
+ok   | criação composta sem chave também grava a origem, na mesma transação
+ok   | criação composta: equipe do quadro, etapa de entrada e prioridade no valor do banco em todas as linhas
+
+## 5. Isolamento por equipe e por conta
+ok   | a mesma chave em outra equipe gera o próprio efeito e nunca devolve o resultado da primeira
+ok   | a mesma chave com outra conta da mesma equipe é outra intenção
+ok   | conta que participa das duas equipes: a mesma chave vale separadamente em cada uma
+ok   | leitura direta da tabela de chaves: cada conta vê só as próprias linhas | 1 linha(s) de 31
+ok   | chamada direta à função com a equipe de outra conta: recusada igual a equipe inexistente | NOT_FOUND: equipe não encontrada
+ok   | equipe inexistente: mesma recusa
+ok   | chave registrada em uma equipe para gravar em demanda de outra: recusada, nada gravado | NOT_FOUND: demanda não encontrada
+ok   | quadro de uma equipe com a chave de outra: recusado
+ok   | identidade na entrada é ignorada: o autor é sempre a conta da sessão
+ok   | equipe, autor e situação da solicitação são impostos pela função
+ok   | operação fora da lista protegida e campo desconhecido: recusados pela função
+ok   | demanda inexistente ou invisível com chave: recusa sem registrar a chave
+
+## 6. Efeito e registro na mesma transação
+ok   | falha depois de gravar a linha: nada fica, nem o comentário nem a chave | DB_ERROR · retryable false
+ok   | a mensagem da falha não traz texto do banco
+ok   | a chave de uma tentativa que falhou continua livre para a intenção corrigida
+ok   | criação composta que falha no vínculo: nenhuma demanda, nenhuma chave | DB_ERROR
+ok   | registro guardado = resultado devolvido
+
+## 7. Clientes sem chave
+ok   | create_demand | sem chave grava como antes (2 chamadas = 2 efeitos) e a resposta avisa que não há proteção
+ok   | create_demand_with_subdemands | sem chave grava como antes (2 chamadas = 2 efeitos) e a resposta avisa que não há proteção
+ok   | create_demand_request | sem chave grava como antes (2 chamadas = 2 efeitos) e a resposta avisa que não há proteção
+ok   | post_comment | sem chave grava como antes (2 chamadas = 2 efeitos) e a resposta avisa que não há proteção
+ok   | log_time_entry | sem chave grava como antes (2 chamadas = 2 efeitos) e a resposta avisa que não há proteção
+ok   | create_subtask | sem chave grava como antes (2 chamadas = 2 efeitos) e a resposta avisa que não há proteção
+ok   | sem chave nenhum registro de idempotência é criado
+
+## 8. Retenção
+ok   | a chave é guardada por 7 dias e a resposta informa o vencimento | 7 dias · expires_at 2027-01-04T16:11:25.814956+00:00
+ok   | depois do vencimento a mesma chave é uma nova intenção (novo efeito, novo registro)
+ok   | as chaves vencidas da conta saem na chamada seguinte, sem tarefa agendada
+
+## 9. Banco sem a migração instalada
+ok   | com chave: UNSUPPORTED e nada gravado (nunca grava sem a proteção pedida) | A proteção contra repetição ainda não está instalada no banco do SoMA+. Nada foi gravado.
+ok   | sem chave: o comando continua funcionando como hoje
+ok   | criação composta sem chave e sem origem: funciona pela função do aplicativo, com equipe e etapa do quadro
+ok   | criação composta com origem AEIOU: UNSUPPORTED e nada criado (a origem não é descartada em silêncio)

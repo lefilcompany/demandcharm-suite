@@ -1,4 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { idempotentWrite, unprotected, zIdempotencyKey, NO_KEY_WARNING } from "../../_shared/idempotency";
 import { openPage, project, zPage, zView } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
@@ -30,22 +31,31 @@ export const listCommentsTool = defineTool({
 export const postCommentTool = defineTool({
   name: "post_comment",
   title: "Post comment",
-  description: "Publish a comment on a demand. Use `internal: true` for internal channel.",
+  description: "Publish a comment on a demand. Use `internal: true` for internal channel. Send `idempotency_key` so a retried call does not post the comment twice.",
   inputSchema: {
     demand_id: zUuid,
     content: z.string().min(1).max(10000),
     internal: z.boolean().optional().describe("If true, restricts to internal channel."),
+    idempotency_key: zIdempotencyKey,
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ demand_id, content, internal }, ctx) => {
+  handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_interactions").insert({
-      demand_id, user_id: ctx.getUserId(), content,
-      interaction_type: "comment",
-      channel: internal ? "internal" : "public",
-    }).select().maybeSingle();
+    const { demand_id, content, internal, idempotency_key } = input;
+    const client = sb(ctx);
+    const row = { demand_id, content, interaction_type: "comment", channel: internal ? "internal" : "public" };
+    if (idempotency_key) {
+      // A equipe da chave vem da demanda, lida com as políticas da conta.
+      const read = await client.from("demands").select("id, team_id").eq("id", demand_id).maybeSingle();
+      if (read.error) return fromPgError(read.error);
+      if (!read.data) return noEffect("a demanda");
+      const w = await idempotentWrite(client, { teamId: read.data.team_id, operation: "post_comment", args: { row }, key: idempotency_key, input });
+      if ("error" in w) return w.error;
+      return okCreated({ comment: w.result.row ?? null, idempotency: w.idempotency });
+    }
+    const { data, error } = await client.from("demand_interactions").insert({ ...row, user_id: ctx.getUserId() }).select().maybeSingle();
     if (error) return fromPgError(error);
-    return okCreated({ comment: data });
+    return okCreated({ comment: data, idempotency: unprotected() }, { warnings: [NO_KEY_WARNING] });
   },
 });
 

@@ -53,6 +53,7 @@ var DEFAULT_MESSAGES = {
   TIMEOUT: "A resposta demorou mais que o esperado.",
   PARTIAL_RESULT: "Parte das a\xE7\xF5es foi conclu\xEDda.",
   UNSUPPORTED: "Esta opera\xE7\xE3o ainda n\xE3o est\xE1 dispon\xEDvel pelo MCP.",
+  CONFLICT: "O pedido conflita com uma grava\xE7\xE3o anterior.",
   INTERNAL_ERROR: "O SoMA+ encontrou uma falha inesperada ao montar a resposta."
 };
 var DEFAULT_RECOVERY = {
@@ -65,6 +66,7 @@ var DEFAULT_RECOVERY = {
   TIMEOUT: ["Consultar o resultado antes de repetir"],
   PARTIAL_RESULT: ["Retomar apenas as a\xE7\xF5es que falharam"],
   UNSUPPORTED: ["Usar a interface do SoMA+"],
+  CONFLICT: ["Usar uma idempotency_key nova para uma a\xE7\xE3o diferente"],
   INTERNAL_ERROR: ["Consultar o estado atual antes de repetir", "Informar o request_id ao suporte do SoMA+"]
 };
 var ERROR_CODES = Object.keys(DEFAULT_MESSAGES);
@@ -832,12 +834,68 @@ var attachServiceToBoardTool = defineTool3({
 
 // src/lib/mcp/tools/demands/index.ts
 import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@0.22.2";
+
+// src/lib/mcp/_shared/idempotency.ts
 import { z as z6 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/_shared/json.ts
 function jsonObject(value) {
   return value && typeof value === "object" && !Array.isArray(value) ? value : null;
 }
+
+// src/lib/mcp/_shared/idempotency.ts
+var RETENTION_DAYS = 7;
+var zIdempotencyKey = z6.string().regex(/^[A-Za-z0-9._:-]{8,200}$/, "8 to 200 characters: letters, digits, dot, underscore, colon, hyphen").optional().describe(
+  `Client-generated key for this write intent (e.g. a UUID, or <recommendation_id>:<action>). Repeating the call with the same key and the same content returns the first result without writing again; the same key with different content is refused. Kept for ${RETENTION_DAYS} days, per team, account and tool. Use a different key for each distinct action, even from the same AEIOU recommendation.`
+);
+var NO_KEY_WARNING = "Sem idempotency_key: esta grava\xE7\xE3o n\xE3o tem prote\xE7\xE3o contra repeti\xE7\xE3o. Se a resposta se perder, consulte o resultado antes de repetir; para repetir com seguran\xE7a, envie uma idempotency_key.";
+var unprotected = () => ({ key: null, protected: false, replayed: false, recorded_at: null, expires_at: null });
+async function requestHash(operation, input) {
+  const { idempotency_key: _key, ...content } = input;
+  const bytes = new TextEncoder().encode(stable({ operation, content }));
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+function writeError(e, nothing = "Nada foi gravado.") {
+  const message = e.message ?? "";
+  if (e.code === "PGRST202" || /could not find the function/i.test(message)) {
+    return err("UNSUPPORTED", `A prote\xE7\xE3o contra repeti\xE7\xE3o ainda n\xE3o est\xE1 instalada no banco do SoMA+. ${nothing}`, {
+      recovery: ["Repetir sem idempotency_key e sem aeiou_origin composto, ciente de que n\xE3o h\xE1 prote\xE7\xE3o", "Usar a interface do SoMA+"]
+    });
+  }
+  if (message.startsWith("IDEMPOTENCY_CONFLICT:")) {
+    return err("CONFLICT", `Esta idempotency_key j\xE1 foi usada nesta equipe com outro conte\xFAdo. ${nothing}`, {
+      recovery: ["Usar uma chave nova para uma a\xE7\xE3o diferente", "Repetir com o conte\xFAdo original para recuperar o primeiro resultado"]
+    });
+  }
+  const after = (prefix) => `${message.slice(prefix.length).trim()}. ${nothing}`.replace(/\.\./g, ".");
+  if (message.startsWith("NOT_FOUND:") || e.code === "P0002") return err("NOT_FOUND", `O recurso n\xE3o existe ou n\xE3o est\xE1 vis\xEDvel para sua conta. ${nothing}`);
+  if (message.startsWith("VALIDATION:")) return err("VALIDATION", after("VALIDATION:"));
+  if (message.startsWith("ASSIGNEE_UNAVAILABLE:")) return err("VALIDATION", after("ASSIGNEE_UNAVAILABLE:"), { recovery: ["Escolher outra pessoa", "Ajustar o prazo da demanda"] });
+  if (message.startsWith("PERMISSION_DENIED:")) return err("PERMISSION_DENIED", after("PERMISSION_DENIED:"));
+  return fromPgError(e);
+}
+async function idempotentWrite(client, spec) {
+  const hash = spec.key ? await requestHash(spec.operation, spec.input) : void 0;
+  const { data, error } = await client.rpc("mcp_idempotent_write", {
+    p_team_id: spec.teamId,
+    p_operation: spec.operation,
+    p_args: spec.args,
+    ...spec.key ? { p_idempotency_key: spec.key, p_request_hash: hash } : {}
+  });
+  if (error) return { error: writeError(error) };
+  const out = jsonObject(data);
+  const result = jsonObject(out?.result);
+  if (!out || !result) return { error: err("DB_ERROR", "O banco n\xE3o devolveu o resultado da grava\xE7\xE3o; o efeito n\xE3o foi confirmado. Consulte o estado atual antes de repetir.") };
+  const text = (v) => typeof v === "string" ? v : null;
+  return {
+    result,
+    idempotency: spec.key ? { key: spec.key, protected: true, replayed: out.replayed === true, recorded_at: text(out.recorded_at), expires_at: text(out.expires_at) } : unprotected()
+  };
+}
+
+// src/lib/mcp/tools/demands/index.ts
+import { z as z7 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/tools/demands/deadline.ts
 var MIN_REASON = 3;
@@ -937,7 +995,7 @@ var listDemandsTool = defineTool4({
   name: "list_demands",
   title: "List demands",
   description: "List demands on a board, newest first. Optional filters: status_id, priority, include_archived. Use view: 'summary' for compact rows and get_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
-  inputSchema: { board_id: zUuid, status_id: zUuid.optional(), priority: zPriority.optional(), include_archived: z6.boolean().optional(), ...zPage(), view: zView },
+  inputSchema: { board_id: zUuid, status_id: zUuid.optional(), priority: zPriority.optional(), include_archived: z7.boolean().optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, status_id, priority, include_archived, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
@@ -966,7 +1024,7 @@ var searchDemandsTool = defineTool4({
   name: "search_demands",
   title: "Search demands",
   description: "Search demands by title/description across accessible boards, newest first. Use to resolve names into IDs. Use view: 'summary' for compact rows. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
-  inputSchema: { query: z6.string().trim().min(1).max(200), team_id: zUuid.optional(), board_id: zUuid.optional(), ...zPage(100), view: zView },
+  inputSchema: { query: z7.string().trim().min(1).max(200), team_id: zUuid.optional(), board_id: zUuid.optional(), ...zPage(100), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ query, team_id, board_id, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
@@ -1014,18 +1072,19 @@ var getDemandTool = defineTool4({
 var createDemandTool = defineTool4({
   name: "create_demand",
   title: "Create demand",
-  description: "Create a demand on a board together with its responsible and followers, in one database transaction: if any required link fails, nothing is created. `status_id` must be the status_id of an active stage of that board that your role can see (from list_board_statuses; not the board-stage link id); when omitted, the board entry stage is used. `responsible_user_id` and followers must be board members; when the responsible is omitted, the caller becomes the responsible. `aeiou_origin` is stored as sent.",
+  description: 'Create a demand on a board together with its responsible and followers, in one database transaction: if any required link fails, nothing is created. `status_id` must be the status_id of an active stage of that board that your role can see (from list_board_statuses; not the board-stage link id); when omitted, the board entry stage is used. `responsible_user_id` and followers must be board members; when the responsible is omitted, the caller becomes the responsible. `aeiou_origin` is stored as sent. Send `idempotency_key` so a retried call returns the same demand instead of creating another; `effect` is "already_applied" on a repeat.',
   inputSchema: {
     board_id: zUuid,
-    title: z6.string().trim().min(1).max(500),
-    description: z6.string().max(2e4).optional(),
+    title: z7.string().trim().min(1).max(500),
+    description: z7.string().max(2e4).optional(),
     status_id: zUuid.optional(),
     due_date: zIsoDate.optional(),
     priority: zPriority.optional(),
     service_id: zUuid.optional(),
     responsible_user_id: zUuid.optional().describe("Primary responsible (is_primary=true). Defaults to the caller."),
-    follower_user_ids: z6.array(zUuid).max(20).optional(),
-    aeiou_origin: zAeiouOrigin.optional()
+    follower_user_ids: z7.array(zUuid).max(20).optional(),
+    aeiou_origin: zAeiouOrigin.optional(),
+    idempotency_key: zIdempotencyKey
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -1069,18 +1128,34 @@ var createDemandTool = defineTool4({
       service_id: input.service_id,
       aeiou_origin: input.aeiou_origin
     };
-    const { data, error } = await client.rpc("create_demand_with_assignees", {
-      p_demand: definedOnly(p_demand),
-      p_responsible_user_id: responsible,
-      p_follower_user_ids: followers
-    });
-    if (error) return transactionError(error, "o quadro", "Nada foi criado.");
-    const created2 = jsonObject(data);
+    let created2;
+    let idempotency2 = unprotected();
+    if (input.idempotency_key) {
+      const w = await idempotentWrite(client, {
+        teamId: board.team_id,
+        operation: "create_demand",
+        key: input.idempotency_key,
+        input,
+        args: { demand: definedOnly(p_demand), responsible_user_id: responsible, follower_user_ids: followers }
+      });
+      if ("error" in w) return w.error;
+      created2 = w.result;
+      idempotency2 = w.idempotency;
+    } else {
+      const { data, error } = await client.rpc("create_demand_with_assignees", {
+        p_demand: definedOnly(p_demand),
+        p_responsible_user_id: responsible,
+        p_follower_user_ids: followers
+      });
+      if (error) return transactionError(error, "o quadro", "Nada foi criado.");
+      created2 = jsonObject(data);
+    }
     const demand = created2?.demand;
     if (!demand?.id) return err("DB_ERROR", "O banco n\xE3o devolveu a demanda criada; a cria\xE7\xE3o n\xE3o foi confirmada.");
     const warnings = input.responsible_user_id ? [] : ["Nenhum respons\xE1vel foi informado: quem criou a demanda ficou como respons\xE1vel."];
+    if (!idempotency2.protected) warnings.push(NO_KEY_WARNING);
     return okCreated(
-      { effect: "confirmed", demand, assignees: created2.assignees ?? [], responsible_user_id: responsible },
+      { effect: idempotency2.replayed ? "already_applied" : "confirmed", demand, assignees: created2.assignees ?? [], responsible_user_id: responsible, idempotency: idempotency2 },
       { open_url: urls.demand(demand.id), warnings }
     );
   }
@@ -1091,10 +1166,10 @@ var updateDemandTool = defineTool4({
   description: 'Update demand fields (title, description, priority, service_id, due_date). Title, description and priority can be edited on their own. The deadline is mandatory: it cannot be cleared, and changing an existing deadline requires `due_date_reason` in a call that carries only `due_date` (same rule as reschedule_demand; the change is logged and the original deadline stays frozen). A refused deadline change modifies nothing else in the request. `effect` is "confirmed" when saved now and "already_applied" when the demand already had those values.',
   inputSchema: {
     demand_id: zUuid,
-    title: z6.string().trim().min(1).max(500).optional(),
-    description: z6.string().max(2e4).optional(),
+    title: z7.string().trim().min(1).max(500).optional(),
+    description: z7.string().max(2e4).optional(),
     due_date: zIsoDate.nullable().optional(),
-    due_date_reason: z6.string().trim().max(2e3).optional().describe("Why the deadline was renegotiated. Required (3+ characters) when due_date changes an existing deadline."),
+    due_date_reason: z7.string().trim().max(2e3).optional().describe("Why the deadline was renegotiated. Required (3+ characters) when due_date changes an existing deadline."),
     priority: zPriority.optional(),
     service_id: zUuid.nullable().optional()
   },
@@ -1262,9 +1337,9 @@ var deleteDemandTool = defineTool4({
   description: 'Delete a demand following the app\'s trash policy: it goes to the trash and can be restored for 30 days (`restorable_until`). Requires `confirm: true` and `confirm_title` with the demand\'s exact current title (read it with get_demand and confirm with the user first). `effect` tells what happened: "confirmed" (moved now) or "already_applied" (it was already in the trash; nothing was written). `permanent: true` permanently deletes a demand that is already in the trash and cannot be undone. A demand that does not exist or is not visible to the account returns NOT_FOUND with effect "none".',
   inputSchema: {
     demand_id: zUuid,
-    confirm: z6.literal(true).describe("Must be `true` to confirm."),
-    confirm_title: z6.string().trim().min(1).max(500).describe("Exact current title of the demand being deleted, to prove the right resource was identified."),
-    permanent: z6.boolean().optional().describe("`true` permanently deletes a demand that is already in the trash. Irreversible.")
+    confirm: z7.literal(true).describe("Must be `true` to confirm."),
+    confirm_title: z7.string().trim().min(1).max(500).describe("Exact current title of the demand being deleted, to prove the right resource was identified."),
+    permanent: z7.boolean().optional().describe("`true` permanently deletes a demand that is already in the trash. Irreversible.")
   },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, confirm, confirm_title, permanent }, ctx) => {
@@ -1316,40 +1391,84 @@ var deleteDemandTool = defineTool4({
 var createDemandWithSubdemandsTool = defineTool4({
   name: "create_demand_with_subdemands",
   title: "Create demand with subdemands",
-  description: "Atomically create a parent demand and its subdemands (and optional dependencies) using the SoMA+ RPC.",
+  description: "Atomically create a parent demand and its subdemands (and optional dependencies) using the SoMA+ RPC. `status_id` must be the status_id of an active stage of the board; when omitted, the board entry stage is used (subdemands start there too). `aeiou_origin` is stored on the parent and on every subdemand. Send `idempotency_key` so a retried call returns the same parent_id and subdemand_ids instead of creating the set again. Dependency indexes are 1-based positions in `subdemands`.",
   inputSchema: {
-    parent: z6.object({
+    parent: z7.object({
       board_id: zUuid,
-      title: z6.string().min(1).max(500),
-      description: z6.string().max(2e4).optional(),
+      title: z7.string().min(1).max(500),
+      description: z7.string().max(2e4).optional(),
       due_date: zIsoDate.optional(),
       priority: zPriority.optional(),
       service_id: zUuid.optional(),
       status_id: zUuid.optional()
     }),
-    subdemands: z6.array(z6.object({
-      title: z6.string().min(1).max(500),
-      description: z6.string().max(2e4).optional(),
+    subdemands: z7.array(z7.object({
+      title: z7.string().min(1).max(500),
+      description: z7.string().max(2e4).optional(),
       due_date: zIsoDate.optional(),
       priority: zPriority.optional(),
       service_id: zUuid.optional()
     })).max(50).optional(),
-    dependencies: z6.array(z6.object({
-      demand_index: z6.number().int().min(0),
-      depends_on_index: z6.number().int().min(0)
-    })).max(100).optional()
+    dependencies: z7.array(z7.object({
+      demand_index: z7.number().int().min(0),
+      depends_on_index: z7.number().int().min(0)
+    })).max(100).optional(),
+    aeiou_origin: zAeiouOrigin.optional(),
+    idempotency_key: zIdempotencyKey
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ parent, subdemands, dependencies }, ctx) => {
+  handler: async (input, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).rpc("create_demand_with_subdemands", {
-      p_parent: parent,
-      p_subdemands: subdemands ?? [],
-      p_dependencies: dependencies ?? []
+    const { parent, subdemands, dependencies, aeiou_origin, idempotency_key } = input;
+    const client = sb(ctx);
+    const userId = ctx.getUserId();
+    const { data: board, error: bErr } = await client.from("boards").select("id, team_id").eq("id", parent.board_id).maybeSingle();
+    if (bErr) return fromPgError(bErr);
+    if (!board) return err("NOT_FOUND", "Quadro n\xE3o encontrado ou n\xE3o vis\xEDvel para sua conta. Nada foi criado.");
+    const [stagesRes, memberRes] = await Promise.all([
+      client.from("board_statuses").select("id, status_id, position, is_active, visible_to_roles, status:demand_statuses(id, name)").eq("board_id", parent.board_id).eq("is_active", true).order("position", { ascending: true }).order("id", { ascending: true }),
+      client.from("board_members").select("role").eq("board_id", parent.board_id).eq("user_id", userId).maybeSingle()
+    ]);
+    if (stagesRes.error) return fromPgError(stagesRes.error);
+    if (memberRes.error) return fromPgError(memberRes.error);
+    const stages = allowedStages(stagesRes.data, memberRes.data?.role ?? null);
+    const entry = entryStage(stages)?.status_id;
+    if (parent.status_id && !stages.some((s) => s.status_id === parent.status_id)) {
+      return err("VALIDATION", "A etapa informada n\xE3o \xE9 uma etapa ativa deste quadro dispon\xEDvel para o seu papel. Nada foi criado.", {
+        recovery: ["Consultar list_board_statuses deste quadro e usar o status_id"]
+      });
+    }
+    const parentStatus = parent.status_id ?? entry;
+    if (!parentStatus || !entry) return err("VALIDATION", "O quadro n\xE3o tem etapa ativa dispon\xEDvel para receber a demanda. Nada foi criado.");
+    const toDb = (d) => d.priority ? { priority: PRIORITY_DB[d.priority] } : {};
+    const p_parent = definedOnly({ ...parent, ...toDb(parent), status_id: parentStatus, team_id: board.team_id });
+    const p_subdemands = (subdemands ?? []).map((sub) => definedOnly({ ...sub, ...toDb(sub), status_id: entry }));
+    const p_dependencies = dependencies ?? [];
+    let result;
+    let idempotency2 = unprotected();
+    if (idempotency_key || aeiou_origin) {
+      const w = await idempotentWrite(client, {
+        teamId: board.team_id,
+        operation: "create_demand_with_subdemands",
+        key: idempotency_key,
+        input,
+        args: definedOnly({ parent: p_parent, subdemands: p_subdemands, dependencies: p_dependencies, aeiou_origin })
+      });
+      if ("error" in w) return w.error;
+      result = w.result;
+      idempotency2 = w.idempotency;
+    } else {
+      const { data, error } = await client.rpc("create_demand_with_subdemands", { p_parent, p_subdemands, p_dependencies });
+      if (error) return fromPgError(error);
+      result = data;
+    }
+    const created2 = jsonObject(result ?? null);
+    if (typeof created2?.parent_id !== "string") return err("DB_ERROR", "O banco n\xE3o devolveu a demanda criada; a cria\xE7\xE3o n\xE3o foi confirmada.");
+    return okCreated({ result: created2, idempotency: idempotency2 }, {
+      open_url: urls.demand(created2.parent_id),
+      warnings: idempotency2.protected ? [] : [NO_KEY_WARNING]
     });
-    if (error) return fromPgError(error);
-    return okCreated({ result: data });
   }
 });
 var rescheduleDemandTool = defineTool4({
@@ -1359,7 +1478,7 @@ var rescheduleDemandTool = defineTool4({
   inputSchema: {
     demand_id: zUuid,
     new_due_date: zIsoDate,
-    reason: z6.string().trim().min(3).max(2e3).describe("Why the deadline was renegotiated.")
+    reason: z7.string().trim().min(3).max(2e3).describe("Why the deadline was renegotiated.")
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ demand_id, new_due_date, reason }, ctx) => {
@@ -1409,7 +1528,7 @@ var demandDeadlineHistoryTool = defineTool4({
 
 // src/lib/mcp/tools/subtasks/index.ts
 import { defineTool as defineTool5 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z7 } from "npm:zod@^3.25.76";
+import { z as z8 } from "npm:zod@^3.25.76";
 var listSubtasksTool = defineTool5({
   name: "list_subtasks",
   title: "List subtasks",
@@ -1438,22 +1557,32 @@ var listSubtasksTool = defineTool5({
 var createSubtaskTool = defineTool5({
   name: "create_subtask",
   title: "Create subtask",
-  description: "Add a checklist item to a demand.",
-  inputSchema: { demand_id: zUuid, title: z7.string().min(1).max(500) },
+  description: "Add a checklist item to a demand. Send `idempotency_key` so a retried call does not add the item twice.",
+  inputSchema: { demand_id: zUuid, title: z8.string().min(1).max(500), idempotency_key: zIdempotencyKey },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ demand_id, title }, ctx) => {
+  handler: async (input, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_subtasks").insert({ demand_id, title }).select().maybeSingle();
+    const { demand_id, title, idempotency_key } = input;
+    const client = sb(ctx);
+    if (idempotency_key) {
+      const read2 = await client.from("demands").select("id, team_id").eq("id", demand_id).maybeSingle();
+      if (read2.error) return fromPgError(read2.error);
+      if (!read2.data) return noEffect("a demanda");
+      const w = await idempotentWrite(client, { teamId: read2.data.team_id, operation: "create_subtask", args: { row: { demand_id, title } }, key: idempotency_key, input });
+      if ("error" in w) return w.error;
+      return okCreated({ subtask: w.result.row ?? null, idempotency: w.idempotency });
+    }
+    const { data, error } = await client.from("demand_subtasks").insert({ demand_id, title }).select().maybeSingle();
     if (error) return fromPgError(error);
-    return okCreated({ subtask: data });
+    return okCreated({ subtask: data, idempotency: unprotected() }, { warnings: [NO_KEY_WARNING] });
   }
 });
 var toggleSubtaskTool = defineTool5({
   name: "toggle_subtask",
   title: "Toggle subtask",
   description: "Mark a subtask as completed or not completed.",
-  inputSchema: { subtask_id: zUuid, completed: z7.boolean() },
+  inputSchema: { subtask_id: zUuid, completed: z8.boolean() },
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ subtask_id, completed }, ctx) => {
     const a = requireAuth(ctx);
@@ -1468,7 +1597,7 @@ var updateSubtaskTool = defineTool5({
   name: "update_subtask",
   title: "Update subtask",
   description: "Update the title of a subtask.",
-  inputSchema: { subtask_id: zUuid, title: z7.string().min(1).max(500) },
+  inputSchema: { subtask_id: zUuid, title: z8.string().min(1).max(500) },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ subtask_id, title }, ctx) => {
     const a = requireAuth(ctx);
@@ -1497,7 +1626,7 @@ var deleteSubtaskTool = defineTool5({
 
 // src/lib/mcp/tools/comments/index.ts
 import { defineTool as defineTool6 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z8 } from "npm:zod@^3.25.76";
+import { z as z9 } from "npm:zod@^3.25.76";
 var listCommentsTool = defineTool6({
   name: "list_comments",
   title: "List comments",
@@ -1527,25 +1656,31 @@ var listCommentsTool = defineTool6({
 var postCommentTool = defineTool6({
   name: "post_comment",
   title: "Post comment",
-  description: "Publish a comment on a demand. Use `internal: true` for internal channel.",
+  description: "Publish a comment on a demand. Use `internal: true` for internal channel. Send `idempotency_key` so a retried call does not post the comment twice.",
   inputSchema: {
     demand_id: zUuid,
-    content: z8.string().min(1).max(1e4),
-    internal: z8.boolean().optional().describe("If true, restricts to internal channel.")
+    content: z9.string().min(1).max(1e4),
+    internal: z9.boolean().optional().describe("If true, restricts to internal channel."),
+    idempotency_key: zIdempotencyKey
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ demand_id, content, internal }, ctx) => {
+  handler: async (input, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_interactions").insert({
-      demand_id,
-      user_id: ctx.getUserId(),
-      content,
-      interaction_type: "comment",
-      channel: internal ? "internal" : "public"
-    }).select().maybeSingle();
+    const { demand_id, content, internal, idempotency_key } = input;
+    const client = sb(ctx);
+    const row2 = { demand_id, content, interaction_type: "comment", channel: internal ? "internal" : "public" };
+    if (idempotency_key) {
+      const read2 = await client.from("demands").select("id, team_id").eq("id", demand_id).maybeSingle();
+      if (read2.error) return fromPgError(read2.error);
+      if (!read2.data) return noEffect("a demanda");
+      const w = await idempotentWrite(client, { teamId: read2.data.team_id, operation: "post_comment", args: { row: row2 }, key: idempotency_key, input });
+      if ("error" in w) return w.error;
+      return okCreated({ comment: w.result.row ?? null, idempotency: w.idempotency });
+    }
+    const { data, error } = await client.from("demand_interactions").insert({ ...row2, user_id: ctx.getUserId() }).select().maybeSingle();
     if (error) return fromPgError(error);
-    return okCreated({ comment: data });
+    return okCreated({ comment: data, idempotency: unprotected() }, { warnings: [NO_KEY_WARNING] });
   }
 });
 var deleteCommentTool = defineTool6({
@@ -1566,7 +1701,7 @@ var deleteCommentTool = defineTool6({
 
 // src/lib/mcp/tools/attachments/index.ts
 import { defineTool as defineTool7 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z9 } from "npm:zod@^3.25.76";
+import { z as z10 } from "npm:zod@^3.25.76";
 var listAttachmentsTool = defineTool7({
   name: "list_attachments",
   title: "List attachments",
@@ -1596,7 +1731,7 @@ var getAttachmentUrlTool = defineTool7({
   name: "get_attachment_url",
   title: "Get attachment download URL",
   description: "Generate a short-lived signed URL to download an attachment.",
-  inputSchema: { attachment_id: zUuid, expires_in_seconds: z9.number().int().min(60).max(3600).optional() },
+  inputSchema: { attachment_id: zUuid, expires_in_seconds: z10.number().int().min(60).max(3600).optional() },
   annotations: { readOnlyHint: true, idempotentHint: false, openWorldHint: false },
   handler: async ({ attachment_id, expires_in_seconds }, ctx) => {
     const a = requireAuth(ctx);
@@ -1720,9 +1855,9 @@ var requestAttachmentUploadTool = defineTool7({
   description: "Reserve an attachment record and return a short-lived signed upload URL. After PUT, call `confirm_attachment_upload`.",
   inputSchema: {
     demand_id: zUuid,
-    file_name: z9.string().min(1).max(400),
-    content_type: z9.string().min(1).max(200),
-    file_size: z9.number().int().min(0).max(50 * 1024 * 1024)
+    file_name: z10.string().min(1).max(400),
+    content_type: z10.string().min(1).max(200),
+    file_size: z10.number().int().min(0).max(50 * 1024 * 1024)
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ demand_id, file_name, content_type, file_size }, ctx) => {
@@ -1748,10 +1883,10 @@ var confirmAttachmentUploadTool = defineTool7({
   description: "Persist a completed upload as a demand_attachments record.",
   inputSchema: {
     demand_id: zUuid,
-    storage_path: z9.string().min(1),
-    file_name: z9.string().min(1),
-    content_type: z9.string().min(1),
-    file_size: z9.number().int().min(0)
+    storage_path: z10.string().min(1),
+    file_name: z10.string().min(1),
+    content_type: z10.string().min(1),
+    file_size: z10.number().int().min(0)
   },
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -1867,27 +2002,39 @@ var listTimeEntriesTool = defineTool8({
 var logTimeEntryTool = defineTool8({
   name: "log_time_entry",
   title: "Log manual time entry",
-  description: "Record a completed time entry manually (started_at/ended_at).",
+  description: "Record a completed time entry manually (started_at/ended_at). Send `idempotency_key` so a retried call does not log the time twice.",
   inputSchema: {
     demand_id: zUuid,
     started_at: zIsoDateTime,
-    ended_at: zIsoDateTime
+    ended_at: zIsoDateTime,
+    idempotency_key: zIdempotencyKey
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ demand_id, started_at, ended_at }, ctx) => {
+  handler: async (input, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
+    const { demand_id, started_at, ended_at, idempotency_key } = input;
     const dur = Math.floor((new Date(ended_at).getTime() - new Date(started_at).getTime()) / 1e3);
     if (dur <= 0) return err("VALIDATION", "ended_at must be after started_at");
-    const { data, error } = await sb(ctx).from("demand_time_entries").insert({ demand_id, user_id: ctx.getUserId(), started_at, ended_at, duration_seconds: dur }).select().maybeSingle();
+    const client = sb(ctx);
+    const row2 = { demand_id, started_at, ended_at, duration_seconds: dur };
+    if (idempotency_key) {
+      const read2 = await client.from("demands").select("id, team_id").eq("id", demand_id).maybeSingle();
+      if (read2.error) return fromPgError(read2.error);
+      if (!read2.data) return err("NOT_FOUND", "Demanda n\xE3o encontrada ou n\xE3o vis\xEDvel para sua conta. Nada foi gravado.");
+      const w = await idempotentWrite(client, { teamId: read2.data.team_id, operation: "log_time_entry", args: { row: row2 }, key: idempotency_key, input });
+      if ("error" in w) return w.error;
+      return okCreated({ entry: w.result.row ?? null, idempotency: w.idempotency });
+    }
+    const { data, error } = await client.from("demand_time_entries").insert({ ...row2, user_id: ctx.getUserId() }).select().maybeSingle();
     if (error) return fromPgError(error);
-    return okCreated({ entry: data });
+    return okCreated({ entry: data, idempotency: unprotected() }, { warnings: [NO_KEY_WARNING] });
   }
 });
 
 // src/lib/mcp/tools/services/index.ts
 import { defineTool as defineTool9 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z10 } from "npm:zod@^3.25.76";
+import { z as z11 } from "npm:zod@^3.25.76";
 var listServicesTool = defineTool9({
   name: "list_services",
   title: "List services",
@@ -1936,10 +2083,10 @@ var createServiceTool = defineTool9({
   description: "Disabled: the service catalog is fixed and read-only.",
   inputSchema: {
     team_id: zUuid,
-    name: z10.string().min(1).max(200),
-    description: z10.string().max(2e3).optional(),
-    estimated_hours: z10.number().min(0).max(1e4).optional(),
-    price_cents: z10.number().int().min(0).optional(),
+    name: z11.string().min(1).max(200),
+    description: z11.string().max(2e3).optional(),
+    estimated_hours: z11.number().min(0).max(1e4).optional(),
+    price_cents: z11.number().int().min(0).optional(),
     parent_id: zUuid.optional()
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
@@ -1951,10 +2098,10 @@ var updateServiceTool = defineTool9({
   description: "Disabled: the service catalog is fixed and read-only.",
   inputSchema: {
     service_id: zUuid,
-    name: z10.string().min(1).max(200).optional(),
-    description: z10.string().max(2e3).optional(),
-    estimated_hours: z10.number().min(0).optional(),
-    price_cents: z10.number().int().min(0).optional()
+    name: z11.string().min(1).max(200).optional(),
+    description: z11.string().max(2e3).optional(),
+    estimated_hours: z11.number().min(0).optional(),
+    price_cents: z11.number().int().min(0).optional()
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async () => err("UNSUPPORTED", CATALOG_LOCKED)
@@ -1970,12 +2117,12 @@ var deleteServiceTool = defineTool9({
 
 // src/lib/mcp/tools/notes/index.ts
 import { defineTool as defineTool10 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z11 } from "npm:zod@^3.25.76";
+import { z as z12 } from "npm:zod@^3.25.76";
 var listNotesTool = defineTool10({
   name: "list_notes",
   title: "List notes",
   description: "List notes accessible to the user in a team, most recently updated first. Rows are compact (no content); use get_note for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
-  inputSchema: { team_id: zUuid, include_archived: z11.boolean().optional(), ...zPage() },
+  inputSchema: { team_id: zUuid, include_archived: z12.boolean().optional(), ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ team_id, include_archived, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx);
@@ -2018,10 +2165,10 @@ var createNoteTool = defineTool10({
   description: "Create a new note (rich text content).",
   inputSchema: {
     team_id: zUuid,
-    title: z11.string().min(1).max(300),
-    content: z11.string().max(2e5).optional(),
-    icon: z11.string().max(20).optional(),
-    tags: z11.array(z11.string()).max(20).optional(),
+    title: z12.string().min(1).max(300),
+    content: z12.string().max(2e5).optional(),
+    icon: z12.string().max(20).optional(),
+    tags: z12.array(z12.string()).max(20).optional(),
     parent_id: zUuid.optional()
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
@@ -2039,10 +2186,10 @@ var updateNoteTool = defineTool10({
   description: "Update note title/content/icon/tags.",
   inputSchema: {
     note_id: zUuid,
-    title: z11.string().min(1).max(300).optional(),
-    content: z11.string().max(2e5).optional(),
-    icon: z11.string().max(20).optional(),
-    tags: z11.array(z11.string()).max(20).optional()
+    title: z12.string().min(1).max(300).optional(),
+    content: z12.string().max(2e5).optional(),
+    icon: z12.string().max(20).optional(),
+    tags: z12.array(z12.string()).max(20).optional()
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ note_id, ...fields }, ctx) => {
@@ -2079,7 +2226,7 @@ var archiveNoteTool = defineTool10({
 
 // src/lib/mcp/tools/projects/index.ts
 import { defineTool as defineTool11 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z12 } from "npm:zod@^3.25.76";
+import { z as z13 } from "npm:zod@^3.25.76";
 var listProjectsTool = defineTool11({
   name: "list_projects",
   title: "List projects (folders)",
@@ -2126,8 +2273,8 @@ var createProjectTool = defineTool11({
   description: "Create a new project/folder in a team.",
   inputSchema: {
     team_id: zUuid,
-    name: z12.string().min(1).max(200),
-    color: z12.string().max(20).optional()
+    name: z13.string().min(1).max(200),
+    color: z13.string().max(20).optional()
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -2155,7 +2302,7 @@ var linkDemandToProjectTool = defineTool11({
 
 // src/lib/mcp/tools/requests/index.ts
 import { defineTool as defineTool12 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z13 } from "npm:zod@^3.25.76";
+import { z as z14 } from "npm:zod@^3.25.76";
 
 // src/lib/meetingUtils.ts
 var DEFAULT_MEETING_TIMEZONE = "America/Recife";
@@ -2238,7 +2385,7 @@ var listDemandRequestsTool = defineTool12({
   name: "list_demand_requests",
   title: "List demand requests",
   description: "List demand requests (solicitations) for a team, newest first, filterable by status. Use view: 'summary' for compact rows and get_demand_request for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
-  inputSchema: { team_id: zUuid, status: z13.enum(["pending", "approved", "rejected", "returned"]).optional(), ...zPage(), view: zView },
+  inputSchema: { team_id: zUuid, status: z14.enum(["pending", "approved", "rejected", "returned"]).optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ team_id, status, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
@@ -2279,22 +2426,33 @@ var getDemandRequestTool = defineTool12({
 var createDemandRequestTool = defineTool12({
   name: "create_demand_request",
   title: "Create demand request",
-  description: "Create a solicitation. Use when the user is a requester or shouldn't create a demand directly.",
+  description: "Create a solicitation. Use when the user is a requester or shouldn't create a demand directly. Send `idempotency_key` so a retried call does not create the request twice.",
   inputSchema: {
     team_id: zUuid,
-    title: z13.string().min(1).max(500),
-    description: z13.string().max(2e4).optional(),
+    title: z14.string().min(1).max(500),
+    description: z14.string().max(2e4).optional(),
     board_id: zUuid.optional(),
     service_id: zUuid.optional(),
-    priority: zPriority.optional()
+    priority: zPriority.optional(),
+    idempotency_key: zIdempotencyKey
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_requests").insert({ ...input, created_by: ctx.getUserId(), status: "pending" }).select().maybeSingle();
+    const { idempotency_key, ...fields } = input;
+    const client = sb(ctx);
+    if (idempotency_key) {
+      const { team_id, ...row2 } = fields;
+      const w = await idempotentWrite(client, { teamId: team_id, operation: "create_demand_request", args: { row: definedOnly(row2) }, key: idempotency_key, input });
+      if ("error" in w) return w.error;
+      const request = w.result.row;
+      const id = request && typeof request === "object" && !Array.isArray(request) && typeof request.id === "string" ? request.id : null;
+      return okCreated({ request: request ?? null, idempotency: w.idempotency }, { open_url: id ? urls.request(id) : null });
+    }
+    const { data, error } = await client.from("demand_requests").insert({ ...fields, created_by: ctx.getUserId(), status: "pending" }).select().maybeSingle();
     if (error) return fromPgError(error);
-    return okCreated({ request: data }, { open_url: data ? urls.request(data.id) : null });
+    return okCreated({ request: data, idempotency: unprotected() }, { open_url: data ? urls.request(data.id) : null, warnings: [NO_KEY_WARNING] });
   }
 });
 var respondToRequestTool = defineTool12({
@@ -2303,11 +2461,11 @@ var respondToRequestTool = defineTool12({
   description: 'Approve, reject or return a demand request, following the same flow as the SoMA+ app. approve: requires `responsible_user_id` (board member) and creates the demand, its sub-demands and attachments in one database transaction; it is only confirmed with the created demand id (`parent_id`). Repeating it returns the same `parent_id` and sub-demands (`effect: "already_applied"`). Meeting requests also require `due_date` (the meeting day) and the requester\'s Google Calendar to be connected. reject/return: require `reason` and never create a demand.',
   inputSchema: {
     request_id: zUuid,
-    action: z13.enum(["approve", "reject", "return"]),
-    reason: z13.string().max(2e3).optional().describe("Required for reject/return (3+ characters)."),
+    action: z14.enum(["approve", "reject", "return"]),
+    reason: z14.string().max(2e3).optional().describe("Required for reject/return (3+ characters)."),
     due_date: zIsoDate.optional().describe("approve: deadline of the created demand. Required for meeting requests (meeting day)."),
     responsible_user_id: zUuid.optional().describe("approve: primary responsible of the created demand. Required to approve."),
-    follower_user_ids: z13.array(zUuid).max(20).optional().describe("approve: other assignees (followers).")
+    follower_user_ids: z14.array(zUuid).max(20).optional().describe("approve: other assignees (followers).")
   },
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ request_id, action: action2, reason, due_date, responsible_user_id, follower_user_ids }, ctx) => {
@@ -2448,7 +2606,7 @@ var respondToRequestTool = defineTool12({
 
 // src/lib/mcp/tools/templates/index.ts
 import { defineTool as defineTool13 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z14 } from "npm:zod@^3.25.76";
+import { z as z15 } from "npm:zod@^3.25.76";
 var listTemplatesTool = defineTool13({
   name: "list_templates",
   title: "List demand templates",
@@ -2497,9 +2655,9 @@ var createTemplateTool = defineTool13({
   inputSchema: {
     team_id: zUuid,
     board_id: zUuid,
-    name: z14.string().min(1).max(200),
-    title_template: z14.string().min(1).max(500),
-    description_template: z14.string().max(2e4).optional(),
+    name: z15.string().min(1).max(200),
+    title_template: z15.string().min(1).max(500),
+    description_template: z15.string().max(2e4).optional(),
     priority: zPriority.optional(),
     service_id: zUuid.optional()
   },
@@ -2518,9 +2676,9 @@ var updateTemplateTool = defineTool13({
   description: "Update fields of a template.",
   inputSchema: {
     template_id: zUuid,
-    name: z14.string().min(1).max(200).optional(),
-    title_template: z14.string().min(1).max(500).optional(),
-    description_template: z14.string().max(2e4).optional(),
+    name: z15.string().min(1).max(200).optional(),
+    title_template: z15.string().min(1).max(500).optional(),
+    description_template: z15.string().max(2e4).optional(),
     priority: zPriority.optional(),
     service_id: zUuid.nullable().optional()
   },
@@ -2554,7 +2712,7 @@ var deleteTemplateTool = defineTool13({
 
 // src/lib/mcp/tools/recurring/index.ts
 import { defineTool as defineTool14 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z15 } from "npm:zod@^3.25.76";
+import { z as z16 } from "npm:zod@^3.25.76";
 
 // src/lib/recurrence.ts
 function calculateNextRunDate(frequency, startDate, weekdays, dayOfMonth) {
@@ -2647,7 +2805,7 @@ var listRecurringDemandsTool = defineTool14({
   name: "list_recurring_demands",
   title: "List recurring demands",
   description: "List recurring demand templates for a team, by title. Use view: 'summary' for compact rows and get_recurring_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
-  inputSchema: { team_id: zUuid, only_active: z15.boolean().optional(), ...zPage(), view: zView },
+  inputSchema: { team_id: zUuid, only_active: z16.boolean().optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ team_id, only_active, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
@@ -2684,7 +2842,7 @@ var getRecurringDemandTool = defineTool14({
     return ok({ recurring: data });
   }
 });
-var zFrequency = z15.enum(["daily", "weekly", "monthly", "yearly"]);
+var zFrequency = z16.enum(["daily", "weekly", "monthly", "yearly"]);
 var createRecurringDemandTool = defineTool14({
   name: "create_recurring_demand",
   title: "Create recurring demand",
@@ -2693,16 +2851,16 @@ var createRecurringDemandTool = defineTool14({
     team_id: zUuid,
     board_id: zUuid,
     status_id: zUuid,
-    title: z15.string().min(1).max(500),
-    description: z15.string().max(2e4).optional(),
+    title: z16.string().min(1).max(500),
+    description: z16.string().max(2e4).optional(),
     priority: zPriority.optional(),
     service_id: zUuid.optional(),
     frequency: zFrequency,
-    weekdays: z15.array(z15.number().int().min(0).max(6)).max(7).optional().describe("For weekly: 0=Sunday .. 6=Saturday."),
-    day_of_month: z15.number().int().min(1).max(31).optional().describe("For monthly/yearly."),
+    weekdays: z16.array(z16.number().int().min(0).max(6)).max(7).optional().describe("For weekly: 0=Sunday .. 6=Saturday."),
+    day_of_month: z16.number().int().min(1).max(31).optional().describe("For monthly/yearly."),
     start_date: zIsoDate,
     end_date: zIsoDate.optional(),
-    assignee_ids: z15.array(zUuid).max(20).optional()
+    assignee_ids: z16.array(zUuid).max(20).optional()
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -2726,15 +2884,15 @@ var updateRecurringDemandTool = defineTool14({
   description: "Update the schedule or fields of a recurring demand.",
   inputSchema: {
     recurring_id: zUuid,
-    title: z15.string().min(1).max(500).optional(),
-    description: z15.string().max(2e4).optional(),
+    title: z16.string().min(1).max(500).optional(),
+    description: z16.string().max(2e4).optional(),
     priority: zPriority.optional(),
     service_id: zUuid.nullable().optional(),
     frequency: zFrequency.optional(),
-    weekdays: z15.array(z15.number().int().min(0).max(6)).max(7).optional(),
-    day_of_month: z15.number().int().min(1).max(31).optional(),
+    weekdays: z16.array(z16.number().int().min(0).max(6)).max(7).optional(),
+    day_of_month: z16.number().int().min(1).max(31).optional(),
     end_date: zIsoDate.nullable().optional(),
-    assignee_ids: z15.array(zUuid).max(20).optional()
+    assignee_ids: z16.array(zUuid).max(20).optional()
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ recurring_id, ...fields }, ctx) => {
@@ -2806,12 +2964,12 @@ var deleteRecurringTool = defineTool14({
 
 // src/lib/mcp/tools/notifications/index.ts
 import { defineTool as defineTool15 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z16 } from "npm:zod@^3.25.76";
+import { z as z17 } from "npm:zod@^3.25.76";
 var listNotificationsTool = defineTool15({
   name: "list_notifications",
   title: "List my notifications",
   description: "List the signed-in user's notifications, newest first (optionally only unread). Use view: 'summary' for compact rows. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
-  inputSchema: { only_unread: z16.boolean().optional(), ...zPage(), view: zView },
+  inputSchema: { only_unread: z17.boolean().optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ only_unread, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
@@ -2889,7 +3047,7 @@ var updateNotificationPreferencesTool = defineTool15({
   title: "Update notification preferences",
   description: "Update one or more notification preference keys.",
   inputSchema: {
-    preferences: z16.record(z16.string().max(80), z16.any()).describe("Map of preference_key -> value. Keys: notifications, deadline_reminders, email_notifications, push_notifications.")
+    preferences: z17.record(z17.string().max(80), z17.any()).describe("Map of preference_key -> value. Keys: notifications, deadline_reminders, email_notifications, push_notifications.")
   },
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ preferences }, ctx) => {
@@ -2909,7 +3067,7 @@ var updateNotificationPreferencesTool = defineTool15({
 
 // src/lib/mcp/tools/sharing/index.ts
 import { defineTool as defineTool16 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z17 } from "npm:zod@^3.25.76";
+import { z as z18 } from "npm:zod@^3.25.76";
 var LINK_META = "id, demand_id, created_by, created_at, expires_at, is_active, auto_join_board";
 var AUTO_JOIN_ROLES = ["admin", "moderator"];
 var HOUR = 36e5;
@@ -2939,11 +3097,11 @@ var createDemandShareTokenTool = defineTool16({
   description: "Create a public link for a demand: anyone holding the link can read the demand WITHOUT signing in. Requires `confirm_public_access: true` and an explicit validity (`expires_in` or `expires_at`). Only one active link per demand: revoke the current one before issuing another. `auto_join_board` is off by default; turning it on lets signed-in team members who open the link join the board, and requires `confirm_auto_join: true` plus being board admin/coordinator or team admin. The link (`share_url`) is returned only in this response and cannot be read again.",
   inputSchema: {
     demand_id: zUuid,
-    confirm_public_access: z17.boolean().optional().describe("Must be true: the user confirmed that anyone with the link can read this demand without signing in."),
-    expires_in: z17.enum(["1h", "24h", "7d", "30d", "never"]).optional().describe('Validity of the link. Use "never" only when the user explicitly asked for a link that does not expire.'),
-    expires_at: z17.string().datetime({ offset: true }).optional().describe("Custom expiry (future instant). Alternative to expires_in."),
-    auto_join_board: z17.boolean().optional().describe("Default false. Lets team members who open the link join the board."),
-    confirm_auto_join: z17.boolean().optional().describe("Must be true to turn auto_join_board on.")
+    confirm_public_access: z18.boolean().optional().describe("Must be true: the user confirmed that anyone with the link can read this demand without signing in."),
+    expires_in: z18.enum(["1h", "24h", "7d", "30d", "never"]).optional().describe('Validity of the link. Use "never" only when the user explicitly asked for a link that does not expire.'),
+    expires_at: z18.string().datetime({ offset: true }).optional().describe("Custom expiry (future instant). Alternative to expires_in."),
+    auto_join_board: z18.boolean().optional().describe("Default false. Lets team members who open the link join the board."),
+    confirm_auto_join: z18.boolean().optional().describe("Must be true to turn auto_join_board on.")
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ demand_id, confirm_public_access, expires_in, expires_at, auto_join_board, confirm_auto_join }, ctx) => {
@@ -3063,7 +3221,7 @@ var revokeDemandShareTokenTool = defineTool16({
 
 // src/lib/mcp/tools/analytics/index.ts
 import { defineTool as defineTool17 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z18 } from "npm:zod@^3.25.76";
+import { z as z19 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/tools/analytics/deadlines.ts
 var DEFAULT_TIMEZONE = "America/Fortaleza";
@@ -3306,8 +3464,8 @@ async function readOperationalSnapshot(client, scope, timezone, windowDays) {
 }
 
 // src/lib/mcp/tools/analytics/index.ts
-var zIsoDate2 = z18.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use YYYY-MM-DD");
-var zTimezone = z18.string().min(1).max(64).optional();
+var zIsoDate2 = z19.string().regex(/^\d{4}-\d{2}-\d{2}$/, "use YYYY-MM-DD");
+var zTimezone = z19.string().min(1).max(64).optional();
 var invalidTimezone = (timezone) => err("VALIDATION", `Fuso hor\xE1rio desconhecido: ${timezone}. Use um nome IANA, por exemplo America/Fortaleza.`);
 var boardSummaryStatsTool = defineTool17({
   name: "board_summary_stats",
@@ -3365,7 +3523,7 @@ var overdueDemandsTool = defineTool17({
   inputSchema: {
     board_id: zUuid.optional(),
     team_id: zUuid.optional(),
-    limit: z18.number().int().min(1).max(200).optional(),
+    limit: z19.number().int().min(1).max(200).optional(),
     cursor: zPage().cursor,
     timezone: zTimezone
   },
@@ -3439,8 +3597,8 @@ var dueSoonDemandsTool = defineTool17({
   inputSchema: {
     board_id: zUuid.optional(),
     team_id: zUuid.optional(),
-    window_days: z18.number().int().min(1).max(60).optional(),
-    limit: z18.number().int().min(1).max(200).optional(),
+    window_days: z19.number().int().min(1).max(60).optional(),
+    limit: z19.number().int().min(1).max(200).optional(),
     cursor: zPage().cursor,
     timezone: zTimezone
   },
@@ -3496,7 +3654,7 @@ var getOperationalSnapshotTool = defineTool17({
   inputSchema: {
     board_id: zUuid.optional(),
     team_id: zUuid.optional(),
-    window_days: z18.number().int().min(1).max(60).optional(),
+    window_days: z19.number().int().min(1).max(60).optional(),
     timezone: zTimezone
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
@@ -3586,8 +3744,8 @@ var riskOfDelayTool = defineTool17({
   inputSchema: {
     board_id: zUuid.optional(),
     team_id: zUuid.optional(),
-    window_days: z18.number().int().min(1).max(60).optional(),
-    limit: z18.number().int().min(1).max(200).optional()
+    window_days: z19.number().int().min(1).max(60).optional(),
+    limit: z19.number().int().min(1).max(200).optional()
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, team_id, window_days, limit }, ctx) => {
@@ -3619,8 +3777,8 @@ var userProductivityStatsTool = defineTool17({
   description: "Deliveries and time invested by a user over a period.",
   inputSchema: {
     user_id: zUuid,
-    from: z18.string().datetime({ offset: true }),
-    to: z18.string().datetime({ offset: true })
+    from: z19.string().datetime({ offset: true }),
+    to: z19.string().datetime({ offset: true })
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ user_id, from, to }, ctx) => {
@@ -3761,7 +3919,7 @@ function withRestriction(tool) {
 }
 
 // src/lib/mcp/_shared/contract.ts
-import { z as z19 } from "npm:zod@^3.25.76";
+import { z as z20 } from "npm:zod@^3.25.76";
 function newRequestId() {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
@@ -3806,7 +3964,7 @@ function finalizeError(tool, result, requestId, contract) {
     request_id: requestId,
     partial: given.partial === true || code === "PARTIAL_RESULT"
   };
-  if (contract && !z19.object(contract.error).strict().safeParse(structured).success) {
+  if (contract && !z20.object(contract.error).strict().safeParse(structured).success) {
     dropped.push(...Object.keys(extras).filter((k) => !(k in base2)));
     structured = Object.fromEntries(Object.entries(structured).filter(([k]) => k in base2));
   }
@@ -3842,7 +4000,7 @@ function finalize(tool, contract, result, requestId) {
   }
   const out = { ...structured, meta: { request_id: requestId } };
   if (contract) {
-    const parsed = z19.object(contract.success.shape).strict().safeParse(out);
+    const parsed = z20.object(contract.success.shape).strict().safeParse(out);
     if (!parsed.success) {
       const where = parsed.error.issues.map((i) => `${i.path.join(".") || "(raiz)"}: ${i.code}`).join("; ");
       return internalError(tool, requestId, "A resposta saiu fora do contrato da ferramenta e foi retida. A opera\xE7\xE3o pode ter sido conclu\xEDda: consulte o estado atual antes de repetir.", `output contract violation: ${where}`, contract);
@@ -3867,43 +4025,50 @@ function withContract(tool, contract) {
 }
 
 // src/lib/mcp/contracts.ts
-import { z as z20 } from "npm:zod@^3.25.76";
-var record = z20.object({}).passthrough();
+import { z as z21 } from "npm:zod@^3.25.76";
+var record = z21.object({}).passthrough();
 var row = record.nullable();
-var rows = z20.array(record);
-var list = z20.array(z20.unknown());
-var str = z20.string();
-var nstr = z20.string().nullable();
-var num2 = z20.number();
-var bool = z20.boolean();
-var json = z20.unknown();
-var effect = z20.enum(["confirmed", "already_applied"]);
+var rows = z21.array(record);
+var list = z21.array(z21.unknown());
+var str = z21.string();
+var nstr = z21.string().nullable();
+var num2 = z21.number();
+var bool = z21.boolean();
+var json = z21.unknown();
+var effect = z21.enum(["confirmed", "already_applied"]);
+var idempotency = z21.object({
+  key: nstr,
+  protected: bool,
+  replayed: bool.describe("true when this result comes from an earlier call with the same key; nothing was written now."),
+  recorded_at: nstr,
+  expires_at: nstr
+}).describe("Idempotency state of this write.");
 var ENVELOPE_SHAPE = {
-  source: z20.literal("soma"),
+  source: z21.literal("soma"),
   generated_at: str,
   open_url: nstr,
-  warnings: z20.array(str),
+  warnings: z21.array(str),
   partial: bool.describe("true quando a resposta cobre s\xF3 parte do que foi pedido."),
-  meta: z20.object({ request_id: str }).describe("Identificador desta chamada, para suporte.")
+  meta: z21.object({ request_id: str }).describe("Identificador desta chamada, para suporte.")
 };
 var ERROR_SHAPE = {
-  success: z20.literal(false),
-  error_code: z20.enum(ERROR_CODES),
-  domain_code: z20.enum(ERROR_CODES),
+  success: z21.literal(false),
+  error_code: z21.enum(ERROR_CODES),
+  domain_code: z21.enum(ERROR_CODES),
   message: str.min(1),
   user_message: str.min(1),
   detail: nstr,
-  guidance: z20.array(str).min(1),
-  recovery_options: z20.array(str).min(1),
+  guidance: z21.array(str).min(1),
+  recovery_options: z21.array(str).min(1),
   hint: nstr,
   retryable: bool,
   request_id: str.min(1),
   partial: bool,
-  source: z20.literal("soma"),
+  source: z21.literal("soma"),
   generated_at: str
 };
 var ERROR_EXTRA_SHAPE = {
-  effect: z20.enum(["none", "partial", "unverified"]).optional(),
+  effect: z21.enum(["none", "partial", "unverified"]).optional(),
   attachment_id: str.optional(),
   failed_step: str.optional(),
   steps: record.optional(),
@@ -3921,7 +4086,7 @@ function publishedShape(contract) {
       out[key] = ok2;
       continue;
     }
-    const base2 = ok2 && ko ? z20.union([ok2, ko]) : ok2 ?? ko;
+    const base2 = ok2 && ko ? z21.union([ok2, ko]) : ok2 ?? ko;
     out[key] = base2.optional().describe(ok2 && ko ? "Sucesso e erro." : ok2 ? "Presente no sucesso." : "Presente no erro de neg\xF3cio (isError: true).");
   }
   return out;
@@ -3938,10 +4103,10 @@ var PAGE_SHAPE = {
 };
 var pageOf = (key, extra = {}) => make("p\xE1gina", { [key]: rows, ...PAGE_SHAPE, ...extra });
 var read = (shape) => make("leitura", shape);
-var created = (shape) => make("cria\xE7\xE3o", { success: z20.literal(true), operation: z20.literal("create"), ...shape });
-var updated = (shape) => make("altera\xE7\xE3o", { success: z20.literal(true), operation: z20.literal("update"), effect, ...shape });
-var deleted = (shape = {}) => make("exclus\xE3o", { success: z20.literal(true), operation: z20.literal("delete"), deleted_id: str, effect, ...shape });
-var action = (shape) => make("a\xE7\xE3o", { success: z20.literal(true), ...shape });
+var created = (shape) => make("cria\xE7\xE3o", { success: z21.literal(true), operation: z21.literal("create"), ...shape });
+var updated = (shape) => make("altera\xE7\xE3o", { success: z21.literal(true), operation: z21.literal("update"), effect, ...shape });
+var deleted = (shape = {}) => make("exclus\xE3o", { success: z21.literal(true), operation: z21.literal("delete"), deleted_id: str, effect, ...shape });
+var action = (shape) => make("a\xE7\xE3o", { success: z21.literal(true), ...shape });
 var summary = (shape) => make("resumo", shape);
 var unavailable = () => make("indispon\xEDvel", {}, { neverSucceeds: true });
 var OUTPUT_CONTRACTS = {
@@ -3973,7 +4138,7 @@ var OUTPUT_CONTRACTS = {
   list_demands: pageOf("demands"),
   search_demands: pageOf("demands"),
   get_demand: read({ demand: record, assignees: rows }),
-  create_demand: created({ effect, demand: record, assignees: list, responsible_user_id: str }),
+  create_demand: created({ effect, demand: record, assignees: list, responsible_user_id: str, idempotency }),
   update_demand: updated({ demand: record.optional(), deadline: record.optional() }),
   move_demand: updated({ demand: record }),
   assign_demand: updated({ assignee: record, previous_responsible_user_id: nstr, assignees: list }),
@@ -3981,8 +4146,8 @@ var OUTPUT_CONTRACTS = {
   remove_follower: deleted(),
   add_dependency: created({ dependency: row }),
   archive_demand: updated({ demand: record }),
-  delete_demand: deleted({ mode: z20.enum(["trash", "permanent"]), restorable_until: nstr }),
-  create_demand_with_subdemands: created({ result: json }),
+  delete_demand: deleted({ mode: z21.enum(["trash", "permanent"]), restorable_until: nstr }),
+  create_demand_with_subdemands: created({ result: record, idempotency }),
   reschedule_demand: updated({ result: record }),
   demand_deadline_history: read({
     demand: record,
@@ -3993,13 +4158,13 @@ var OUTPUT_CONTRACTS = {
   }),
   // ---- subtarefas
   list_subtasks: pageOf("subtasks"),
-  create_subtask: created({ subtask: row }),
+  create_subtask: created({ subtask: row, idempotency }),
   toggle_subtask: updated({ subtask: record }),
   update_subtask: updated({ subtask: record }),
   delete_subtask: deleted(),
   // ---- comentários
   list_comments: pageOf("comments"),
-  post_comment: created({ comment: row }),
+  post_comment: created({ comment: row, idempotency }),
   delete_comment: deleted(),
   // ---- anexos
   list_attachments: pageOf("attachments"),
@@ -4019,7 +4184,7 @@ var OUTPUT_CONTRACTS = {
   stop_demand_timer: updated({ stopped: list }),
   get_active_timer: read({ timer: row }),
   list_time_entries: pageOf("entries"),
-  log_time_entry: created({ entry: row }),
+  log_time_entry: created({ entry: row, idempotency }),
   // ---- serviços
   list_services: pageOf("services"),
   get_service: read({ service: record }),
@@ -4040,14 +4205,14 @@ var OUTPUT_CONTRACTS = {
   // ---- solicitações
   list_demand_requests: pageOf("requests"),
   get_demand_request: read({ request: record }),
-  create_demand_request: created({ request: row }),
+  create_demand_request: created({ request: row, idempotency }),
   respond_to_request: updated({
     request_id: str.describe("ID da solicita\xE7\xE3o respondida (n\xE3o \xE9 o identificador da chamada)."),
-    status: z20.enum(["approved", "rejected", "returned"]),
+    status: z21.enum(["approved", "rejected", "returned"]),
     demand_created: bool.optional(),
     request: record.optional(),
     parent_id: str.optional(),
-    subdemand_ids: z20.array(str).optional(),
+    subdemand_ids: z21.array(str).optional(),
     meeting: record.nullable().optional()
   }),
   // ---- modelos
@@ -4132,9 +4297,9 @@ var OUTPUT_CONTRACTS = {
     delivered_count: num2.int().nonnegative()
   }),
   // ---- diagnóstico
-  ping: read({ pong: z20.literal(true) }),
+  ping: read({ pong: z21.literal(true) }),
   get_server_version: read({ name: str, version: str, docs_url: str, protocol: str }),
-  list_capabilities: read({ domains: z20.array(str), features: record, envelope: record, error_codes: z20.array(str) })
+  list_capabilities: read({ domains: z21.array(str), features: record, envelope: record, error_codes: z21.array(str) })
 };
 function contractFor(name) {
   const success = OUTPUT_CONTRACTS[name];

@@ -1,4 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { idempotentWrite, unprotected, zIdempotencyKey, NO_KEY_WARNING } from "../../_shared/idempotency";
 import { openPage, zPage } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
@@ -30,14 +31,24 @@ export const listSubtasksTool = defineTool({
 export const createSubtaskTool = defineTool({
   name: "create_subtask",
   title: "Create subtask",
-  description: "Add a checklist item to a demand.",
-  inputSchema: { demand_id: zUuid, title: z.string().min(1).max(500) },
+  description: "Add a checklist item to a demand. Send `idempotency_key` so a retried call does not add the item twice.",
+  inputSchema: { demand_id: zUuid, title: z.string().min(1).max(500), idempotency_key: zIdempotencyKey },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ demand_id, title }, ctx) => {
+  handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_subtasks").insert({ demand_id, title }).select().maybeSingle();
+    const { demand_id, title, idempotency_key } = input;
+    const client = sb(ctx);
+    if (idempotency_key) {
+      const read = await client.from("demands").select("id, team_id").eq("id", demand_id).maybeSingle();
+      if (read.error) return fromPgError(read.error);
+      if (!read.data) return noEffect("a demanda");
+      const w = await idempotentWrite(client, { teamId: read.data.team_id, operation: "create_subtask", args: { row: { demand_id, title } }, key: idempotency_key, input });
+      if ("error" in w) return w.error;
+      return okCreated({ subtask: w.result.row ?? null, idempotency: w.idempotency });
+    }
+    const { data, error } = await client.from("demand_subtasks").insert({ demand_id, title }).select().maybeSingle();
     if (error) return fromPgError(error);
-    return okCreated({ subtask: data });
+    return okCreated({ subtask: data, idempotency: unprotected() }, { warnings: [NO_KEY_WARNING] });
   },
 });
 

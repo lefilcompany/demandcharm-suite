@@ -65,7 +65,7 @@ function fingerprint(value: unknown): string {
   }
   return h1.toString(36) + h2.toString(36);
 }
-function stable(value: unknown): string {
+export function stable(value: unknown): string {
   if (value === undefined) return "null";
   if (value === null || typeof value !== "object") return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;

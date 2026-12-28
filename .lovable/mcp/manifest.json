@@ -94,6 +94,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -110,6 +111,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -279,6 +281,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -295,6 +298,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -500,6 +504,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -516,6 +521,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -675,6 +681,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -691,6 +698,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -860,6 +868,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -876,6 +885,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -1095,6 +1105,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -1111,6 +1122,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -1330,6 +1342,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -1346,6 +1359,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -1516,6 +1530,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -1532,6 +1547,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -1710,6 +1726,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -1726,6 +1743,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -1948,6 +1966,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -1964,6 +1983,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -2133,6 +2153,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -2149,6 +2170,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -2344,6 +2366,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -2360,6 +2383,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -2573,6 +2597,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -2589,6 +2614,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -2744,6 +2770,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -2760,6 +2787,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -2981,6 +3009,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -2997,6 +3026,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -3195,6 +3225,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -3211,6 +3242,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -3429,6 +3461,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -3445,6 +3478,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -3643,6 +3677,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -3659,6 +3694,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -3829,6 +3865,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -3845,6 +3882,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -4064,6 +4102,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -4080,6 +4119,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -4279,6 +4319,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -4295,6 +4336,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -4537,6 +4579,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -4553,6 +4596,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -4788,6 +4832,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -4804,6 +4849,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -4980,6 +5026,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -4996,6 +5043,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -5081,7 +5129,7 @@
       {
         "name": "create_demand",
         "title": "Create demand",
-        "description": "Create a demand on a board together with its responsible and followers, in one database transaction: if any required link fails, nothing is created. `status_id` must be the status_id of an active stage of that board that your role can see (from list_board_statuses; not the board-stage link id); when omitted, the board entry stage is used. `responsible_user_id` and followers must be board members; when the responsible is omitted, the caller becomes the responsible. `aeiou_origin` is stored as sent.",
+        "description": "Create a demand on a board together with its responsible and followers, in one database transaction: if any required link fails, nothing is created. `status_id` must be the status_id of an active stage of that board that your role can see (from list_board_statuses; not the board-stage link id); when omitted, the board entry stage is used. `responsible_user_id` and followers must be board members; when the responsible is omitted, the caller becomes the responsible. `aeiou_origin` is stored as sent. Send `idempotency_key` so a retried call returns the same demand instead of creating another; `effect` is \"already_applied\" on a repeat.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -5169,6 +5217,11 @@
               ],
               "additionalProperties": false,
               "description": "Origem AEIOU: qual pilar do Marketing OS gerou a demanda."
+            },
+            "idempotency_key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{8,200}$",
+              "description": "Client-generated key for this write intent (e.g. a UUID, or <recommendation_id>:<action>). Repeating the call with the same key and the same content returns the first result without writing again; the same key with different content is refused. Kept for 7 days, per team, account and tool. Use a different key for each distinct action, even from the same AEIOU recommendation."
             }
           },
           "required": [
@@ -5274,6 +5327,36 @@
               "$ref": "#/properties/generated_at",
               "description": "Presente no sucesso."
             },
+            "idempotency": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "$ref": "#/properties/open_url"
+                },
+                "protected": {
+                  "type": "boolean"
+                },
+                "replayed": {
+                  "type": "boolean",
+                  "description": "true when this result comes from an earlier call with the same key; nothing was written now."
+                },
+                "recorded_at": {
+                  "$ref": "#/properties/open_url"
+                },
+                "expires_at": {
+                  "$ref": "#/properties/open_url"
+                }
+              },
+              "required": [
+                "key",
+                "protected",
+                "replayed",
+                "recorded_at",
+                "expires_at"
+              ],
+              "additionalProperties": false,
+              "description": "Presente no sucesso."
+            },
             "error_code": {
               "type": "string",
               "enum": [
@@ -5286,6 +5369,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -5302,6 +5386,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -5341,7 +5426,7 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "retryable": {
-              "type": "boolean",
+              "$ref": "#/properties/idempotency/properties/protected",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "request_id": {
@@ -5545,6 +5630,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -5561,6 +5647,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -5760,6 +5847,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -5776,6 +5864,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -5984,6 +6073,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -6000,6 +6090,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -6179,6 +6270,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -6195,6 +6287,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -6402,6 +6495,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -6418,6 +6512,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -6599,6 +6694,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -6615,6 +6711,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -6820,6 +6917,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -6836,6 +6934,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -7059,6 +7158,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -7075,6 +7175,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -7153,7 +7254,7 @@
       {
         "name": "create_demand_with_subdemands",
         "title": "Create demand with subdemands",
-        "description": "Atomically create a parent demand and its subdemands (and optional dependencies) using the SoMA+ RPC.",
+        "description": "Atomically create a parent demand and its subdemands (and optional dependencies) using the SoMA+ RPC. `status_id` must be the status_id of an active stage of the board; when omitted, the board entry stage is used (subdemands start there too). `aeiou_origin` is stored on the parent and on every subdemand. Send `idempotency_key` so a retried call returns the same parent_id and subdemand_ids instead of creating the set again. Dependency indexes are 1-based positions in `subdemands`.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,
@@ -7256,6 +7357,47 @@
                 "additionalProperties": false
               },
               "maxItems": 100
+            },
+            "aeiou_origin": {
+              "type": "object",
+              "properties": {
+                "pillar": {
+                  "type": "string",
+                  "enum": [
+                    "A",
+                    "E",
+                    "I",
+                    "O",
+                    "U"
+                  ]
+                },
+                "source_tool": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "source_ref": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "recommendation_id": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "marketing_os_project_id": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "pillar"
+              ],
+              "additionalProperties": false,
+              "description": "Origem AEIOU: qual pilar do Marketing OS gerou a demanda."
+            },
+            "idempotency_key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{8,200}$",
+              "description": "Client-generated key for this write intent (e.g. a UUID, or <recommendation_id>:<action>). Repeating the call with the same key and the same content returns the first result without writing again; the same key with different content is refused. Kept for 7 days, per team, account and tool. Use a different key for each distinct action, even from the same AEIOU recommendation."
             }
           },
           "required": [
@@ -7319,6 +7461,39 @@
               "description": "Presente no sucesso."
             },
             "result": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Presente no sucesso."
+            },
+            "idempotency": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "$ref": "#/properties/open_url"
+                },
+                "protected": {
+                  "type": "boolean"
+                },
+                "replayed": {
+                  "type": "boolean",
+                  "description": "true when this result comes from an earlier call with the same key; nothing was written now."
+                },
+                "recorded_at": {
+                  "$ref": "#/properties/open_url"
+                },
+                "expires_at": {
+                  "$ref": "#/properties/open_url"
+                }
+              },
+              "required": [
+                "key",
+                "protected",
+                "replayed",
+                "recorded_at",
+                "expires_at"
+              ],
+              "additionalProperties": false,
               "description": "Presente no sucesso."
             },
             "error_code": {
@@ -7333,6 +7508,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -7349,6 +7525,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -7388,7 +7565,7 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "retryable": {
-              "type": "boolean",
+              "$ref": "#/properties/idempotency/properties/protected",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "request_id": {
@@ -7414,13 +7591,11 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "steps": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": true,
+              "$ref": "#/properties/result",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "resume": {
-              "$ref": "#/properties/steps",
+              "$ref": "#/properties/result",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -7567,6 +7742,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -7583,6 +7759,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -7763,6 +7940,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -7779,6 +7957,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -7998,6 +8177,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -8014,6 +8194,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -8099,7 +8280,7 @@
       {
         "name": "create_subtask",
         "title": "Create subtask",
-        "description": "Add a checklist item to a demand.",
+        "description": "Add a checklist item to a demand. Send `idempotency_key` so a retried call does not add the item twice.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,
@@ -8116,6 +8297,11 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 500
+            },
+            "idempotency_key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{8,200}$",
+              "description": "Client-generated key for this write intent (e.g. a UUID, or <recommendation_id>:<action>). Repeating the call with the same key and the same content returns the first result without writing again; the same key with different content is refused. Kept for 7 days, per team, account and tool. Use a different key for each distinct action, even from the same AEIOU recommendation."
             }
           },
           "required": [
@@ -8192,6 +8378,36 @@
               ],
               "description": "Presente no sucesso."
             },
+            "idempotency": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "$ref": "#/properties/open_url"
+                },
+                "protected": {
+                  "type": "boolean"
+                },
+                "replayed": {
+                  "type": "boolean",
+                  "description": "true when this result comes from an earlier call with the same key; nothing was written now."
+                },
+                "recorded_at": {
+                  "$ref": "#/properties/open_url"
+                },
+                "expires_at": {
+                  "$ref": "#/properties/open_url"
+                }
+              },
+              "required": [
+                "key",
+                "protected",
+                "replayed",
+                "recorded_at",
+                "expires_at"
+              ],
+              "additionalProperties": false,
+              "description": "Presente no sucesso."
+            },
             "error_code": {
               "type": "string",
               "enum": [
@@ -8204,6 +8420,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -8220,6 +8437,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -8259,7 +8477,7 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "retryable": {
-              "type": "boolean",
+              "$ref": "#/properties/idempotency/properties/protected",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "request_id": {
@@ -8428,6 +8646,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -8444,6 +8663,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -8645,6 +8865,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -8661,6 +8882,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -8855,6 +9077,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -8871,6 +9094,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -9091,6 +9315,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -9107,6 +9332,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -9192,7 +9418,7 @@
       {
         "name": "post_comment",
         "title": "Post comment",
-        "description": "Publish a comment on a demand. Use `internal: true` for internal channel.",
+        "description": "Publish a comment on a demand. Use `internal: true` for internal channel. Send `idempotency_key` so a retried call does not post the comment twice.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,
@@ -9213,6 +9439,11 @@
             "internal": {
               "type": "boolean",
               "description": "If true, restricts to internal channel."
+            },
+            "idempotency_key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{8,200}$",
+              "description": "Client-generated key for this write intent (e.g. a UUID, or <recommendation_id>:<action>). Repeating the call with the same key and the same content returns the first result without writing again; the same key with different content is refused. Kept for 7 days, per team, account and tool. Use a different key for each distinct action, even from the same AEIOU recommendation."
             }
           },
           "required": [
@@ -9289,6 +9520,36 @@
               ],
               "description": "Presente no sucesso."
             },
+            "idempotency": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "$ref": "#/properties/open_url"
+                },
+                "protected": {
+                  "type": "boolean"
+                },
+                "replayed": {
+                  "type": "boolean",
+                  "description": "true when this result comes from an earlier call with the same key; nothing was written now."
+                },
+                "recorded_at": {
+                  "$ref": "#/properties/open_url"
+                },
+                "expires_at": {
+                  "$ref": "#/properties/open_url"
+                }
+              },
+              "required": [
+                "key",
+                "protected",
+                "replayed",
+                "recorded_at",
+                "expires_at"
+              ],
+              "additionalProperties": false,
+              "description": "Presente no sucesso."
+            },
             "error_code": {
               "type": "string",
               "enum": [
@@ -9301,6 +9562,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -9317,6 +9579,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -9356,7 +9619,7 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "retryable": {
-              "type": "boolean",
+              "$ref": "#/properties/idempotency/properties/protected",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "request_id": {
@@ -9520,6 +9783,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -9536,6 +9800,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -9748,6 +10013,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -9764,6 +10030,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -9944,6 +10211,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -9960,6 +10228,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -10193,6 +10462,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -10209,6 +10479,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -10404,6 +10675,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -10420,6 +10692,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -10621,6 +10894,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -10637,6 +10911,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -10826,6 +11101,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -10842,6 +11118,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -11042,6 +11319,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -11058,6 +11336,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -11218,6 +11497,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -11234,6 +11514,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -11460,6 +11741,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -11476,6 +11758,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -11561,7 +11844,7 @@
       {
         "name": "log_time_entry",
         "title": "Log manual time entry",
-        "description": "Record a completed time entry manually (started_at/ended_at).",
+        "description": "Record a completed time entry manually (started_at/ended_at). Send `idempotency_key` so a retried call does not log the time twice.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,
@@ -11580,6 +11863,11 @@
             },
             "ended_at": {
               "$ref": "#/properties/started_at"
+            },
+            "idempotency_key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{8,200}$",
+              "description": "Client-generated key for this write intent (e.g. a UUID, or <recommendation_id>:<action>). Repeating the call with the same key and the same content returns the first result without writing again; the same key with different content is refused. Kept for 7 days, per team, account and tool. Use a different key for each distinct action, even from the same AEIOU recommendation."
             }
           },
           "required": [
@@ -11657,6 +11945,36 @@
               ],
               "description": "Presente no sucesso."
             },
+            "idempotency": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "$ref": "#/properties/open_url"
+                },
+                "protected": {
+                  "type": "boolean"
+                },
+                "replayed": {
+                  "type": "boolean",
+                  "description": "true when this result comes from an earlier call with the same key; nothing was written now."
+                },
+                "recorded_at": {
+                  "$ref": "#/properties/open_url"
+                },
+                "expires_at": {
+                  "$ref": "#/properties/open_url"
+                }
+              },
+              "required": [
+                "key",
+                "protected",
+                "replayed",
+                "recorded_at",
+                "expires_at"
+              ],
+              "additionalProperties": false,
+              "description": "Presente no sucesso."
+            },
             "error_code": {
               "type": "string",
               "enum": [
@@ -11669,6 +11987,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -11685,6 +12004,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -11724,7 +12044,7 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "retryable": {
-              "type": "boolean",
+              "$ref": "#/properties/idempotency/properties/protected",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "request_id": {
@@ -11922,6 +12242,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -11938,6 +12259,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -12107,6 +12429,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -12123,6 +12446,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -12308,6 +12632,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -12324,6 +12649,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -12506,6 +12832,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -12522,6 +12849,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -12687,6 +13015,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -12703,6 +13032,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -12927,6 +13257,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -12943,6 +13274,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -13112,6 +13444,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -13128,6 +13461,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -13336,6 +13670,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -13352,6 +13687,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -13576,6 +13912,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -13592,6 +13929,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -13788,6 +14126,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -13804,6 +14143,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -14022,6 +14362,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -14038,6 +14379,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -14207,6 +14549,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -14223,6 +14566,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -14417,6 +14761,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -14433,6 +14778,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -14621,6 +14967,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -14637,6 +14984,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -14873,6 +15221,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -14889,6 +15238,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -15058,6 +15408,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -15074,6 +15425,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -15159,7 +15511,7 @@
       {
         "name": "create_demand_request",
         "title": "Create demand request",
-        "description": "Create a solicitation. Use when the user is a requester or shouldn't create a demand directly.",
+        "description": "Create a solicitation. Use when the user is a requester or shouldn't create a demand directly. Send `idempotency_key` so a retried call does not create the request twice.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,
@@ -15195,6 +15547,11 @@
                 "high",
                 "urgent"
               ]
+            },
+            "idempotency_key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{8,200}$",
+              "description": "Client-generated key for this write intent (e.g. a UUID, or <recommendation_id>:<action>). Repeating the call with the same key and the same content returns the first result without writing again; the same key with different content is refused. Kept for 7 days, per team, account and tool. Use a different key for each distinct action, even from the same AEIOU recommendation."
             }
           },
           "required": [
@@ -15271,6 +15628,36 @@
               ],
               "description": "Presente no sucesso."
             },
+            "idempotency": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "$ref": "#/properties/open_url"
+                },
+                "protected": {
+                  "type": "boolean"
+                },
+                "replayed": {
+                  "type": "boolean",
+                  "description": "true when this result comes from an earlier call with the same key; nothing was written now."
+                },
+                "recorded_at": {
+                  "$ref": "#/properties/open_url"
+                },
+                "expires_at": {
+                  "$ref": "#/properties/open_url"
+                }
+              },
+              "required": [
+                "key",
+                "protected",
+                "replayed",
+                "recorded_at",
+                "expires_at"
+              ],
+              "additionalProperties": false,
+              "description": "Presente no sucesso."
+            },
             "error_code": {
               "type": "string",
               "enum": [
@@ -15283,6 +15670,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -15299,6 +15687,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -15338,7 +15727,7 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "retryable": {
-              "type": "boolean",
+              "$ref": "#/properties/idempotency/properties/protected",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "request_id": {
@@ -15582,6 +15971,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -15598,6 +15988,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -15814,6 +16205,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -15830,6 +16222,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -15999,6 +16392,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -16015,6 +16409,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -16231,6 +16626,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -16247,6 +16643,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -16484,6 +16881,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -16500,6 +16898,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -16694,6 +17093,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -16710,6 +17110,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -16933,6 +17334,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -16949,6 +17351,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -17118,6 +17521,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -17134,6 +17538,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -17389,6 +17794,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -17405,6 +17811,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -17678,6 +18085,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -17694,6 +18102,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -17889,6 +18298,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -17905,6 +18315,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -18100,6 +18511,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -18116,6 +18528,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -18310,6 +18723,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -18326,6 +18740,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -18542,6 +18957,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -18558,6 +18974,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -18762,6 +19179,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -18778,6 +19196,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -18931,6 +19350,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -18947,6 +19367,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -19109,6 +19530,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -19125,6 +19547,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -19304,6 +19727,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -19320,6 +19744,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -19556,6 +19981,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -19572,6 +19998,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -19782,6 +20209,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -19798,6 +20226,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -20001,6 +20430,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -20017,6 +20447,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -20223,6 +20654,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -20239,6 +20671,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -20472,6 +20905,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -20488,6 +20922,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -20720,6 +21155,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -20736,6 +21172,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -20995,6 +21432,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -21011,6 +21449,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -21198,6 +21637,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -21214,6 +21654,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -21410,6 +21851,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -21426,6 +21868,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -21585,6 +22028,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -21601,6 +22045,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -21773,6 +22218,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -21789,6 +22235,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -21969,6 +22416,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."
@@ -21985,6 +22433,7 @@
                 "TIMEOUT",
                 "PARTIAL_RESULT",
                 "UNSUPPORTED",
+                "CONFLICT",
                 "INTERNAL_ERROR"
               ],
               "description": "Presente no erro de negócio (isError: true)."

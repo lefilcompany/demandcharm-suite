@@ -61,6 +61,7 @@ export type ErrorCode =
   | "TIMEOUT"
   | "PARTIAL_RESULT"
   | "UNSUPPORTED"
+  | "CONFLICT"
   | "INTERNAL_ERROR";
 
 const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
@@ -73,6 +74,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   TIMEOUT: "A resposta demorou mais que o esperado.",
   PARTIAL_RESULT: "Parte das ações foi concluída.",
   UNSUPPORTED: "Esta operação ainda não está disponível pelo MCP.",
+  CONFLICT: "O pedido conflita com uma gravação anterior.",
   INTERNAL_ERROR: "O SoMA+ encontrou uma falha inesperada ao montar a resposta.",
 };
 
@@ -86,6 +88,7 @@ const DEFAULT_RECOVERY: Record<ErrorCode, string[]> = {
   TIMEOUT: ["Consultar o resultado antes de repetir"],
   PARTIAL_RESULT: ["Retomar apenas as ações que falharam"],
   UNSUPPORTED: ["Usar a interface do SoMA+"],
+  CONFLICT: ["Usar uma idempotency_key nova para uma ação diferente"],
   INTERNAL_ERROR: ["Consultar o estado atual antes de repetir", "Informar o request_id ao suporte do SoMA+"],
 };
 
