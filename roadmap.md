@@ -1,6 +1,12 @@
 # Roadmap
 
 
+
+## MCP-11 — aprovação de solicitações pelo fluxo da aplicação (28/12/2026)
+- [x] `respond_to_request`: aprova pela função do aplicativo, só confirma com a demanda criada, confere reunião, repetição devolve a mesma demanda; rejeitar/devolver com motivo e efeito conferido; fora da trava. 22 testes novos.
+- [ ] Aguardando publicação autorizada: repetir no servidor publicado com OAuth de teste.
+- [ ] Aguardando conta de teste com Google Calendar conectado: exercitar o registro e o envio da reunião após aprovação pelo MCP.
+
 ## MCP-10 — prazo original e edição de demandas (28/12/2026)
 - [x] `update_demand`: regra de prazo única, recusa antes de qualquer gravação, efeito conferido, fora da trava; `reschedule_demand` lê a demanda com as políticas da conta. 23 testes novos, E02 passa.
 - [ ] Aguardando publicação autorizada: repetir no servidor publicado com OAuth de teste (edição mista recusada, mudança justificada com um evento, solicitante sem acesso).

@@ -7,10 +7,10 @@ const tool = (name: string) => ({
 });
 
 describe("trava reversível dos fluxos P0 do MCP", () => {
-  it("restringe por padrão as escritas P0 ainda não corrigidas (delete_demand saiu na MCP-08 e update_demand na MCP-10)", () => {
+  it("restringe por padrão as escritas P0 ainda não corrigidas (saíram: delete_demand na MCP-08, update_demand na MCP-10, respond_to_request na MCP-11)", () => {
     expect([...activeRestrictions(undefined)].sort()).toEqual([
       "archive_board", "assign_demand", "create_demand", "create_demand_share_token",
-      "delete_attachment", "respond_to_request",
+      "delete_attachment",
     ]);
   });
 
@@ -29,15 +29,15 @@ describe("trava reversível dos fluxos P0 do MCP", () => {
   });
 
   it("liberação é por nome; erro de digitação não libera nada", () => {
-    expect(activeRestrictions("delete_attachment , respond_to_request").has("delete_attachment")).toBe(false);
+    expect(activeRestrictions("delete_attachment , create_demand_share_token").has("delete_attachment")).toBe(false);
     expect(activeRestrictions("delete_attachment").has("create_demand")).toBe(true);
     expect(activeRestrictions("delete_atachment").size).toBe(Object.keys(RESTRICTED_TOOLS).length);
     expect(activeRestrictions("all").size).toBe(0);
   });
 
   it("a liberação pelo ambiente restaura a rota sem alterar código", async () => {
-    const t = tool("respond_to_request");
-    vi.stubEnv(RELEASE_ENV, "respond_to_request");
+    const t = tool("create_demand_share_token");
+    vi.stubEnv(RELEASE_ENV, "create_demand_share_token");
     try {
       await withRestriction(t).handler({}, {});
       expect(t.handler).toHaveBeenCalledOnce();

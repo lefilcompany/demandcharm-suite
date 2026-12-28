@@ -1744,6 +1744,84 @@ var linkDemandToProjectTool = defineTool11({
 // src/lib/mcp/tools/requests/index.ts
 import { defineTool as defineTool12 } from "npm:@lovable.dev/mcp-js@0.22.2";
 import { z as z13 } from "npm:zod@^3.25.76";
+
+// src/lib/meetingUtils.ts
+var DEFAULT_MEETING_TIMEZONE = "America/Recife";
+var emptyMeetingForm = () => ({
+  time: "10:00",
+  duration: "60",
+  customMinutes: 60,
+  createGoogleMeet: true
+});
+function meetingDurationMinutes(value) {
+  if (value.duration === "custom") return Math.max(5, Math.round(value.customMinutes || 0));
+  return Number(value.duration) || 60;
+}
+function timezoneOffsetMinutes(date, timeZone) {
+  const dtf = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  });
+  const parts = Object.fromEntries(dtf.formatToParts(date).map((p) => [p.type, p.value]));
+  const asUtc = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    Number(parts.hour === "24" ? "0" : parts.hour),
+    Number(parts.minute),
+    Number(parts.second)
+  );
+  return (asUtc - date.getTime()) / 6e4;
+}
+function zonedWallTimeToInstant(dateStr, timeStr, timeZone) {
+  const [y, m, d] = dateStr.substring(0, 10).split("-").map(Number);
+  const [hh, mm] = (timeStr || "00:00").split(":").map(Number);
+  const naiveUtc = Date.UTC(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0);
+  let offset = timezoneOffsetMinutes(new Date(naiveUtc), timeZone);
+  let instant = new Date(naiveUtc - offset * 6e4);
+  offset = timezoneOffsetMinutes(instant, timeZone);
+  instant = new Date(naiveUtc - offset * 6e4);
+  return instant;
+}
+function buildMeetingRange(dueDate, value, timeZone) {
+  const start = zonedWallTimeToInstant(dueDate, value.time, timeZone);
+  const end = new Date(start.getTime() + meetingDurationMinutes(value) * 6e4);
+  return { starts_at: start.toISOString(), ends_at: end.toISOString() };
+}
+
+// src/lib/mcp/tools/requests/index.ts
+var MIN_REASON2 = 3;
+var APPROVER_ROLES = ["admin", "moderator"];
+var STATUS_LABEL = { pending: "pendente", approved: "aprovada", rejected: "rejeitada", returned: "devolvida" };
+var UNCHANGED = "A solicita\xE7\xE3o continua como estava e nenhuma demanda foi criada.";
+function approvalError(e) {
+  const message = (e.message ?? "Erro no banco").replace(/\.$/, "");
+  const detail = `${message}. ${UNCHANGED}`;
+  if (/n[ãa]o encontrada/i.test(message)) return noEffect("a solicita\xE7\xE3o");
+  if (/permiss[ãa]o/i.test(message)) return err("PERMISSION_DENIED", detail);
+  if (/j[áa] aprovada/i.test(message)) {
+    return err("VALIDATION", "Esta solicita\xE7\xE3o consta como aprovada, mas sem demanda vinculada. Nada foi criado agora; confira a solicita\xE7\xE3o no SoMA+.");
+  }
+  if (e.code === "P0001" || /pendentes|sem quadro|status padr[ãa]o/i.test(message)) return err("VALIDATION", detail);
+  const base2 = fromPgError(e);
+  return err(base2.structuredContent.error_code, detail);
+}
+async function isApprover(client, userId, request) {
+  if (request.board_id) {
+    const { data: data2, error: error2 } = await client.from("board_members").select("role").eq("board_id", request.board_id).eq("user_id", userId);
+    if (error2) return { error: error2 };
+    if ((data2 ?? []).some((m) => APPROVER_ROLES.includes(m.role))) return true;
+  }
+  const { data, error } = await client.from("team_members").select("role").eq("team_id", request.team_id).eq("user_id", userId);
+  if (error) return { error };
+  return (data ?? []).some((m) => APPROVER_ROLES.includes(m.role));
+}
 var listDemandRequestsTool = defineTool12({
   name: "list_demand_requests",
   title: "List demand requests",
@@ -1803,28 +1881,149 @@ var createDemandRequestTool = defineTool12({
 var respondToRequestTool = defineTool12({
   name: "respond_to_request",
   title: "Respond to demand request",
-  description: "Approve, reject or return a demand request for adjustment.",
+  description: 'Approve, reject or return a demand request, following the same flow as the SoMA+ app. approve: requires `responsible_user_id` (board member) and creates the demand, its sub-demands and attachments in one database transaction; it is only confirmed with the created demand id (`parent_id`). Repeating it returns the same `parent_id` and sub-demands (`effect: "already_applied"`). Meeting requests also require `due_date` (the meeting day) and the requester\'s Google Calendar to be connected. reject/return: require `reason` and never create a demand.',
   inputSchema: {
     request_id: zUuid,
     action: z13.enum(["approve", "reject", "return"]),
-    reason: z13.string().max(2e3).optional().describe("Required for reject/return.")
+    reason: z13.string().max(2e3).optional().describe("Required for reject/return (3+ characters)."),
+    due_date: zIsoDate.optional().describe("approve: deadline of the created demand. Required for meeting requests (meeting day)."),
+    responsible_user_id: zUuid.optional().describe("approve: primary responsible of the created demand. Required to approve."),
+    follower_user_ids: z13.array(zUuid).max(20).optional().describe("approve: other assignees (followers).")
   },
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
-  handler: async ({ request_id, action, reason }, ctx) => {
+  handler: async ({ request_id, action, reason, due_date, responsible_user_id, follower_user_ids }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    if ((action === "reject" || action === "return") && !reason)
-      return err("VALIDATION", "Reason is required for reject/return");
-    const status = action === "approve" ? "approved" : action === "reject" ? "rejected" : "returned";
-    const patch = {
-      status,
-      responded_by: ctx.getUserId(),
-      responded_at: (/* @__PURE__ */ new Date()).toISOString()
-    };
-    if (reason) patch.rejection_reason = reason;
-    const { data, error } = await sb(ctx).from("demand_requests").update(patch).eq("id", request_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okUpdated({ request: data }, { open_url: urls.request(request_id) });
+    const userId = ctx.getUserId();
+    const text = (reason ?? "").trim();
+    if (action !== "approve" && text.length < MIN_REASON2) {
+      return err("VALIDATION", `Rejeitar e devolver exigem justificativa: informe reason (m\xEDnimo de ${MIN_REASON2} caracteres). Nada foi alterado.`);
+    }
+    const client = sb(ctx);
+    const read = await client.from("demand_requests").select("*").eq("id", request_id).maybeSingle();
+    if (read.error) return fromPgError(read.error);
+    const request = read.data;
+    if (!request) return noEffect("a solicita\xE7\xE3o");
+    const current = STATUS_LABEL[request.status] ?? request.status;
+    if (action !== "approve") {
+      const status = action === "reject" ? "rejected" : "returned";
+      const verb = action === "reject" ? "rejeitadas" : "devolvidas";
+      const extras = { open_url: urls.request(request_id) };
+      if (request.status === status) {
+        return okUpdated({ effect: "already_applied", request_id, status, demand_created: false, request }, extras);
+      }
+      if (request.status !== "pending") {
+        return err("VALIDATION", `S\xF3 solicita\xE7\xF5es pendentes podem ser ${verb}; esta est\xE1 ${current}. Nada foi alterado.`);
+      }
+      if (request.created_by === userId) {
+        const approver = await isApprover(client, userId, request);
+        if (typeof approver === "object") return fromPgError(approver.error);
+        if (!approver) return err("PERMISSION_DENIED", "S\xF3 aprovadores do quadro respondem a uma solicita\xE7\xE3o. Nada foi alterado.");
+      }
+      const { data, error } = await client.from("demand_requests").update({ status, rejection_reason: text, responded_by: userId, responded_at: (/* @__PURE__ */ new Date()).toISOString() }).eq("id", request_id).eq("status", "pending").select().maybeSingle();
+      if (error) return fromPgError(error);
+      const updated = affectedRow(data);
+      if (!updated) return noEffect("a solicita\xE7\xE3o");
+      return okUpdated({ request_id, status, demand_created: false, request: updated }, extras);
+    }
+    const plan = request.meeting_plan;
+    const assignees = [...new Set([responsible_user_id, ...follower_user_ids ?? []].filter(Boolean))];
+    if (request.status !== "approved") {
+      if (request.status !== "pending") {
+        return err("VALIDATION", `Apenas solicita\xE7\xF5es pendentes podem ser aprovadas; esta est\xE1 ${current}. ${UNCHANGED}`, {
+          recovery: ["Aguardar o solicitante reenviar a solicita\xE7\xE3o"]
+        });
+      }
+      if (!request.board_id) return err("VALIDATION", `Solicita\xE7\xE3o sem quadro vinculado n\xE3o pode ser aprovada. ${UNCHANGED}`);
+      if (!responsible_user_id) {
+        return err("VALIDATION", `Informe responsible_user_id: toda demanda precisa de um respons\xE1vel. ${UNCHANGED}`, {
+          recovery: ["Consultar list_board_members e repetir com responsible_user_id"]
+        });
+      }
+      const members = await client.from("board_members").select("user_id").eq("board_id", request.board_id).in("user_id", assignees);
+      if (members.error) return fromPgError(members.error);
+      const found = new Set((members.data ?? []).map((m) => m.user_id));
+      if (assignees.some((id) => !found.has(id))) {
+        return err("VALIDATION", `Respons\xE1vel e acompanhantes precisam participar do quadro da solicita\xE7\xE3o. ${UNCHANGED}`, {
+          recovery: ["Consultar list_board_members", "Adicionar a pessoa ao quadro antes de aprovar"]
+        });
+      }
+      if (plan) {
+        if (!due_date) {
+          return err("VALIDATION", `Esta solicita\xE7\xE3o \xE9 de reuni\xE3o: informe due_date com o dia da reuni\xE3o (o hor\xE1rio j\xE1 est\xE1 na solicita\xE7\xE3o). ${UNCHANGED}`);
+        }
+        const readiness = await client.rpc("get_request_meeting_readiness", { p_request_id: request_id });
+        if (readiness.error) return approvalError(readiness.error);
+        const ready = readiness.data;
+        if (!ready) {
+          return err("PERMISSION_DENIED", `N\xE3o foi poss\xEDvel conferir os requisitos da reuni\xE3o: s\xF3 administradores e coordenadores do quadro aprovam solicita\xE7\xF5es de reuni\xE3o. ${UNCHANGED}`);
+        }
+        if (!ready.organizer_connected) {
+          return err("VALIDATION", `O solicitante precisa conectar o Google Calendar antes da aprova\xE7\xE3o, porque a reuni\xE3o \xE9 criada na agenda dele. ${UNCHANGED}`, {
+            recovery: ["Pedir ao solicitante para conectar o Google Calendar no perfil do SoMA+ e repetir a aprova\xE7\xE3o", "Devolver a solicita\xE7\xE3o com a orienta\xE7\xE3o (action: return)"]
+          });
+        }
+      }
+    }
+    const approved = await client.rpc("approve_demand_request", {
+      p_request_id: request_id,
+      p_assignee_ids: assignees,
+      p_due_date: due_date ?? null
+    });
+    if (approved.error) return approvalError(approved.error);
+    const result = approved.data;
+    if (!result?.parent_id) {
+      return err("DB_ERROR", "A aprova\xE7\xE3o n\xE3o retornou a demanda criada. Confira a solicita\xE7\xE3o antes de repetir.");
+    }
+    const parentId = result.parent_id;
+    const repeated = result.already_approved === true;
+    const warnings = [];
+    let subdemandIds = result.subdemand_ids ?? [];
+    if (repeated) {
+      const subs = await client.from("demands").select("id").eq("parent_demand_id", parentId).order("created_at", { ascending: true });
+      if (subs.error) warnings.push("As subdemandas n\xE3o puderam ser lidas agora.");
+      else subdemandIds = (subs.data ?? []).map((d) => d.id);
+    }
+    let meeting = null;
+    if (plan) {
+      const existing = await client.from("demand_meetings").select("id, starts_at, ends_at, timezone, sync_status").eq("demand_id", parentId).maybeSingle();
+      const found = existing.data;
+      if (found) {
+        meeting = { scheduled: true, meeting_id: found.id, starts_at: found.starts_at, ends_at: found.ends_at, timezone: found.timezone, calendar_sync: found.sync_status };
+      } else if (existing.error || !due_date) {
+        meeting = { scheduled: false };
+        warnings.push(existing.error ? "A demanda foi criada, mas a reuni\xE3o n\xE3o p\xF4de ser conferida agora. Repita a chamada para conferir." : "A demanda existe, mas a reuni\xE3o ainda n\xE3o foi registrada. Repita a chamada com due_date (dia da reuni\xE3o).");
+      } else {
+        const timezone = plan.timezone || DEFAULT_MEETING_TIMEZONE;
+        const range = buildMeetingRange(due_date, { ...emptyMeetingForm(), ...plan }, timezone);
+        const saved = await client.rpc("upsert_demand_meeting", {
+          p_demand_id: parentId,
+          p_starts_at: range.starts_at,
+          p_ends_at: range.ends_at,
+          p_timezone: timezone,
+          p_create_google_meet: plan.createGoogleMeet ?? true
+        });
+        if (saved.error || !saved.data) {
+          meeting = { scheduled: false };
+          warnings.push("A demanda foi criada, mas a reuni\xE3o n\xE3o foi registrada. Repita a mesma chamada: ela n\xE3o cria outra demanda e completa a reuni\xE3o.");
+        } else {
+          meeting = { scheduled: true, meeting_id: saved.data, starts_at: range.starts_at, ends_at: range.ends_at, timezone, calendar_sync: "pending" };
+        }
+      }
+      if (meeting.scheduled && meeting.calendar_sync === "pending") {
+        warnings.push("A reuni\xE3o est\xE1 registrada, mas ainda n\xE3o foi enviada ao Google Calendar: abra a demanda no SoMA+ e use o bot\xE3o Tentar novamente na reuni\xE3o.");
+      }
+    }
+    const after = await client.from("demand_requests").select("*").eq("id", request_id).maybeSingle();
+    return okUpdated({
+      effect: repeated ? "already_applied" : "confirmed",
+      request_id,
+      status: "approved",
+      parent_id: parentId,
+      subdemand_ids: subdemandIds,
+      meeting,
+      ...after.data ? { request: after.data } : {}
+    }, { open_url: urls.demand(parentId), warnings });
   }
 });
 
@@ -2816,7 +3015,6 @@ var RESTRICTED_TOOLS = {
   archive_board: { issue: "MCP-03", reason: "O produto n\xE3o possui arquivamento de quadros; a escrita permanece indispon\xEDvel e nenhum dado deve ser alterado." },
   create_demand: { issue: "MCP-09", reason: "A cria\xE7\xE3o em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." },
   assign_demand: { issue: "MCP-09", reason: "A troca em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." },
-  respond_to_request: { issue: "MCP-11", reason: "A aprova\xE7\xE3o ainda n\xE3o segue o fluxo da aplica\xE7\xE3o e pode aprovar sem criar a demanda." },
   create_demand_share_token: { issue: "MCP-12", reason: "A cria\xE7\xE3o de links p\xFAblicos ainda n\xE3o foi validada (token, expira\xE7\xE3o e confirma\xE7\xE3o)." },
   delete_attachment: { issue: "MCP-13", reason: "A exclus\xE3o de anexos ainda omite falhas do armazenamento." }
 };
