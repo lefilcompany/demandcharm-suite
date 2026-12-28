@@ -154,6 +154,7 @@ var urls = {
   board: (id) => `${base()}/app/boards/${id}`,
   boardKanban: (id) => `${base()}/app/boards/${id}/kanban`,
   demand: (id) => `${base()}/app/demands/${id}`,
+  sharedDemand: (token) => `${base()}/shared/${token}`,
   request: (id) => `${base()}/requests/${id}`,
   note: (id) => `${base()}/app/notes/${id}`,
   project: (id) => `${base()}/app/projects/${id}`,
@@ -2368,36 +2369,127 @@ var updateNotificationPreferencesTool = defineTool15({
 // src/lib/mcp/tools/sharing/index.ts
 import { defineTool as defineTool16 } from "npm:@lovable.dev/mcp-js@0.22.2";
 import { z as z17 } from "npm:zod@^3.25.76";
+var LINK_META = "id, demand_id, created_by, created_at, expires_at, is_active, auto_join_board";
+var AUTO_JOIN_ROLES = ["admin", "moderator"];
+var HOUR = 36e5;
+var EXPIRES_IN_MS = { "1h": HOUR, "24h": 24 * HOUR, "7d": 7 * 24 * HOUR, "30d": 30 * 24 * HOUR, never: null };
+var linkState = (l, now) => !l.is_active ? "revoked" : l.expires_at && new Date(l.expires_at).getTime() <= now ? "expired" : "active";
+var toLinkJson = (l, now) => ({
+  id: l.id,
+  demand_id: l.demand_id,
+  created_by: l.created_by,
+  created_at: l.created_at,
+  expires_at: l.expires_at ?? null,
+  is_active: l.is_active,
+  auto_join_board: l.auto_join_board,
+  state: linkState(l, now)
+});
+function generateShareSecret() {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
+}
+function safeDbError(e, secret) {
+  return fromPgError({ code: e.code, message: (e.message ?? "Database error").split(secret).join("[oculto]") });
+}
 var createDemandShareTokenTool = defineTool16({
   name: "create_demand_share_token",
   title: "Create demand share link",
-  description: "Create a public share link for a demand.",
+  description: "Create a public link for a demand: anyone holding the link can read the demand WITHOUT signing in. Requires `confirm_public_access: true` and an explicit validity (`expires_in` or `expires_at`). Only one active link per demand: revoke the current one before issuing another. `auto_join_board` is off by default; turning it on lets signed-in team members who open the link join the board, and requires `confirm_auto_join: true` plus being board admin/coordinator or team admin. The link (`share_url`) is returned only in this response and cannot be read again.",
   inputSchema: {
     demand_id: zUuid,
-    expires_at: z17.string().datetime({ offset: true }).optional(),
-    auto_join_board: z17.boolean().optional()
+    confirm_public_access: z17.boolean().optional().describe("Must be true: the user confirmed that anyone with the link can read this demand without signing in."),
+    expires_in: z17.enum(["1h", "24h", "7d", "30d", "never"]).optional().describe('Validity of the link. Use "never" only when the user explicitly asked for a link that does not expire.'),
+    expires_at: z17.string().datetime({ offset: true }).optional().describe("Custom expiry (future instant). Alternative to expires_in."),
+    auto_join_board: z17.boolean().optional().describe("Default false. Lets team members who open the link join the board."),
+    confirm_auto_join: z17.boolean().optional().describe("Must be true to turn auto_join_board on.")
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ demand_id, expires_at, auto_join_board }, ctx) => {
+  handler: async ({ demand_id, confirm_public_access, expires_in, expires_at, auto_join_board, confirm_auto_join }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_share_tokens").insert({ demand_id, created_by: ctx.getUserId(), expires_at, auto_join_board: !!auto_join_board }).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okCreated({ token: data });
+    const NOTHING = "Nenhum link foi criado.";
+    if (confirm_public_access !== true) {
+      return err("VALIDATION", `Um link p\xFAblico deixa qualquer pessoa com o endere\xE7o ver a demanda sem login. Confirme com o usu\xE1rio e repita com confirm_public_access: true. ${NOTHING}`);
+    }
+    if (expires_in === void 0 === (expires_at === void 0)) {
+      return err("VALIDATION", `Informe a validade do link: expires_in (1h, 24h, 7d, 30d ou never) ou expires_at, apenas um dos dois. ${NOTHING}`);
+    }
+    const now = Date.now();
+    let expiresAt;
+    if (expires_at !== void 0) {
+      const instant = new Date(expires_at).getTime();
+      if (!Number.isFinite(instant) || instant <= now) return err("VALIDATION", `expires_at precisa ser uma data futura. ${NOTHING}`);
+      expiresAt = new Date(instant).toISOString();
+    } else {
+      const ms = EXPIRES_IN_MS[expires_in];
+      expiresAt = ms === null ? null : new Date(now + ms).toISOString();
+    }
+    const autoJoin = auto_join_board === true;
+    if (autoJoin && confirm_auto_join !== true) {
+      return err("VALIDATION", `O ingresso autom\xE1tico adiciona ao quadro, como agente, qualquer integrante da equipe que abrir o link. Confirme com o usu\xE1rio e repita com confirm_auto_join: true. ${NOTHING}`);
+    }
+    const client = sb(ctx);
+    const userId = ctx.getUserId();
+    const read = await client.from("demands").select("id, board_id, team_id").eq("id", demand_id).maybeSingle();
+    if (read.error) return fromPgError(read.error);
+    const demand = read.data;
+    if (!demand) return noEffect("a demanda");
+    if (autoJoin) {
+      const board = await client.from("board_members").select("role").eq("board_id", demand.board_id).eq("user_id", userId);
+      if (board.error) return fromPgError(board.error);
+      let allowed = (board.data ?? []).some((m) => AUTO_JOIN_ROLES.includes(m.role));
+      if (!allowed) {
+        const team = await client.from("team_members").select("role").eq("team_id", demand.team_id).eq("user_id", userId);
+        if (team.error) return fromPgError(team.error);
+        allowed = (team.data ?? []).some((m) => m.role === "admin");
+      }
+      if (!allowed) {
+        return err("PERMISSION_DENIED", `S\xF3 administradores e coordenadores do quadro podem ligar o ingresso autom\xE1tico. ${NOTHING}`, {
+          recovery: ["Repetir sem auto_join_board", "Pedir a um administrador do quadro"]
+        });
+      }
+    }
+    const existing = await client.from("demand_share_tokens").select(LINK_META).eq("demand_id", demand_id).eq("is_active", true);
+    if (existing.error) return fromPgError(existing.error);
+    const active = (existing.data ?? []).find((l) => linkState(l, now) === "active");
+    if (active) {
+      return err(
+        "VALIDATION",
+        `Esta demanda j\xE1 tem um link p\xFAblico ativo (id ${active.id}, ${active.expires_at ? `expira em ${active.expires_at}` : "sem expira\xE7\xE3o"}). O endere\xE7o dele n\xE3o pode ser exibido de novo: revogue-o com revoke_demand_share_token para emitir outro. ${NOTHING}`,
+        { recovery: ["Usar revoke_demand_share_token e repetir", "Copiar o link existente pela tela da demanda no SoMA+"] }
+      );
+    }
+    const secret = generateShareSecret();
+    const { data, error } = await client.from("demand_share_tokens").insert({ demand_id, token: secret, created_by: userId, expires_at: expiresAt, auto_join_board: autoJoin }).select(LINK_META).maybeSingle();
+    if (error) return safeDbError(error, secret);
+    const row = affectedRow(data);
+    if (!row) return noEffect("a demanda");
+    const warnings = [
+      "Qualquer pessoa com este link v\xEA a demanda sem login. O endere\xE7o s\xF3 aparece nesta resposta: entregue-o ao usu\xE1rio e n\xE3o o guarde."
+    ];
+    if (expiresAt === null) warnings.push("Este link n\xE3o expira: ele vale at\xE9 ser revogado.");
+    if (autoJoin) warnings.push("Ingresso autom\xE1tico ligado: integrantes da equipe que abrirem o link entram no quadro como agentes.");
+    return okCreated({ effect: "confirmed", token: toLinkJson(row, now), share_url: urls.sharedDemand(secret) }, { warnings });
   }
 });
 var listDemandShareTokensTool = defineTool16({
   name: "list_demand_share_tokens",
   title: "List demand share links",
-  description: "List existing share tokens for a demand.",
+  description: "List the public links of a demand: id, dates, creator, auto-join flag and state (active, expired, revoked). The link address itself is never returned here; it is shown only when the link is created.",
   inputSchema: { demand_id: zUuid },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_share_tokens").select("*").eq("demand_id", demand_id);
+    const client = sb(ctx);
+    const read = await client.from("demands").select("id").eq("id", demand_id).maybeSingle();
+    if (read.error) return fromPgError(read.error);
+    if (!read.data) return err("NOT_FOUND", "Demanda n\xE3o encontrada ou n\xE3o vis\xEDvel para sua conta.");
+    const { data, error } = await client.from("demand_share_tokens").select(LINK_META).eq("demand_id", demand_id).order("created_at", { ascending: true });
     if (error) return fromPgError(error);
-    return okList("tokens", data ?? []);
+    const now = Date.now();
+    return okList("tokens", (data ?? []).map((l) => toLinkJson(l, now)));
   }
 });
 var revokeDemandShareTokenTool = defineTool16({
@@ -3015,7 +3107,6 @@ var RESTRICTED_TOOLS = {
   archive_board: { issue: "MCP-03", reason: "O produto n\xE3o possui arquivamento de quadros; a escrita permanece indispon\xEDvel e nenhum dado deve ser alterado." },
   create_demand: { issue: "MCP-09", reason: "A cria\xE7\xE3o em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." },
   assign_demand: { issue: "MCP-09", reason: "A troca em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." },
-  create_demand_share_token: { issue: "MCP-12", reason: "A cria\xE7\xE3o de links p\xFAblicos ainda n\xE3o foi validada (token, expira\xE7\xE3o e confirma\xE7\xE3o)." },
   delete_attachment: { issue: "MCP-13", reason: "A exclus\xE3o de anexos ainda omite falhas do armazenamento." }
 };
 var RELEASE_ENV = "SOMA_MCP_RELEASED_TOOLS";

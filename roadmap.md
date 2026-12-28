@@ -2,6 +2,11 @@
 
 
 
+
+## MCP-12 — criação e exposição de links públicos (28/12/2026)
+- [x] `create_demand_share_token`: segredo gerado no servidor, validade explícita, confirmação do alcance público e do ingresso automático, um link ativo por demanda, fora da trava; `list_demand_share_tokens` só com metadados. 17 testes novos.
+- [ ] Aguardando publicação autorizada: repetir no servidor publicado com OAuth de teste (emitir, abrir o link sem login, listar, expirar).
+
 ## MCP-11 — aprovação de solicitações pelo fluxo da aplicação (28/12/2026)
 - [x] `respond_to_request`: aprova pela função do aplicativo, só confirma com a demanda criada, confere reunião, repetição devolve a mesma demanda; rejeitar/devolver com motivo e efeito conferido; fora da trava. 22 testes novos.
 - [ ] Aguardando publicação autorizada: repetir no servidor publicado com OAuth de teste.

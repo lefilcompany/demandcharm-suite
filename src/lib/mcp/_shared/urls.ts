@@ -10,6 +10,7 @@ export const urls = {
   board: (id: string) => `${base()}/app/boards/${id}`,
   boardKanban: (id: string) => `${base()}/app/boards/${id}/kanban`,
   demand: (id: string) => `${base()}/app/demands/${id}`,
+  sharedDemand: (token: string) => `${base()}/shared/${token}`,
   request: (id: string) => `${base()}/requests/${id}`,
   note: (id: string) => `${base()}/app/notes/${id}`,
   project: (id: string) => `${base()}/app/projects/${id}`,

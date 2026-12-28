@@ -16,8 +16,7 @@ if (!source.includes(entry)) throw Error('Bundle diferente do esperado. Confira 
 const body = source.split(entry)[0].replace(/^import .*;$/gm, '')
 const schema = new Proxy(() => {}, { get: () => schema, apply: () => schema })
 const ctx = { isAuthenticated: () => true, getUserId: () => '10000000-0000-4000-8000-000000000001', getToken: () => 'simulado' }
-const RESTRICTED = ['archive_board', 'assign_demand', 'create_demand', 'create_demand_share_token',
-  'delete_attachment']
+const RESTRICTED = ['archive_board', 'assign_demand', 'create_demand', 'delete_attachment']
 
 function setup(env = {}) {
   const calls = []
@@ -63,7 +62,7 @@ test('Trava | liberar uma rota pelo ambiente restaura só essa rota', async () =
   const t = setup({ SOMA_MCP_RELEASED_TOOLS: 'delete_attachment' })
   await t.tools.get('delete_attachment').handler({ attachment_id: '10000000-0000-4000-8000-000000000003' }, ctx)
   assert.equal(t.calls[0], 'demand_attachments', 'A rota liberada não chegou ao handler original')
-  const still = await t.tools.get('create_demand_share_token').handler({}, ctx)
+  const still = await t.tools.get('archive_board').handler({}, ctx)
   assert.equal(still.structuredContent.error_code, 'UNSUPPORTED')
 })
 
@@ -86,6 +85,13 @@ test('Trava | respond_to_request, corrigida na MCP-11, chega ao handler e recusa
   const out = await t.tools.get('respond_to_request').handler({ request_id: '10000000-0000-4000-8000-000000000003', action: 'reject' }, ctx)
   assert.equal(out.structuredContent.error_code, 'VALIDATION')
   assert.equal(t.calls.length, 0, 'Consultou o banco sem a justificativa obrigatória')
+})
+
+test('Trava | create_demand_share_token, corrigida na MCP-12, chega ao handler e recusa sem a confirmação do alcance público', async () => {
+  const t = setup()
+  const out = await t.tools.get('create_demand_share_token').handler({ demand_id: '10000000-0000-4000-8000-000000000003', expires_in: '7d' }, ctx)
+  assert.equal(out.structuredContent.error_code, 'VALIDATION')
+  assert.equal(t.calls.length, 0, 'Consultou o banco sem a confirmação do alcance público')
 })
 
 test('Trava | nome digitado errado não libera nada', async () => {

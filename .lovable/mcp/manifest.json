@@ -3069,7 +3069,7 @@
       {
         "name": "create_demand_share_token",
         "title": "Create demand share link",
-        "description": "Create a public share link for a demand.",
+        "description": "Create a public link for a demand: anyone holding the link can read the demand WITHOUT signing in. Requires `confirm_public_access: true` and an explicit validity (`expires_in` or `expires_at`). Only one active link per demand: revoke the current one before issuing another. `auto_join_board` is off by default; turning it on lets signed-in team members who open the link join the board, and requires `confirm_auto_join: true` plus being board admin/coordinator or team admin. The link (`share_url`) is returned only in this response and cannot be read again.",
         "annotations": {
           "readOnlyHint": false,
           "idempotentHint": false,
@@ -3082,12 +3082,33 @@
               "type": "string",
               "format": "uuid"
             },
+            "confirm_public_access": {
+              "type": "boolean",
+              "description": "Must be true: the user confirmed that anyone with the link can read this demand without signing in."
+            },
+            "expires_in": {
+              "type": "string",
+              "enum": [
+                "1h",
+                "24h",
+                "7d",
+                "30d",
+                "never"
+              ],
+              "description": "Validity of the link. Use \"never\" only when the user explicitly asked for a link that does not expire."
+            },
             "expires_at": {
               "type": "string",
-              "format": "date-time"
+              "format": "date-time",
+              "description": "Custom expiry (future instant). Alternative to expires_in."
             },
             "auto_join_board": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Default false. Lets team members who open the link join the board."
+            },
+            "confirm_auto_join": {
+              "type": "boolean",
+              "description": "Must be true to turn auto_join_board on."
             }
           },
           "required": [
@@ -3101,7 +3122,7 @@
       {
         "name": "list_demand_share_tokens",
         "title": "List demand share links",
-        "description": "List existing share tokens for a demand.",
+        "description": "List the public links of a demand: id, dates, creator, auto-join flag and state (active, expired, revoked). The link address itself is never returned here; it is shown only when the link is created.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
