@@ -5,6 +5,31 @@ import { ok, okList, err, fromPgError, requireAuth } from "../../_shared/envelop
 import { urls } from "../../_shared/urls";
 import { zUuid } from "../../_shared/zod-common";
 
+// Projeção explícita: teams também contém credenciais e dados comerciais que
+// não fazem parte da descoberta nem do detalhe operacional pelo MCP.
+const TEAM_OPERATIONAL_FIELDS = "id, name, description, created_at, updated_at, created_by, active";
+
+function toTeamOperational(team: any) {
+  return {
+    id: team.id,
+    name: team.name,
+    description: team.description,
+    created_at: team.created_at,
+    updated_at: team.updated_at,
+    created_by: team.created_by,
+    active: team.active,
+  };
+}
+
+function toTeamMembership(membership: any) {
+  return {
+    role: membership.role,
+    team_id: membership.team_id,
+    joined_at: membership.joined_at,
+    teams: membership.teams ? toTeamOperational(membership.teams) : membership.teams,
+  };
+}
+
 export const listMyTeamsTool = defineTool({
   name: "list_my_teams",
   title: "List my teams",
@@ -14,10 +39,10 @@ export const listMyTeamsTool = defineTool({
   handler: async (_i, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("team_members")
-      .select("role, team_id, joined_at, teams(id, name, description, created_at, access_code)")
+      .select(`role, team_id, joined_at, teams(${TEAM_OPERATIONAL_FIELDS})`)
       .eq("user_id", ctx.getUserId());
     if (error) return fromPgError(error);
-    return okList("teams", data ?? []);
+    return okList("teams", (data ?? []).map(toTeamMembership));
   },
 });
 
@@ -29,10 +54,10 @@ export const getTeamTool = defineTool({
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ team_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("teams").select("*").eq("id", team_id).maybeSingle();
+    const { data, error } = await sb(ctx).from("teams").select(TEAM_OPERATIONAL_FIELDS).eq("id", team_id).maybeSingle();
     if (error) return fromPgError(error);
     if (!data) return err("NOT_FOUND", "Team not found");
-    return ok({ team: data }, { open_url: urls.team(team_id) });
+    return ok({ team: toTeamOperational(data) }, { open_url: urls.team(team_id) });
   },
 });
 
@@ -74,7 +99,7 @@ export const joinTeamWithCodeTool = defineTool({
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ access_code }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).rpc("join_team_with_code", { p_access_code: access_code });
+    const { data, error } = await sb(ctx).rpc("join_team_with_code", { p_code: access_code });
     if (error) return fromPgError(error);
     return ok({ success: true, result: data });
   },

@@ -209,6 +209,26 @@ var zAeiouOrigin = z2.object({
 }).describe("Origem AEIOU: qual pilar do Marketing OS gerou a demanda.");
 
 // src/lib/mcp/tools/teams/index.ts
+var TEAM_OPERATIONAL_FIELDS = "id, name, description, created_at, updated_at, created_by, active";
+function toTeamOperational(team) {
+  return {
+    id: team.id,
+    name: team.name,
+    description: team.description,
+    created_at: team.created_at,
+    updated_at: team.updated_at,
+    created_by: team.created_by,
+    active: team.active
+  };
+}
+function toTeamMembership(membership) {
+  return {
+    role: membership.role,
+    team_id: membership.team_id,
+    joined_at: membership.joined_at,
+    teams: membership.teams ? toTeamOperational(membership.teams) : membership.teams
+  };
+}
 var listMyTeamsTool = defineTool2({
   name: "list_my_teams",
   title: "List my teams",
@@ -218,9 +238,9 @@ var listMyTeamsTool = defineTool2({
   handler: async (_i, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("team_members").select("role, team_id, joined_at, teams(id, name, description, created_at, access_code)").eq("user_id", ctx.getUserId());
+    const { data, error } = await sb(ctx).from("team_members").select(`role, team_id, joined_at, teams(${TEAM_OPERATIONAL_FIELDS})`).eq("user_id", ctx.getUserId());
     if (error) return fromPgError(error);
-    return okList("teams", data ?? []);
+    return okList("teams", (data ?? []).map(toTeamMembership));
   }
 });
 var getTeamTool = defineTool2({
@@ -232,10 +252,10 @@ var getTeamTool = defineTool2({
   handler: async ({ team_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("teams").select("*").eq("id", team_id).maybeSingle();
+    const { data, error } = await sb(ctx).from("teams").select(TEAM_OPERATIONAL_FIELDS).eq("id", team_id).maybeSingle();
     if (error) return fromPgError(error);
     if (!data) return err("NOT_FOUND", "Team not found");
-    return ok({ team: data }, { open_url: urls.team(team_id) });
+    return ok({ team: toTeamOperational(data) }, { open_url: urls.team(team_id) });
   }
 });
 var listTeamMembersTool = defineTool2({
@@ -275,7 +295,7 @@ var joinTeamWithCodeTool = defineTool2({
   handler: async ({ access_code }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).rpc("join_team_with_code", { p_access_code: access_code });
+    const { data, error } = await sb(ctx).rpc("join_team_with_code", { p_code: access_code });
     if (error) return fromPgError(error);
     return ok({ success: true, result: data });
   }

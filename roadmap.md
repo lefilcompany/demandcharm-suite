@@ -344,5 +344,7 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 
 - [x] MCP-01 — referência fixada em 1c864ae2, suíte da revisão guardada (3 controles passam, E01–E10 falham como esperado), trava reversível das oito escritas P0 e ambiente sintético com duas equipes e quatro papéis. Detalhes em docs/mcp/MCP-01-referencia.md.
 - [ ] Publicar o app para a trava valer no servidor publicado e conferir uma rota travada por ele — depende de o Kelven publicar.
-- [ ] MCP-02 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [x] MCP-02 — list_my_teams e get_team com projeções operacionais explícitas, respostas remontadas sem código de ingresso ou dados comerciais e ingresso próprio usando p_code. 5 testes novos, 702 testes no total, trava 12/12 e build OK. Evidências em docs/mcp/MCP-02-equipes-sem-codigo.md.
+- [ ] MCP-02 no servidor publicado — após publicação autorizada, repetir as duas leituras com OAuth de teste e ensaiar o ingresso real em equipe fictícia; não exercitado nesta issue.
+- [ ] MCP-03 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 
