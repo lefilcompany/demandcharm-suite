@@ -2,9 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
 import { ok, okList, err, fromPgError, requireAuth } from "../../_shared/envelope";
-import {
-  DEFAULT_TIMEZONE, DEFAULT_WINDOW_DAYS, addDays, readDeadlineFacts, readDemandRows, scopeWarnings, todayInTimezone,
-} from "./deadlines";
+import { DEFAULT_TIMEZONE, DEFAULT_WINDOW_DAYS, addDays, readDeadlineFacts, readDemandRows, scopeWarnings, todayInTimezone, resolveBoardIds, BOARD_NOT_VISIBLE } from "./deadlines";
 import { CAPACITY_LIMIT, readOperationalSnapshot } from "./snapshot";
 import { urls } from "../../_shared/urls";
 import { zUuid } from "../../_shared/zod-common";
@@ -41,7 +39,12 @@ export const boardSummaryStatsTool = defineTool({
     const a = requireAuth(ctx); if (a) return a;
     const tz = timezone ?? DEFAULT_TIMEZONE;
     if (!todayInTimezone(tz)) return invalidTimezone(tz);
-    const { data, error } = await sb(ctx).rpc("get_board_metrics", {
+    const client = sb(ctx);
+    // O quadro é lido com as políticas da conta antes da função de resumo (SECURITY DEFINER).
+    const visible = await resolveBoardIds(client, { board_id });
+    if (visible.error) return fromPgError(visible.error);
+    if (visible.notVisible) return fromPgError(BOARD_NOT_VISIBLE);
+    const { data, error } = await client.rpc("get_board_metrics", {
       p_board_id: board_id,
       p_from: from ?? null,
       p_to: to ?? null,

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { DEFAULT_WINDOW_DAYS, readBoardDeadlineFacts, resolveBoardIds } from "./deadlines";
+import { DEFAULT_WINDOW_DAYS, readBoardDeadlineFacts, resolveBoardIds, BOARD_NOT_VISIBLE } from "./deadlines";
 
 /**
  * Panorama operacional agregado no banco.
@@ -93,6 +93,8 @@ export async function readOperationalSnapshot(
   if (boards.error) return { error: boards.error };
   // board_id + team_id: o quadro precisa pertencer à equipe (e estar visível para a conta).
   if (scope.board_id && scope.team_id && boards.ids.length === 0) return { invalidScope: true };
+  // Só board_id: quadro inexistente ou invisível recebe a mesma recusa, antes de qualquer contagem.
+  if (boards.notVisible) return { error: BOARD_NOT_VISIBLE };
 
   const reads: Array<Exclude<BoardRead, { error: PgError }>> = [];
   let failed = 0;

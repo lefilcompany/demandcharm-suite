@@ -107,3 +107,22 @@ test('Trava | nome digitado errado não libera nada', async () => {
   assert.equal(out.structuredContent.error_code, 'UNSUPPORTED')
   assert.equal(t.calls.length, 0)
 })
+
+test('Reversão | suspender uma rota liberada pelo ambiente recusa só essa rota, sem tocar no banco', async () => {
+  const t = setup({ SOMA_MCP_SUSPENDED_TOOLS: 'update_demand' })
+  const out = await t.tools.get('update_demand').handler({ demand_id: '10000000-0000-4000-8000-000000000003', title: 'Teste' }, ctx)
+  assert.equal(out.structuredContent.error_code, 'UNSUPPORTED')
+  assert.equal(t.calls.length, 0, 'A rota suspensa consultou o banco')
+  await t.tools.get('list_demands').handler({ board_id: '10000000-0000-4000-8000-000000000002' }, ctx)
+  assert.deepEqual(t.calls, ['demands'], 'A suspensão alcançou outra rota')
+})
+
+test('Reversão | sem o nome no ambiente a rota volta ao handler; a suspensão prevalece sobre a liberação', async () => {
+  const back = setup()
+  await Promise.resolve(back.tools.get('update_demand').handler({ demand_id: '10000000-0000-4000-8000-000000000003', title: 'Teste' }, ctx)).catch(() => null)
+  assert.equal(back.calls[0], 'demands', 'A rota devolvida não chegou ao handler')
+  const both = setup({ SOMA_MCP_RELEASED_TOOLS: 'all', SOMA_MCP_SUSPENDED_TOOLS: 'create_demand' })
+  const out = await both.tools.get('create_demand').handler({ board_id: '10000000-0000-4000-8000-000000000002', title: 'Teste' }, ctx)
+  assert.equal(out.structuredContent.error_code, 'UNSUPPORTED')
+  assert.equal(both.calls.length, 0)
+})

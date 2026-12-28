@@ -2612,14 +2612,15 @@ function addDays(isoDate, days) {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
+var BOARD_NOT_VISIBLE = { code: "PGRST116", message: "Quadro n\xE3o encontrado: n\xE3o existe ou n\xE3o est\xE1 vis\xEDvel para sua conta." };
 async function resolveBoardIds(client, scope) {
-  if (scope.board_id && !scope.team_id) return { ids: [scope.board_id] };
   let q = client.from("boards").select("id").order("created_at", { ascending: true }).order("id", { ascending: true });
   if (scope.board_id) q = q.eq("id", scope.board_id);
   if (scope.team_id) q = q.eq("team_id", scope.team_id);
   const { data, error } = await q;
   if (error) return { ids: [], error };
-  return { ids: (data ?? []).map((b) => b.id) };
+  const ids = (data ?? []).map((b) => b.id);
+  return { ids, notVisible: !!scope.board_id && ids.length === 0 };
 }
 async function readBoardDeadlineFacts(client, boardId, timezone, rule, limit) {
   let q = client.rpc("board_demand_facts", { p_board_id: boardId, p_tz: timezone }, { count: "exact" }).select(FACT_FIELDS);
@@ -2632,6 +2633,7 @@ async function readBoardDeadlineFacts(client, boardId, timezone, rule, limit) {
 async function readDeadlineFacts(client, scope, timezone, rule, limit) {
   const boards = await resolveBoardIds(client, scope);
   if (boards.error) return { error: boards.error };
+  if (boards.notVisible) return { error: BOARD_NOT_VISIBLE };
   const rows = [];
   let total = 0;
   let failedBoards = 0;
@@ -2721,6 +2723,7 @@ async function readOperationalSnapshot(client, scope, timezone, windowDays) {
   const boards = await resolveBoardIds(client, scope);
   if (boards.error) return { error: boards.error };
   if (scope.board_id && scope.team_id && boards.ids.length === 0) return { invalidScope: true };
+  if (boards.notVisible) return { error: BOARD_NOT_VISIBLE };
   const reads = [];
   let failed = 0;
   let firstError = null;
@@ -2831,7 +2834,11 @@ var boardSummaryStatsTool = defineTool17({
     if (a) return a;
     const tz = timezone ?? DEFAULT_TIMEZONE;
     if (!todayInTimezone(tz)) return invalidTimezone(tz);
-    const { data, error } = await sb(ctx).rpc("get_board_metrics", {
+    const client = sb(ctx);
+    const visible = await resolveBoardIds(client, { board_id });
+    if (visible.error) return fromPgError(visible.error);
+    if (visible.notVisible) return fromPgError(BOARD_NOT_VISIBLE);
+    const { data, error } = await client.rpc("get_board_metrics", {
       p_board_id: board_id,
       p_from: from ?? null,
       p_to: to ?? null,
@@ -3191,8 +3198,25 @@ var RESTRICTED_TOOLS = {
   assign_demand: { issue: "MCP-09", reason: "A troca em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." }
 };
 var RELEASE_ENV = "SOMA_MCP_RELEASED_TOOLS";
+var SUSPEND_ENV = "SOMA_MCP_SUSPENDED_TOOLS";
+function readEnv(name) {
+  return typeof process !== "undefined" ? process.env?.[name] : void 0;
+}
 function readReleaseEnv() {
-  return typeof process !== "undefined" ? process.env?.[RELEASE_ENV] : void 0;
+  return readEnv(RELEASE_ENV);
+}
+function isSuspended(name, value = readEnv(SUSPEND_ENV)) {
+  const v = (value ?? "").trim();
+  if (!v) return false;
+  if (v.toLowerCase() === "all") return true;
+  return v.split(",").some((n) => n.trim() === name);
+}
+function suspendedResponse(name) {
+  return err(
+    "UNSUPPORTED",
+    `Opera\xE7\xE3o suspensa no MCP pelo respons\xE1vel (${name}).`,
+    { recovery: ["Usar a interface do SoMA+"], hint: "Nenhum dado foi alterado. N\xE3o repita a chamada automaticamente." }
+  );
 }
 function activeRestrictions(released = readReleaseEnv()) {
   const names = new Set(Object.keys(RESTRICTED_TOOLS));
@@ -3211,9 +3235,13 @@ function restrictedResponse(name) {
   );
 }
 function withRestriction(tool) {
-  if (!(tool.name in RESTRICTED_TOOLS)) return tool;
   const original = tool.handler;
-  const handler = ((...args) => activeRestrictions().has(tool.name) ? restrictedResponse(tool.name) : original(...args));
+  const restricted = tool.name in RESTRICTED_TOOLS;
+  const handler = ((...args) => {
+    if (isSuspended(tool.name)) return suspendedResponse(tool.name);
+    if (restricted && activeRestrictions().has(tool.name)) return restrictedResponse(tool.name);
+    return original(...args);
+  });
   return { ...tool, handler };
 }
 

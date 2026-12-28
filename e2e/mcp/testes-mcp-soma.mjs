@@ -44,6 +44,10 @@
  * remoção. O roteiro simulado ganhou o autor do anexo e essa resposta, para o caso continuar
  * chegando à falha do armazenamento (e não parar antes, na permissão). Depois da falha nada mais é
  * chamado, então a exclusão do registro saiu do roteiro. A asserção é a original.
+ *
+ * Adaptação MCP-14 (roteiro de E05): overdue_demands passou a ler o quadro pedido com as políticas
+ * da conta antes de chamar a função de resumo, porque a função não recusava quadros de outra
+ * equipe. O roteiro simulado ganhou essa leitura. A falha simulada e a asserção são as originais.
  */
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -126,7 +130,7 @@ test('E04 | falha nas duas consultas de produtividade não vira zero',async()=>{
   assert.ok(caught(r),'Consultas indisponíveis retornaram métricas numéricas')
 })
 test('E05 | histórico indisponível não equivale a zero reagendamentos',async()=>{
-  const t=setup([['rpc/board_demand_facts',ok([{id:demand}])],['demands',ok([{id:demand}])],['demand_due_date_changes',failed]])
+  const t=setup([['boards',ok([{id:board}])],['rpc/board_demand_facts',ok([{id:demand}])],['demands',ok([{id:demand}])],['demand_due_date_changes',failed]])
   const r=await t.run('overdue_demands',{board_id:board})
   assert.ok(visible(r),'Falha no histórico não sinalizada')
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { RESTRICTED_TOOLS, activeRestrictions, withRestriction, RELEASE_ENV } from "./restrictions";
+import { RESTRICTED_TOOLS, activeRestrictions, withRestriction, RELEASE_ENV, SUSPEND_ENV, isSuspended } from "./restrictions";
 
 const tool = (name: string) => ({
   name,
@@ -22,9 +22,11 @@ describe("trava reversível dos fluxos P0 do MCP", () => {
     expect(out.structuredContent.detail).toContain(RESTRICTED_TOOLS.create_demand.issue);
   });
 
-  it("ferramenta fora da lista não é alterada", () => {
+  it("ferramenta fora da lista continua executando o handler original", async () => {
     const t = tool("list_demands");
-    expect(withRestriction(t)).toBe(t);
+    const out = await withRestriction(t).handler({ a: 1 }, {});
+    expect(t.handler).toHaveBeenCalledWith({ a: 1 }, {});
+    expect(out.structuredContent.success).toBe(true);
   });
 
   it("liberação é por nome; erro de digitação não libera nada", () => {
@@ -43,5 +45,40 @@ describe("trava reversível dos fluxos P0 do MCP", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  describe("MCP-14 — suspensão por rota (reversão separada)", () => {
+    it("suspende só a rota indicada, sem executar o handler, e devolve ao retirar o nome", async () => {
+      const a = tool("update_demand"); const b = tool("delete_demand");
+      vi.stubEnv(SUSPEND_ENV, " update_demand ");
+      try {
+        const out = await withRestriction(a).handler({}, {});
+        expect(a.handler).not.toHaveBeenCalled();
+        expect(out.structuredContent).toMatchObject({ success: false, error_code: "UNSUPPORTED" });
+        expect(out.structuredContent.detail).toContain("update_demand");
+        await withRestriction(b).handler({}, {});
+        expect(b.handler).toHaveBeenCalledOnce();
+      } finally { vi.unstubAllEnvs(); }
+      await withRestriction(a).handler({}, {});
+      expect(a.handler).toHaveBeenCalledOnce();
+    });
+
+    it("a suspensão prevalece sobre a liberação", async () => {
+      const t = tool("create_demand");
+      vi.stubEnv(RELEASE_ENV, "all"); vi.stubEnv(SUSPEND_ENV, "create_demand");
+      try {
+        const out = await withRestriction(t).handler({}, {});
+        expect(t.handler).not.toHaveBeenCalled();
+        expect(out.structuredContent.error_code).toBe("UNSUPPORTED");
+      } finally { vi.unstubAllEnvs(); }
+    });
+
+    it("nome digitado errado não suspende nada; all suspende tudo", () => {
+      expect(isSuspended("update_demand", "update_demnd")).toBe(false);
+      expect(isSuspended("update_demand", undefined)).toBe(false);
+      expect(isSuspended("update_demand", "")).toBe(false);
+      expect(isSuspended("ping", "ALL")).toBe(true);
+      expect(isSuspended("delete_demand", "update_demand,delete_demand")).toBe(true);
+    });
   });
 });

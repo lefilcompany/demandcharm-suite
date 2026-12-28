@@ -382,5 +382,9 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] MCP-13 (banco) — migração 0163 instalada com autorização do Kelven em 28/12/2026; delete_attachment saiu da trava; conferência com anexo fictício desfeita ao final.
 - [ ] MCP-13 com armazenamento real — excluir um anexo fictício com conta de teste pela API do armazenamento; não exercitado.
 - [ ] MCP-13 no servidor publicado — após publicação autorizada, repetir exclusão, falha e retomada com OAuth de teste; não exercitado nesta issue.
-- [ ] MCP-14 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [x] MCP-14 — homologação por jornada com duas equipes fictícias e seis contas de teste: 144 conferências, 0 falhas; suíte da revisão com 3 controles e 7 casos passando; suspensão por rota (SOMA_MCP_SUSPENDED_TOOLS); MCP passou a recusar resumo de quadro de outra equipe. Evidências em docs/mcp/MCP-14-homologacao-do-primeiro-conjunto.md.
+- [ ] MCP-14 (banco) — aguarda o Kelven autorizar: instalar docs/mcp/sql/MCP-14-isolamento-do-resumo.sql. Até lá, uma conta conectada que conheça o ID de um quadro de outra equipe lê o resumo dele chamando a função do banco direto (fora do MCP).
+- [ ] MCP-14 no servidor publicado — republicar, repetir as jornadas com OAuth de teste e gravar/retirar o segredo de suspensão em uma rota; não exercitado.
+- [ ] Jornada de criação — depende da migração da MCP-09; create_demand e assign_demand fora do piloto.
+- [ ] MCP-15 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

@@ -1,0 +1,164 @@
+
+## J1 Descoberta, J2 Seleção de quadro, J3 Etapas, J4 Membros (seis contas, duas equipes)
+ok   | adminA | J1 whoami devolve a própria conta
+ok   | adminA | J1 list_my_teams = equipes lidas pelo aplicativo (só a própria)
+ok   | adminA | J1 equipes sem código de ingresso
+ok   | adminA | J1 get_team da outra equipe é recusado
+ok   | adminA | J2 list_boards = quadros lidos pelo aplicativo, nos dois filtros
+ok   | adminA | J2 get_board do próprio quadro responde
+ok   | adminA | J2 não descobre quadro da outra equipe | OK
+ok   | adminA | J3 etapas: todas ativas do quadro, identificadas por status_id (nunca pelo ID do vínculo) | 6 de 6 etapas visíveis ao papel
+ok   | adminA | J3 não lê etapas do quadro da outra equipe | OK
+ok   | adminA | J4 membros = participantes lidos pelo aplicativo, sem e-mail | 4 pessoas
+ok   | adminA | J4 não lê membros do quadro da outra equipe
+ok   | adminA | demandas visíveis = as que o aplicativo mostra ao papel | 3 visíveis
+ok   | adminA | não lê demandas da outra equipe
+ok   | moderatorA | J1 whoami devolve a própria conta
+ok   | moderatorA | J1 list_my_teams = equipes lidas pelo aplicativo (só a própria)
+ok   | moderatorA | J1 equipes sem código de ingresso
+ok   | moderatorA | J1 get_team da outra equipe é recusado
+ok   | moderatorA | J2 list_boards = quadros lidos pelo aplicativo, nos dois filtros
+ok   | moderatorA | J2 get_board do próprio quadro responde
+ok   | moderatorA | J2 não descobre quadro da outra equipe | OK
+ok   | moderatorA | J3 etapas: todas ativas do quadro, identificadas por status_id (nunca pelo ID do vínculo) | 6 de 6 etapas visíveis ao papel
+ok   | moderatorA | J3 não lê etapas do quadro da outra equipe | OK
+ok   | moderatorA | J4 membros = participantes lidos pelo aplicativo, sem e-mail | 4 pessoas
+ok   | moderatorA | J4 não lê membros do quadro da outra equipe
+ok   | moderatorA | demandas visíveis = as que o aplicativo mostra ao papel | 3 visíveis
+ok   | moderatorA | não lê demandas da outra equipe
+ok   | executorA | J1 whoami devolve a própria conta
+ok   | executorA | J1 list_my_teams = equipes lidas pelo aplicativo (só a própria)
+ok   | executorA | J1 equipes sem código de ingresso
+ok   | executorA | J1 get_team da outra equipe é recusado
+ok   | executorA | J2 list_boards = quadros lidos pelo aplicativo, nos dois filtros
+ok   | executorA | J2 get_board do próprio quadro responde
+ok   | executorA | J2 não descobre quadro da outra equipe | OK
+ok   | executorA | J3 etapas: todas ativas do quadro, identificadas por status_id (nunca pelo ID do vínculo) | 6 de 6 etapas visíveis ao papel
+ok   | executorA | J3 não lê etapas do quadro da outra equipe | OK
+ok   | executorA | J4 membros = participantes lidos pelo aplicativo, sem e-mail | 4 pessoas
+ok   | executorA | J4 não lê membros do quadro da outra equipe
+ok   | executorA | demandas visíveis = as que o aplicativo mostra ao papel | 3 visíveis
+ok   | executorA | não lê demandas da outra equipe
+ok   | requesterA | J1 whoami devolve a própria conta
+ok   | requesterA | J1 list_my_teams = equipes lidas pelo aplicativo (só a própria)
+ok   | requesterA | J1 equipes sem código de ingresso
+ok   | requesterA | J1 get_team da outra equipe é recusado
+ok   | requesterA | J2 list_boards = quadros lidos pelo aplicativo, nos dois filtros
+ok   | requesterA | J2 get_board do próprio quadro responde
+ok   | requesterA | J2 não descobre quadro da outra equipe | OK
+ok   | requesterA | J3 etapas: todas ativas do quadro, identificadas por status_id (nunca pelo ID do vínculo) | 6 de 6 etapas visíveis ao papel
+ok   | requesterA | J3 não lê etapas do quadro da outra equipe | OK
+ok   | requesterA | J4 membros = participantes lidos pelo aplicativo, sem e-mail | 4 pessoas
+ok   | requesterA | J4 não lê membros do quadro da outra equipe
+ok   | requesterA | demandas visíveis = as que o aplicativo mostra ao papel | 0 visíveis
+ok   | requesterA | não lê demandas da outra equipe
+ok   | adminB | J1 whoami devolve a própria conta
+ok   | adminB | J1 list_my_teams = equipes lidas pelo aplicativo (só a própria)
+ok   | adminB | J1 equipes sem código de ingresso
+ok   | adminB | J1 get_team da outra equipe é recusado
+ok   | adminB | J2 list_boards = quadros lidos pelo aplicativo, nos dois filtros
+ok   | adminB | J2 get_board do próprio quadro responde
+ok   | adminB | J2 não descobre quadro da outra equipe | OK
+ok   | adminB | J3 etapas: todas ativas do quadro, identificadas por status_id (nunca pelo ID do vínculo) | 6 de 6 etapas visíveis ao papel
+ok   | adminB | J3 não lê etapas do quadro da outra equipe | OK
+ok   | adminB | J4 membros = participantes lidos pelo aplicativo, sem e-mail | 2 pessoas
+ok   | adminB | J4 não lê membros do quadro da outra equipe
+ok   | adminB | demandas visíveis = as que o aplicativo mostra ao papel | 1 visíveis
+ok   | adminB | não lê demandas da outra equipe
+ok   | requesterB | J1 whoami devolve a própria conta
+ok   | requesterB | J1 list_my_teams = equipes lidas pelo aplicativo (só a própria)
+ok   | requesterB | J1 equipes sem código de ingresso
+ok   | requesterB | J1 get_team da outra equipe é recusado
+ok   | requesterB | J2 list_boards = quadros lidos pelo aplicativo, nos dois filtros
+ok   | requesterB | J2 get_board do próprio quadro responde
+ok   | requesterB | J2 não descobre quadro da outra equipe | OK
+ok   | requesterB | J3 etapas: todas ativas do quadro, identificadas por status_id (nunca pelo ID do vínculo) | 6 de 6 etapas visíveis ao papel
+ok   | requesterB | J3 não lê etapas do quadro da outra equipe | OK
+ok   | requesterB | J4 membros = participantes lidos pelo aplicativo, sem e-mail | 2 pessoas
+ok   | requesterB | J4 não lê membros do quadro da outra equipe
+ok   | requesterB | demandas visíveis = as que o aplicativo mostra ao papel | 0 visíveis
+ok   | requesterB | não lê demandas da outra equipe
+
+## J5 Criação (fora do piloto: depende da migração da MCP-09, não instalada)
+ok   | adminA | create_demand responde UNSUPPORTED
+ok   | moderatorA | create_demand responde UNSUPPORTED
+ok   | executorA | create_demand responde UNSUPPORTED
+ok   | requesterA | create_demand responde UNSUPPORTED
+ok   | adminA | assign_demand responde UNSUPPORTED
+ok   | adminA | archive_board responde UNSUPPORTED
+ok   | nenhuma demanda foi criada pelas rotas suspensas
+info | rotas ainda na trava | archive_board, create_demand, assign_demand
+
+## J6 Edição e reagendamento
+ok   | executorA | edição de título devolve o registro atualizado
+ok   | executorA | pedido misto com prazo sem motivo é recusado sem alterar o título | VALIDATION
+ok   | executorA | limpar o prazo é recusado | VALIDATION
+ok   | nenhum evento de histórico até aqui | 0 antes
+ok   | executorA | reagendamento justificado gera exatamente um evento, com o motivo | eventos 0 → 1
+ok   | executorA | histórico pelo MCP mostra o mesmo evento que o aplicativo
+ok   | executorA | repetir a mesma data não grava novo evento | already_applied
+ok   | requesterA | não reagenda nem edita demanda que não enxerga (mesma recusa de inexistente) | NOT_FOUND/NOT_FOUND
+ok   | adminB | não reagenda nem edita demanda que não enxerga (mesma recusa de inexistente) | NOT_FOUND/NOT_FOUND
+ok   | requesterB | não reagenda nem edita demanda que não enxerga (mesma recusa de inexistente) | NOT_FOUND/NOT_FOUND
+ok   | eventos de histórico inalterados depois das tentativas recusadas
+
+## J7 Solicitação e aprovação
+ok   | requesterA | cria duas solicitações | OK/OK
+ok   | requesterA | não aprova a solicitação | PERMISSION_DENIED
+ok   | adminB | não aprova a solicitação | NOT_FOUND
+ok   | requesterB | não aprova a solicitação | NOT_FOUND
+info | executorA | aprovação (o aplicativo reserva a aprovação a administrador e coordenador) | PERMISSION_DENIED; solicitação pending
+ok   | moderatorA | aprovação sem responsável é recusada e a solicitação segue pendente | VALIDATION
+ok   | moderatorA | aprovação confirma só com a demanda criada | demandas 3 → 4
+ok   | moderatorA | aprovar de novo devolve a mesma demanda, sem criar outra | already_applied
+ok   | demanda aprovada tem um único responsável principal, o indicado
+ok   | requesterA | enxerga a demanda que pediu, e só ela
+ok   | adminA | rejeição sem justificativa é recusada
+ok   | adminA | rejeição justificada não cria demanda
+ok   | adminA | solicitação já rejeitada não é aprovada depois | VALIDATION
+
+## J8 Resumo operacional
+info | referência do aplicativo (get_board_metrics, administrador) | ativas=4 abertas=4 entregues=0 atrasadas=1 vencem_em_7d=1
+ok   | adminA | resumo, listas e panorama respondem | OK/OK/OK/OK/OK
+ok   | adminA | atrasos: lista = panorama = referência do aplicativo | lista 1, panorama 1, referência 1
+ok   | adminA | próximos vencimentos: lista = panorama = referência do aplicativo | lista 1, panorama 1, referência 1
+ok   | adminA | panorama por equipe = panorama do único quadro, sem parcial | {"total":4,"active":4,"delivered":0,"overdue":1,"due_soon":1}
+ok   | adminA | panorama informa data de referência, fuso e cobertura
+ok   | adminA | panorama sem escopo devolve erro de validação
+ok   | moderatorA | panorama igual ao do administrador
+ok   | executorA | panorama igual ao do administrador
+ok   | requesterA | não recebe a demanda atrasada de outra pessoa nem os totais do quadro | lista OK, panorama OK {"total":1,"active":1,"delivered":0,"overdue":0,"due_soon":0}
+ok   | adminB | resumo, panorama, atrasos e vencimentos do quadro A são recusados como inexistentes, sem nome nem totais | NOT_FOUND/NOT_FOUND/NOT_FOUND/NOT_FOUND
+ok   | adminB | panorama da equipe A não cobre nenhum quadro | OK
+ok   | requesterB | resumo, panorama, atrasos e vencimentos do quadro A são recusados como inexistentes, sem nome nem totais | NOT_FOUND/NOT_FOUND/NOT_FOUND/NOT_FOUND
+ok   | requesterB | panorama da equipe A não cobre nenhum quadro | OK
+info | PENDÊNCIA fora do MCP | adminB chama a função de resumo do banco direto para o quadro A | RESPONDE com os totais (correção preparada em docs/mcp/sql/MCP-14-isolamento-do-resumo.sql, não instalada)
+
+## J9 Link público, anexo e exclusão (rotas liberadas nas MCP-08, 12 e 13)
+ok   | requesterA | não emite link público da demanda | NOT_FOUND
+ok   | adminB | não emite link público da demanda | NOT_FOUND
+ok   | executorA | link sem confirmar o alcance público é recusado
+ok   | executorA | cria link com validade de 1 hora e ingresso automático desligado
+ok   | executorA | lista mostra o link sem o segredo
+ok   | executorA | revoga o link
+ok   | executorA | envia um anexo fictício pelo armazenamento real | envio 200, registro OK
+ok   | moderatorA | não exclui anexo enviado por outra pessoa | PERMISSION_DENIED
+ok   | adminB | anexo da equipe A é tratado como inexistente | NOT_FOUND
+ok   | executorA | exclui o anexo: arquivo removido do armazenamento real e registro excluído | {"object":"removed","record":"deleted"}
+ok   | o arquivo não existe mais no armazenamento | assinatura 400
+ok   | executorA | repetir a exclusão não encontra o anexo
+ok   | adminA | exclusão sem o título de confirmação correto é recusada
+ok   | requesterA | não exclui demanda que não enxerga | NOT_FOUND
+ok   | adminB | não exclui demanda que não enxerga | NOT_FOUND
+ok   | adminA | exclusão envia para a lixeira
+ok   | adminA | repetir registra uma única remoção (estado já aplicado) | already_applied
+ok   | adminA | exclusão definitiva a partir da lixeira
+ok   | adminA | repetir a definitiva não encontra a demanda
+
+## J10 Plano de reversão: suspender e devolver uma rota sem alterar código
+ok   | update_demand suspensa responde UNSUPPORTED e não altera a demanda
+ok   | as outras rotas seguem funcionando durante a suspensão
+ok   | retirado o nome, update_demand volta a gravar
+ok   | liberar create_demand sem a migração não cria nada (por isso fica fora do piloto) | UNSUPPORTED
+
+144 conferências, 0 falhas

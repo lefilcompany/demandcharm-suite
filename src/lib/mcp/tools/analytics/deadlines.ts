@@ -47,18 +47,25 @@ export function addDays(isoDate: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Quadros do escopo, na visão do próprio usuário (RLS). */
+/**
+ * Recusa única para quadro inexistente ou invisível (MCP-14). O quadro pedido pelo ID também é
+ * lido com as políticas da conta antes de qualquer função de resumo: board_demand_facts e
+ * get_board_metrics são SECURITY DEFINER e não podem ser a única barreira entre equipes.
+ */
+export const BOARD_NOT_VISIBLE: PgError = { code: "PGRST116", message: "Quadro não encontrado: não existe ou não está visível para sua conta." };
+
+/** Quadros do escopo, na visão do próprio usuário (RLS). `notVisible`: o quadro pedido pelo ID não apareceu. */
 export async function resolveBoardIds(
   client: SupabaseClient,
   scope: { board_id?: string; team_id?: string },
-): Promise<{ ids: string[]; error?: PgError }> {
-  if (scope.board_id && !scope.team_id) return { ids: [scope.board_id] };
+): Promise<{ ids: string[]; error?: PgError; notVisible?: boolean }> {
   let q = client.from("boards").select("id").order("created_at", { ascending: true }).order("id", { ascending: true });
   if (scope.board_id) q = q.eq("id", scope.board_id);
   if (scope.team_id) q = q.eq("team_id", scope.team_id);
   const { data, error } = await q;
   if (error) return { ids: [], error };
-  return { ids: (data ?? []).map((b: any) => b.id) };
+  const ids = (data ?? []).map((b: any) => b.id);
+  return { ids, notVisible: !!scope.board_id && ids.length === 0 };
 }
 
 /** Linhas e contagem completa (no banco) de um quadro pela regra única. */
@@ -97,6 +104,7 @@ export async function readDeadlineFacts(
 ): Promise<DeadlineRead> {
   const boards = await resolveBoardIds(client, scope);
   if (boards.error) return { error: boards.error };
+  if (boards.notVisible) return { error: BOARD_NOT_VISIBLE };
 
   const rows: DeadlineFact[] = [];
   let total = 0;

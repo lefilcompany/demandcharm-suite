@@ -112,7 +112,7 @@ function mockClient(db: Db) {
         error: null,
       };
     } else if (call.target === "demands") rows = db.demands;
-    else if (call.target === "boards") rows = db.boards ?? [];
+    else if (call.target === "boards") rows = db.boards ?? [...new Set<string>(db.demands.map((d: any) => d.board_id))].map((id) => ({ id, created_at: "2026-01-01" }));
     else if (call.target === "demand_due_date_changes") rows = db.changes ?? [];
     else throw new Error(`Leitura não prevista: ${call.target}`);
 
