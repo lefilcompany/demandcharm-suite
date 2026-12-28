@@ -1,7 +1,8 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, zPage } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
-import { ok, okList, okCreated, okUpdated, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { ok, okCreated, okUpdated, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { applyState, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
 import { zUuid, definedOnly } from "../../_shared/zod-common";
@@ -9,17 +10,22 @@ import { zUuid, definedOnly } from "../../_shared/zod-common";
 export const listNotesTool = defineTool({
   name: "list_notes",
   title: "List notes",
-  description: "List notes accessible to the user in a team.",
-  inputSchema: { team_id: zUuid, include_archived: z.boolean().optional() },
+  description: "List notes accessible to the user in a team, most recently updated first. Rows are compact (no content); use get_note for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, include_archived: z.boolean().optional(), ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id, include_archived }, ctx) => {
+  handler: async ({ team_id, include_archived, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    let q = sb(ctx).from("notes").select("id, title, icon, cover_url, archived, is_public, tags, parent_id, updated_at, created_at, created_by")
-      .eq("team_id", team_id).order("updated_at", { ascending: false });
+    const opened = openPage({
+      tool: "list_notes", table: "notes", sort: { column: "updated_at", ascending: false },
+      userId: ctx.getUserId(), filters: { team_id, include_archived: !!include_archived }, input: { limit, cursor, include_total },
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("notes").select("id, title, icon, cover_url, archived, is_public, tags, parent_id, updated_at, created_at, created_by", { count: page.countMode }).eq("team_id", team_id);
     if (!include_archived) q = q.eq("archived", false);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("notes", data ?? []);
+    return page.close("notes", data ?? [], { total: count });
   },
 });
 

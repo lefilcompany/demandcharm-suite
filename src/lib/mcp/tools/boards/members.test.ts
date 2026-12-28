@@ -72,6 +72,8 @@ function mockBoardMembersClient(opts: {
         return query;
       }),
       order: vi.fn((column: string) => { calls.orders.push(column); return query; }),
+      limit: vi.fn(() => query),
+      or: vi.fn(() => query),
       then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => {
         // Simula as duas falhas reais da revisão sem acessar o banco.
         let error = opts.error ?? null;

@@ -1,23 +1,29 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, zPage } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
-import { ok, okList, okDeleted, err, fromPgError, requireAuth, type ErrorCode } from "../../_shared/envelope";
+import { ok, okDeleted, err, fromPgError, requireAuth, type ErrorCode } from "../../_shared/envelope";
 import { affectedRow, noEffect } from "../../_shared/effect";
 import { zUuid } from "../../_shared/zod-common";
 
 export const listAttachmentsTool = defineTool({
   name: "list_attachments",
   title: "List attachments",
-  description: "List file attachments on a demand (metadata only).",
-  inputSchema: { demand_id: zUuid },
+  description: "List file attachments on a demand (metadata only), newest first. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { demand_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ demand_id }, ctx) => {
+  handler: async ({ demand_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_attachments")
-      .select("id, demand_id, file_name, file_path, file_size, file_type, uploaded_by, created_at")
-      .eq("demand_id", demand_id).order("created_at", { ascending: false });
+    const opened = openPage({
+      tool: "list_attachments", table: "demand_attachments", sort: { column: "created_at", ascending: false },
+      userId: ctx.getUserId(), filters: { demand_id }, input: { limit, cursor, include_total },
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demand_attachments").select("id, demand_id, file_name, file_path, file_size, file_type, uploaded_by, created_at", { count: page.countMode }).eq("demand_id", demand_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("attachments", data ?? []);
+    return page.close("attachments", data ?? [], { total: count });
   },
 });
 

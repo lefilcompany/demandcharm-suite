@@ -1,7 +1,8 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, zPage } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb, type Row } from "../../_shared/supabase";
-import { okList, okCreated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { okCreated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { affectedRow, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
 import { zUuid } from "../../_shared/zod-common";
@@ -138,19 +139,26 @@ export const listDemandShareTokensTool = defineTool({
   description:
     "List the public links of a demand: id, dates, creator, auto-join flag and state (active, expired, revoked). " +
     "The link address itself is never returned here; it is shown only when the link is created.",
-  inputSchema: { demand_id: zUuid },
+  inputSchema: { demand_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ demand_id }, ctx) => {
+  handler: async ({ demand_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
+    const opened = openPage({
+      tool: "list_demand_share_tokens", table: "demand_share_tokens", sort: { column: "created_at", ascending: true },
+      userId: ctx.getUserId(), filters: { demand_id }, input: { limit, cursor, include_total },
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
     const client = sb(ctx);
     const read = await client.from("demands").select("id").eq("id", demand_id).maybeSingle();
     if (read.error) return fromPgError(read.error);
     if (!read.data) return err("NOT_FOUND", "Demanda não encontrada ou não visível para sua conta.");
-    const { data, error } = await client.from("demand_share_tokens").select(LINK_META)
-      .eq("demand_id", demand_id).order("created_at", { ascending: true });
+    const { data, error, count } = await page.apply(
+      client.from("demand_share_tokens").select(LINK_META, { count: page.countMode }).eq("demand_id", demand_id),
+    );
     if (error) return fromPgError(error);
     const now = Date.now();
-    return okList("tokens", (data ?? []).map((l) => toLinkJson(l, now)));
+    return page.close("tokens", data ?? [], { map: (l) => toLinkJson(l, now), total: count });
   },
 });
 

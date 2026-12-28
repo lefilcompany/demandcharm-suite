@@ -1,27 +1,30 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, project, zPage, zView } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb, type Json } from "../../_shared/supabase";
-import { ok, okList, okUpdated, fromPgError, requireAuth } from "../../_shared/envelope";
+import { ok, okUpdated, fromPgError, requireAuth } from "../../_shared/envelope";
 import { applyState } from "../../_shared/effect";
 import { zUuid } from "../../_shared/zod-common";
 
 export const listNotificationsTool = defineTool({
   name: "list_notifications",
   title: "List my notifications",
-  description: "List the signed-in user's notifications (optionally only unread).",
-  inputSchema: {
-    only_unread: z.boolean().optional(),
-    limit: z.number().int().min(1).max(200).optional(),
-  },
+  description: "List the signed-in user's notifications, newest first (optionally only unread). Use view: 'summary' for compact rows. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { only_unread: z.boolean().optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ only_unread, limit }, ctx) => {
+  handler: async ({ only_unread, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    let q = sb(ctx).from("notifications").select("*").eq("user_id", ctx.getUserId())
-      .order("created_at", { ascending: false }).limit(limit ?? 50);
+    const opened = openPage({
+      tool: "list_notifications", table: "notifications", sort: { column: "created_at", ascending: false },
+      userId: ctx.getUserId(), filters: { only_unread: !!only_unread }, input: { limit, cursor, include_total }, defaultLimit: 50,
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("notifications").select("*", { count: page.countMode }).eq("user_id", ctx.getUserId());
     if (only_unread) q = q.eq("read", false);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("notifications", data ?? []);
+    return page.close("notifications", data ?? [], { map: (row) => project(row, view, ["id", "title", "type", "read", "link", "created_at"]), total: count });
   },
 });
 

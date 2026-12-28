@@ -129,3 +129,64 @@ describe("MCP-16 — handler, JSON-RPC e cliente", () => {
     } finally { delete process.env.SOMA_MCP_SUSPENDED_TOOLS; }
   });
 });
+
+describe("MCP-17 — paginação pelo cliente real", () => {
+  const PAGED = ["list_team_members", "list_team_positions", "list_boards", "list_board_members", "list_board_services", "list_demands", "search_demands",
+    "list_subtasks", "list_comments", "list_attachments", "list_time_entries", "list_services", "list_notes", "list_projects", "list_demand_requests",
+    "list_templates", "list_recurring_demands", "list_notifications", "list_demand_share_tokens", "overdue_demands", "due_soon_demands"];
+  const UNPAGED = ["list_my_teams", "list_board_statuses", "risk_of_delay"];
+
+  it("o catálogo (tools/list) pagina pelo protocolo e não usa o cursor das listas de negócio", async () => {
+    const listed: any = await client.listTools();
+    expect(listed.tools.length).toBe(101);
+    expect(listed.nextCursor).toBeUndefined();
+    for (const k of ["has_more", "next_cursor", "returned_count", "count"]) expect(k in listed).toBe(false);
+    // um cursor de lista de negócio não tem efeito sobre o catálogo: ele continua completo
+    vi.mocked(sb).mockReturnValue(fakeBackend(() => ({ data: [fakeRowsPage(0), fakeRowsPage(1)], error: null })).client);
+    const page: any = await client.callTool({ name: "list_demands", arguments: { board_id: ID, limit: 1 } });
+    const business = page.structuredContent.next_cursor;
+    expect(typeof business).toBe("string");
+    const again: any = await client.listTools({ cursor: business });
+    expect(again.tools.map((t: any) => t.name)).toEqual(listed.tools.map((t: any) => t.name));
+    expect(again.nextCursor).toBeUndefined();
+  });
+
+  it("toda lista de negócio publica limit e cursor na entrada e os campos de página na saída; as exceções ficam como estavam", async () => {
+    const listed = await client.listTools();
+    const byName = new Map(listed.tools.map((t) => [t.name, t]));
+    for (const name of PAGED) {
+      const t = byName.get(name)!;
+      expect(Object.keys((t.inputSchema as any).properties), name).toEqual(expect.arrayContaining(["limit", "cursor"]));
+      expect((t.inputSchema as any).required ?? [], name).not.toEqual(expect.arrayContaining(["limit"]));
+      expect((t.inputSchema as any).required ?? [], name).not.toEqual(expect.arrayContaining(["cursor"]));
+      expect(Object.keys((t.outputSchema as any).properties), name).toEqual(expect.arrayContaining(["count", "returned_count", "limit", "has_more", "next_cursor", "total_count"]));
+    }
+    for (const name of UNPAGED) {
+      const t = byName.get(name)!;
+      expect(Object.keys((t.inputSchema as any).properties ?? {}), name).not.toContain("cursor");
+      expect(Object.keys((t.outputSchema as any).properties), name).not.toContain("next_cursor");
+    }
+    const lists = listed.tools.filter((t) => /^(list_|search_)/.test(t.name) || /_demands$/.test(t.name) && /overdue|due_soon/.test(t.name)).map((t) => t.name);
+    expect(lists.filter((n) => !PAGED.includes(n) && !UNPAGED.includes(n) && n !== "list_capabilities")).toEqual([]);
+  });
+
+  it("cliente anterior (só os argumentos antigos) passa pela conferência do cliente e ainda recebe a lista e `count`", async () => {
+    vi.mocked(sb).mockReturnValue(fakeBackend().client);
+    const out: any = await client.callTool({ name: "list_demands", arguments: { board_id: ID, limit: 50 } });
+    expect(out.isError).toBeFalsy();
+    expect(out.structuredContent).toMatchObject({ count: 1, returned_count: 1, has_more: false, next_cursor: null, limit: 50, partial: false });
+    expect(out.structuredContent.demands.length).toBe(1);
+    expect("total_count" in out.structuredContent).toBe(false);
+  });
+
+  it("cursor recusado é erro de negócio (VALIDATION), não erro de protocolo, e nada é lido", async () => {
+    const backend = fakeBackend(); vi.mocked(sb).mockReturnValue(backend.client);
+    const out: any = await client.callTool({ name: "list_demands", arguments: { board_id: ID, cursor: "cursor-de-outra-consulta" } });
+    expect(errorSchema.parse(out.structuredContent)).toMatchObject({ domain_code: "VALIDATION", retryable: false });
+    expect(backend.calls.length).toBe(0);
+  });
+});
+
+function fakeRowsPage(i: number) {
+  return { id: `a0c00002-0000-4000-8000-00000000000${i}`, title: "Demanda fictícia", created_at: `2099-01-0${i + 1}T10:00:00+00:00`, board_id: ID, archived: false };
+}

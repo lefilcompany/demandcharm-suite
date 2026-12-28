@@ -1,4 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, zPage } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
 import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
@@ -14,17 +15,24 @@ const BOARD_ARCHIVING_WARNING = "O SoMA+ não possui arquivamento de quadros; in
 export const listBoardsTool = defineTool({
   name: "list_boards",
   title: "List boards",
-  description: "List boards for a team. Board archiving is not supported, so include_archived has no effect. Respects RLS — only boards the user can see.",
-  inputSchema: { team_id: zUuid, include_archived: z.boolean().optional() },
+  description: "List boards for a team, oldest first. Board archiving is not supported, so include_archived has no effect. Respects RLS — only boards the user can see. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, include_archived: z.boolean().optional(), ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id }, ctx) => {
+  handler: async ({ team_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
+    // include_archived não muda o conjunto (não existe arquivamento de quadro), então não entra no cursor.
+    const opened = openPage({
+      tool: "list_boards", table: "boards", sort: { column: "created_at", ascending: true },
+      userId: ctx.getUserId(), filters: { team_id }, input: { limit, cursor, include_total },
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
     const q = sb(ctx).from("boards")
-      .select(BOARD_OPERATIONAL_FIELDS)
-      .eq("team_id", team_id).order("created_at");
-    const { data, error } = await q;
+      .select(BOARD_OPERATIONAL_FIELDS, { count: page.countMode })
+      .eq("team_id", team_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("boards", data ?? [], { warnings: [BOARD_ARCHIVING_WARNING] });
+    return page.close("boards", data ?? [], { total: count, extras: { warnings: [BOARD_ARCHIVING_WARNING] } });
   },
 });
 
@@ -142,25 +150,30 @@ function toBoardMember(row: RawBoardMemberRow) {
 export const listBoardMembersTool = defineTool({
   name: "list_board_members",
   title: "List board members",
-  description: "List members of a board with role, joined_at and the member's public profile. Email addresses are not exposed.",
-  inputSchema: { board_id: zUuid },
+  description: "List members of a board with role, joined_at and the member's public profile, oldest membership first. Email addresses are not exposed. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { board_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id }, ctx) => {
+  handler: async ({ board_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("board_members")
-      .select(BOARD_MEMBER_SELECT)
-      .eq("board_id", board_id)
-      .order("joined_at", { ascending: true })
-      .order("id", { ascending: true });
+    const opened = openPage({
+      tool: "list_board_members", table: "board_members", sort: { column: "joined_at", ascending: true },
+      userId: ctx.getUserId(), filters: { board_id }, input: { limit, cursor, include_total },
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    const q = sb(ctx).from("board_members")
+      .select(BOARD_MEMBER_SELECT, { count: page.countMode })
+      .eq("board_id", board_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    const members = ((data ?? []) as RawBoardMemberRow[]).map(toBoardMember);
-    const missingProfiles = members.filter((member) => member.profiles === null).length;
+    const rows = (data ?? []) as RawBoardMemberRow[];
+    const missingProfiles = rows.slice(0, page.size).filter((row) => toBoardMember(row).profiles === null).length;
     const warnings = missingProfiles === 0 ? [] : [
       missingProfiles === 1
         ? "1 membro está sem perfil visível; o vínculo foi mantido."
         : `${missingProfiles} membros estão sem perfil visível; os vínculos foram mantidos.`,
     ];
-    return okList("members", members, { warnings });
+    return page.close("members", rows, { map: toBoardMember, total: count, extras: { warnings } });
   },
 });
 
@@ -295,16 +308,21 @@ export const listBoardStatusesTool = defineTool({
 export const listBoardServicesTool = defineTool({
   name: "list_board_services",
   title: "List board services",
-  description: "List services attached (authorized) to a board.",
-  inputSchema: { board_id: zUuid },
+  description: "List services attached (authorized) to a board, oldest link first. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { board_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id }, ctx) => {
+  handler: async ({ board_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("board_services")
-      .select("service_id, monthly_limit, services(id, name, description, estimated_hours, price_cents)")
-      .eq("board_id", board_id);
+    const opened = openPage({
+      tool: "list_board_services", table: "board_services", sort: { column: "created_at", ascending: true },
+      userId: ctx.getUserId(), filters: { board_id }, input: { limit, cursor, include_total },
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("board_services").select("id, service_id, monthly_limit, created_at, services(id, name, description, estimated_hours, price_cents)", { count: page.countMode }).eq("board_id", board_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("services", data ?? []);
+    return page.close("services", data ?? [], { total: count });
   },
 });
 

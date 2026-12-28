@@ -1,24 +1,31 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, project, zPage, zView } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
-import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { ok, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { urls } from "../../_shared/urls";
 import { zUuid } from "../../_shared/zod-common";
 
 export const listServicesTool = defineTool({
   name: "list_services",
   title: "List services",
-  description: "List services registered by a team (catalog of deliverables).",
-  inputSchema: { team_id: zUuid, parent_id: zUuid.nullable().optional() },
+  description: "List services registered by a team (catalog of deliverables), by name. Use view: 'summary' for compact rows and get_service for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, parent_id: zUuid.nullable().optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id, parent_id }, ctx) => {
+  handler: async ({ team_id, parent_id, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    let q = sb(ctx).from("services").select("*").eq("team_id", team_id).order("name");
+    const opened = openPage({
+      tool: "list_services", table: "services", sort: { column: "name", ascending: true },
+      userId: ctx.getUserId(), filters: { team_id, parent_id }, input: { limit, cursor, include_total },
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("services").select("*", { count: page.countMode }).eq("team_id", team_id);
     // `is` só aceita nulo: um ID informado é comparado por igualdade.
     if (parent_id !== undefined) q = parent_id === null ? q.is("parent_id", null) : q.eq("parent_id", parent_id);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("services", data ?? []);
+    return page.close("services", data ?? [], { map: (row) => project(row, view, ["id", "name", "parent_id", "is_folder", "is_active", "estimated_hours", "price_cents", "sort_order"]), total: count });
   },
 });
 

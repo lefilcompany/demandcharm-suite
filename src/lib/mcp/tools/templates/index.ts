@@ -1,23 +1,30 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, project, zPage, zView } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
-import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { ok, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { affectedRow, noEffect } from "../../_shared/effect";
 import { zUuid, zPriority, definedOnly } from "../../_shared/zod-common";
 
 export const listTemplatesTool = defineTool({
   name: "list_templates",
   title: "List demand templates",
-  description: "List reusable demand templates for a team.",
-  inputSchema: { team_id: zUuid, board_id: zUuid.optional() },
+  description: "List reusable demand templates for a team, by name. Use view: 'summary' for compact rows and get_template for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, board_id: zUuid.optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id, board_id }, ctx) => {
+  handler: async ({ team_id, board_id, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    let q = sb(ctx).from("demand_templates").select("*").eq("team_id", team_id).order("name");
+    const opened = openPage({
+      tool: "list_templates", table: "demand_templates", sort: { column: "name", ascending: true },
+      userId: ctx.getUserId(), filters: { team_id, board_id }, input: { limit, cursor, include_total },
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demand_templates").select("*", { count: page.countMode }).eq("team_id", team_id);
     if (board_id) q = q.eq("board_id", board_id);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("templates", data ?? []);
+    return page.close("templates", data ?? [], { map: (row) => project(row, view, ["id", "name", "board_id", "service_id", "priority", "updated_at"]), total: count });
   },
 });
 

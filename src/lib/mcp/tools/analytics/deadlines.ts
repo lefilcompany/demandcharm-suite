@@ -1,4 +1,5 @@
 import type { Db, Row } from "../../_shared/supabase";
+import type { Page } from "../../_shared/pagination";
 
 /**
  * Regra única de atraso e vencimento do MCP.
@@ -70,32 +71,43 @@ export async function resolveBoardIds(
   return { ids, notVisible: !!scope.board_id && ids.length === 0 };
 }
 
-/** Linhas e contagem completa (no banco) de um quadro pela regra única. */
+/**
+ * Linhas e contagens (no banco) de um quadro pela regra única.
+ * `after` continua a leitura depois de uma posição (MCP-17). `remaining` conta as linhas a partir
+ * dessa posição e `total` conta todas as do quadro, sem o corte — é o número que confere com o resumo.
+ */
 export async function readBoardDeadlineFacts(
-  client: Db, boardId: string, timezone: string, rule: DeadlineRule, limit: number,
+  client: Db, boardId: string, timezone: string, rule: DeadlineRule, limit: number, after: string | null = null,
 ) {
-  let q = client
-    .rpc("board_demand_facts", { p_board_id: boardId, p_tz: timezone }, { count: "exact" })
-    .select(FACT_FIELDS);
-  q = rule.kind === "overdue"
-    ? q.eq("is_overdue_now", true)
-    : q.eq("is_delivered", false).gte("due_in_days", 0).lte("due_in_days", rule.windowDays);
-  const { data, error, count } = await q
-    .order("due_on", { ascending: true })
-    .order("id", { ascending: true })
-    .limit(limit);
-  if (error) return { error: error as PgError };
-  const rows: DeadlineFact[] = data ?? [];
-  return { rows, total: typeof count === "number" ? count : rows.length };
+  const facts = (head: boolean) => {
+    const q = client
+      .rpc("board_demand_facts", { p_board_id: boardId, p_tz: timezone }, { count: "exact", head })
+      .select(FACT_FIELDS);
+    return rule.kind === "overdue"
+      ? q.eq("is_overdue_now", true)
+      : q.eq("is_delivered", false).gte("due_in_days", 0).lte("due_in_days", rule.windowDays);
+  };
+  let page = facts(false);
+  if (after) page = page.or(after);
+  const [read, whole] = await Promise.all([
+    page.order("due_on", { ascending: true, nullsFirst: false }).order("id", { ascending: true }).limit(limit),
+    after ? facts(true) : null,
+  ]);
+  if (read.error) return { error: read.error as PgError };
+  if (whole?.error) return { error: whole.error as PgError };
+  const rows: DeadlineFact[] = read.data ?? [];
+  const remaining = typeof read.count === "number" ? read.count : rows.length;
+  return { rows, remaining, total: whole ? (typeof whole.count === "number" ? whole.count : remaining) : remaining };
 }
 
 export type DeadlineRead =
   | { error: PgError }
-  | { rows: DeadlineFact[]; total: number; boards: number; failedBoards: number };
+  | { rows: DeadlineFact[]; total: number; remaining: number; boards: number; failedBoards: number };
 
 /**
  * Lê as demandas vencidas ou a vencer do escopo. `total` é a contagem completa, não
- * limitada por `limit`, e é o número que reconcilia com o resumo do quadro.
+ * limitada por `limit` nem pela continuação, e é o número que reconcilia com o resumo do quadro;
+ * `remaining` é o que existe a partir da posição pedida (igual a `total` na primeira página).
  */
 export async function readDeadlineFacts(
   client: Db,
@@ -103,6 +115,7 @@ export async function readDeadlineFacts(
   timezone: string,
   rule: DeadlineRule,
   limit: number,
+  after: string | null = null,
 ): Promise<DeadlineRead> {
   const boards = await resolveBoardIds(client, scope);
   if (boards.error) return { error: boards.error };
@@ -110,16 +123,18 @@ export async function readDeadlineFacts(
 
   const rows: DeadlineFact[] = [];
   let total = 0;
+  let remaining = 0;
   let failedBoards = 0;
   let firstError: PgError | null = null;
   for (let i = 0; i < boards.ids.length; i += BOARD_BATCH) {
     const batch = await Promise.all(
-      boards.ids.slice(i, i + BOARD_BATCH).map((id) => readBoardDeadlineFacts(client, id, timezone, rule, limit)),
+      boards.ids.slice(i, i + BOARD_BATCH).map((id) => readBoardDeadlineFacts(client, id, timezone, rule, limit, after)),
     );
     for (const r of batch) {
       if ("error" in r) { failedBoards++; firstError ??= r.error!; continue; }
       rows.push(...r.rows);
       total += r.total;
+      remaining += r.remaining;
     }
   }
   // Um quadro pedido pelo ID, ou todos os quadros falhando, é erro e não lista vazia.
@@ -127,7 +142,7 @@ export async function readDeadlineFacts(
 
   rows.sort((a, b) =>
     (a.due_on ?? "") === (b.due_on ?? "") ? (a.id < b.id ? -1 : 1) : (a.due_on ?? "") < (b.due_on ?? "") ? -1 : 1);
-  return { rows: rows.slice(0, limit), total, boards: boards.ids.length, failedBoards };
+  return { rows: rows.slice(0, limit), total, remaining, boards: boards.ids.length, failedBoards };
 }
 
 /** Campos da demanda para as linhas escolhidas pela regra, lidos com o RLS do usuário. */
@@ -146,15 +161,27 @@ export async function readDemandRows(
   return { byId };
 }
 
-export function scopeWarnings(read: { total: number; failedBoards: number }, returned: number): string[] {
+export function scopeWarnings(read: { total: number; remaining: number; failedBoards: number }, returned: number, continued = false): string[] {
   const warnings: string[] = [];
   if (read.failedBoards > 0) {
     warnings.push(
       `${read.failedBoards} quadro(s) do escopo não puderam ser lidos; os totais cobrem apenas os demais.`,
     );
   }
-  if (read.total > returned) {
-    warnings.push(`A lista traz ${returned} de ${read.total} demandas; aumente limit ou consulte por quadro.`);
+  if (read.remaining > returned && !continued) {
+    warnings.push(`A lista traz ${returned} de ${read.total} demandas; continue com cursor = next_cursor, mantendo os mesmos filtros.`);
   }
   return warnings;
+}
+
+/** Campos de paginação das listas de prazo: a posição é a da última linha lida pela regra, mesmo que o detalhe dela não esteja visível. */
+export function deadlinePaging(page: Page, read: { rows: DeadlineFact[]; remaining: number }, returned: number) {
+  const has_more = read.remaining > read.rows.length;
+  return {
+    count: returned,
+    returned_count: returned,
+    limit: page.size,
+    has_more,
+    next_cursor: has_more && read.rows.length ? page.cursorAfter(read.rows[read.rows.length - 1]) : null,
+  };
 }

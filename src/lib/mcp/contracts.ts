@@ -8,7 +8,8 @@
  * esquema do banco); o que o contrato fixa é a forma da resposta.
  *
  * Famílias:
- *  - lista      `{ <chave>: [...], count }`
+ *  - lista      `{ <chave>: [...], count }` — só as exceções registradas em docs/mcp/MCP-17 (conjunto pequeno e fechado)
+ *  - página     `{ <chave>: [...], count, returned_count, limit, has_more, next_cursor, total_count? }` (MCP-17)
  *  - leitura    `{ <chave>: registro }` ou campos nomeados
  *  - criação    `{ success: true, operation: "create", ... }`
  *  - alteração  `{ success: true, operation: "update", effect, ... }`
@@ -99,6 +100,16 @@ const make = (family: string, shape: Shape, extra: Partial<OutputContract> = {})
   ({ family, shape: { ...ENVELOPE_SHAPE, ...shape }, ...extra });
 
 const listOf = (key: string, extra: Shape = {}) => make("lista", { [key]: rows, count: num.int().nonnegative(), ...extra });
+/** Campos de paginação (MCP-17). `count` é o tamanho da página, mantido para clientes anteriores ao cursor. */
+export const PAGE_SHAPE = {
+  count: num.int().nonnegative().describe("Rows in this page (same as returned_count; kept for older clients)."),
+  returned_count: num.int().nonnegative(),
+  limit: num.int().positive().describe("Page size used."),
+  has_more: bool.describe("true when more rows exist after this page."),
+  next_cursor: nstr.describe("Send as cursor, with the same filters, to read the next page. null on the last page."),
+  total_count: num.int().nonnegative().optional().describe("All rows matching the filters. Present only when counted reliably."),
+};
+const pageOf = (key: string, extra: Shape = {}) => make("página", { [key]: rows, ...PAGE_SHAPE, ...extra });
 const read = (shape: Shape) => make("leitura", shape);
 const created = (shape: Shape) => make("criação", { success: z.literal(true), operation: z.literal("create"), ...shape });
 const updated = (shape: Shape) => make("alteração", { success: z.literal(true), operation: z.literal("update"), effect, ...shape });
@@ -116,28 +127,28 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   // ---- equipes
   list_my_teams: listOf("teams"),
   get_team: read({ team: record }),
-  list_team_members: listOf("members"),
-  list_team_positions: listOf("performances"),
+  list_team_members: pageOf("members"),
+  list_team_positions: pageOf("performances"),
   join_team_with_code: action({ result: json }),
   get_plan_limits: read({ subscription: row }),
 
   // ---- quadros
-  list_boards: listOf("boards"),
+  list_boards: pageOf("boards"),
   get_board: read({ board: record }),
   create_board: created({ board: row }),
   update_board: updated({ board: record }),
   archive_board: unavailable(),
-  list_board_members: listOf("members"),
+  list_board_members: pageOf("members"),
   add_board_member: created({ member: row }),
   update_board_member_role: updated({ member: record }),
   remove_board_member: deleted(),
   list_board_statuses: listOf("statuses"),
-  list_board_services: listOf("services"),
+  list_board_services: pageOf("services"),
   attach_service_to_board: created({ attachment: row }),
 
   // ---- demandas
-  list_demands: listOf("demands"),
-  search_demands: listOf("demands"),
+  list_demands: pageOf("demands"),
+  search_demands: pageOf("demands"),
   get_demand: read({ demand: record, assignees: rows }),
   create_demand: created({ effect, demand: record, assignees: list, responsible_user_id: str }),
   update_demand: updated({ demand: record.optional(), deadline: record.optional() }),
@@ -155,19 +166,19 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   }),
 
   // ---- subtarefas
-  list_subtasks: listOf("subtasks"),
+  list_subtasks: pageOf("subtasks"),
   create_subtask: created({ subtask: row }),
   toggle_subtask: updated({ subtask: record }),
   update_subtask: updated({ subtask: record }),
   delete_subtask: deleted(),
 
   // ---- comentários
-  list_comments: listOf("comments"),
+  list_comments: pageOf("comments"),
   post_comment: created({ comment: row }),
   delete_comment: deleted(),
 
   // ---- anexos
-  list_attachments: listOf("attachments"),
+  list_attachments: pageOf("attachments"),
   get_attachment_url: read({ url: str, file_name: nstr, expires_in: num }),
   delete_attachment: deleted({ steps: record, resumed: bool, attachment: record }),
   request_attachment_upload: read({
@@ -179,31 +190,31 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   start_demand_timer: created({ timer: row, closed_previous: num.int().nonnegative() }),
   stop_demand_timer: updated({ stopped: list }),
   get_active_timer: read({ timer: row }),
-  list_time_entries: listOf("entries"),
+  list_time_entries: pageOf("entries"),
   log_time_entry: created({ entry: row }),
 
   // ---- serviços
-  list_services: listOf("services"),
+  list_services: pageOf("services"),
   get_service: read({ service: record }),
   create_service: unavailable(),
   update_service: unavailable(),
   delete_service: unavailable(),
 
   // ---- notas
-  list_notes: listOf("notes"),
+  list_notes: pageOf("notes"),
   get_note: read({ note: record }),
   create_note: created({ note: row }),
   update_note: updated({ note: record }),
   archive_note: updated({ note: record }),
 
   // ---- projetos
-  list_projects: listOf("projects"),
+  list_projects: pageOf("projects"),
   get_project: read({ project: record }),
   create_project: created({ project: row }),
   link_demand_to_project: created({ link: row }),
 
   // ---- solicitações
-  list_demand_requests: listOf("requests"),
+  list_demand_requests: pageOf("requests"),
   get_demand_request: read({ request: record }),
   create_demand_request: created({ request: row }),
   respond_to_request: updated({
@@ -217,14 +228,14 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   }),
 
   // ---- modelos
-  list_templates: listOf("templates"),
+  list_templates: pageOf("templates"),
   get_template: read({ template: record }),
   create_template: created({ template: row }),
   update_template: updated({ template: record }),
   delete_template: deleted(),
 
   // ---- recorrências
-  list_recurring_demands: listOf("recurring"),
+  list_recurring_demands: pageOf("recurring"),
   get_recurring_demand: read({ recurring: record }),
   create_recurring_demand: created({ recurring: row }),
   update_recurring_demand: updated({ recurring: record }),
@@ -233,7 +244,7 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   delete_recurring: deleted(),
 
   // ---- notificações
-  list_notifications: listOf("notifications"),
+  list_notifications: pageOf("notifications"),
   mark_notification_read: updated({ notification: record }),
   mark_all_read: action({ updated: num.int().nonnegative() }),
   get_notification_preferences: read({ preferences: record }),
@@ -241,7 +252,7 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
 
   // ---- links públicos
   create_demand_share_token: created({ effect, token: record, share_url: str }),
-  list_demand_share_tokens: listOf("tokens"),
+  list_demand_share_tokens: pageOf("tokens"),
   revoke_demand_share_token: deleted(),
 
   // ---- resumos
@@ -251,10 +262,12 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   }),
   overdue_demands: summary({
     overdue: rows, count: num.int().nonnegative(), total_count: num.int().nonnegative(), truncated: bool,
+    returned_count: PAGE_SHAPE.returned_count, limit: PAGE_SHAPE.limit, has_more: PAGE_SHAPE.has_more, next_cursor: PAGE_SHAPE.next_cursor,
     deadline_history_available: bool, reference: record,
   }),
   due_soon_demands: summary({
-    due_soon: rows, count: num.int().nonnegative(), total_count: num.int().nonnegative(), truncated: bool, reference: record,
+    due_soon: rows, count: num.int().nonnegative(), total_count: num.int().nonnegative(), truncated: bool,
+    returned_count: PAGE_SHAPE.returned_count, limit: PAGE_SHAPE.limit, has_more: PAGE_SHAPE.has_more, next_cursor: PAGE_SHAPE.next_cursor, reference: record,
   }),
   get_operational_snapshot: summary({
     status: str, scope: record, period: record, reference: record, counts: record, coverage: record,

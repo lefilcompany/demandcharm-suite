@@ -1,0 +1,121 @@
+MCP-17 — paginação no banco local isolado · 2026-12-28T15:58:18.591Z
+conferências: 103 · falhas: 0
+
+## 1. Percurso completo: IDs por página × consulta de referência no banco local
+ok   | list_demands (1.125 ativas, 40 horários distintos) | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 1125 · lido 1125 IDs, 1125 distintos, 23 página(s) [50,50,50,…,50,25]
+ok   | list_demands (1.125 ativas, 40 horários distintos) | limit 45 | mesma sequência da referência, sem perda nem repetição | referência 1125 · lido 1125 IDs, 1125 distintos, 25 página(s) [45,45,45,…,45,45]
+ok   | list_demands (1.125 ativas, 40 horários distintos) | limit 200 | mesma sequência da referência, sem perda nem repetição | referência 1125 · lido 1125 IDs, 1125 distintos, 6 página(s) [200,200,200,200,200,125]
+ok   | list_demands (1.125 ativas, 40 horários distintos) | limit 7 | mesma sequência da referência, sem perda nem repetição | referência 1125 · lido 1125 IDs, 1125 distintos, 161 página(s) [7,7,7,…,7,5]
+ok   | list_demands (1.250 com arquivadas — página final exata (25 × 50)) | limit 50 | mesma sequência da referência, sem perda nem repetição | referência 1250 · lido 1250 IDs, 1250 distintos, 25 página(s) [50,50,50,…,50,50]
+ok   | list_demands (1.250 com arquivadas — página final exata (25 × 50)) | limit 125 | mesma sequência da referência, sem perda nem repetição | referência 1250 · lido 1250 IDs, 1250 distintos, 10 página(s) [125,125,125,…,125,125]
+ok   | list_demands (1.250 com arquivadas — página final exata (25 × 50)) | limit 200 | mesma sequência da referência, sem perda nem repetição | referência 1250 · lido 1250 IDs, 1250 distintos, 7 página(s) [200,200,200,200,200,200,50]
+ok   | list_demands (filtro de etapa e prioridade) | limit 30 | mesma sequência da referência, sem perda nem repetição | referência 250 · lido 250 IDs, 250 distintos, 9 página(s) [30,30,30,…,30,10]
+ok   | search_demands (busca na equipe (1.425 resultados)) | limit 100 | mesma sequência da referência, sem perda nem repetição | referência 1425 · lido 1425 IDs, 1425 distintos, 15 página(s) [100,100,100,…,100,25]
+ok   | search_demands (busca na equipe (1.425 resultados)) | limit 33 | mesma sequência da referência, sem perda nem repetição | referência 1425 · lido 1425 IDs, 1425 distintos, 44 página(s) [33,33,33,…,33,6]
+ok   | search_demands (busca com vírgula, aspas e parênteses) | limit 40 | mesma sequência da referência, sem perda nem repetição | referência 300 · lido 300 IDs, 300 distintos, 8 página(s) [40,40,40,40,40,40,40,20]
+ok   | list_time_entries | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 620 · lido 620 IDs, 620 distintos, 7 página(s) [100,100,100,100,100,100,20]
+ok   | list_time_entries | limit 500 | mesma sequência da referência, sem perda nem repetição | referência 620 · lido 620 IDs, 620 distintos, 2 página(s) [500,120]
+ok   | list_time_entries | limit 31 | mesma sequência da referência, sem perda nem repetição | referência 620 · lido 620 IDs, 620 distintos, 20 página(s) [31,31,31,…,31,31]
+ok   | list_time_entries (por pessoa e período) | limit 20 | mesma sequência da referência, sem perda nem repetição | referência 191 · lido 191 IDs, 191 distintos, 10 página(s) [20,20,20,…,20,11]
+ok   | list_templates | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 1 página(s) [130]
+ok   | list_templates | limit 13 | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 10 página(s) [13,13,13,…,13,13]
+ok   | list_templates | limit 130 | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 1 página(s) [130]
+ok   | list_templates (por quadro) | limit 10 | mesma sequência da referência, sem perda nem repetição | referência 65 · lido 65 IDs, 65 distintos, 7 página(s) [10,10,10,10,10,10,5]
+ok   | list_team_members | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 1 página(s) [130]
+ok   | list_team_members | limit 26 | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 5 página(s) [26,26,26,26,26]
+ok   | list_team_positions | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 1 página(s) [130]
+ok   | list_team_positions | limit 17 | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 8 página(s) [17,17,17,17,17,17,17,11]
+ok   | list_subtasks | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 1 página(s) [130]
+ok   | list_subtasks | limit 10 | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 13 página(s) [10,10,10,…,10,10]
+ok   | list_services | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 180 · lido 180 IDs, 180 distintos, 1 página(s) [180]
+ok   | list_services | limit 60 | mesma sequência da referência, sem perda nem repetição | referência 180 · lido 180 IDs, 180 distintos, 3 página(s) [60,60,60]
+ok   | list_services | limit 9 | mesma sequência da referência, sem perda nem repetição | referência 180 · lido 180 IDs, 180 distintos, 20 página(s) [9,9,9,…,9,9]
+ok   | list_services (só a raiz) | limit 15 | mesma sequência da referência, sem perda nem repetição | referência 90 · lido 90 IDs, 90 distintos, 6 página(s) [15,15,15,15,15,15]
+ok   | list_demand_requests | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 260 · lido 260 IDs, 260 distintos, 6 página(s) [50,50,50,50,50,10]
+ok   | list_demand_requests | limit 200 | mesma sequência da referência, sem perda nem repetição | referência 260 · lido 260 IDs, 260 distintos, 2 página(s) [200,60]
+ok   | list_demand_requests | limit 26 | mesma sequência da referência, sem perda nem repetição | referência 260 · lido 260 IDs, 260 distintos, 10 página(s) [26,26,26,…,26,26]
+ok   | list_demand_requests (pendentes) | limit 13 | mesma sequência da referência, sem perda nem repetição | referência 65 · lido 65 IDs, 65 distintos, 5 página(s) [13,13,13,13,13]
+ok   | list_recurring_demands | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 1 página(s) [130]
+ok   | list_recurring_demands | limit 13 | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 10 página(s) [13,13,13,…,13,13]
+ok   | list_recurring_demands (só ativas) | limit 11 | mesma sequência da referência, sem perda nem repetição | referência 87 · lido 87 IDs, 87 distintos, 8 página(s) [11,11,11,11,11,11,11,10]
+ok   | list_projects | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 1 página(s) [130]
+ok   | list_projects | limit 13 | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 10 página(s) [13,13,13,…,13,13]
+ok   | list_notifications (30 sem data (nulos no fim)) | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 330 · lido 330 IDs, 330 distintos, 7 página(s) [50,50,50,50,50,50,30]
+ok   | list_notifications (30 sem data (nulos no fim)) | limit 30 | mesma sequência da referência, sem perda nem repetição | referência 330 · lido 330 IDs, 330 distintos, 11 página(s) [30,30,30,…,30,30]
+ok   | list_notifications (30 sem data (nulos no fim)) | limit 7 | mesma sequência da referência, sem perda nem repetição | referência 330 · lido 330 IDs, 330 distintos, 48 página(s) [7,7,7,…,7,1]
+ok   | list_notifications (não lidas) | limit 15 | mesma sequência da referência, sem perda nem repetição | referência 165 · lido 165 IDs, 165 distintos, 11 página(s) [15,15,15,…,15,15]
+ok   | list_notes | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 112 · lido 112 IDs, 112 distintos, 1 página(s) [112]
+ok   | list_notes | limit 14 | mesma sequência da referência, sem perda nem repetição | referência 112 · lido 112 IDs, 112 distintos, 8 página(s) [14,14,14,14,14,14,14,14]
+ok   | list_comments (mais recentes primeiro, cada página em ordem cronológica) | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 260 · lido 260 IDs, 260 distintos, 6 página(s) [50,50,50,50,50,10]
+ok   | list_comments (mais recentes primeiro, cada página em ordem cronológica) | limit 26 | mesma sequência da referência, sem perda nem repetição | referência 260 · lido 260 IDs, 260 distintos, 10 página(s) [26,26,26,…,26,26]
+ok   | list_comments (mais recentes primeiro, cada página em ordem cronológica) | limit 200 | mesma sequência da referência, sem perda nem repetição | referência 260 · lido 260 IDs, 260 distintos, 2 página(s) [200,60]
+ok   | list_attachments | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 1 página(s) [130]
+ok   | list_attachments | limit 13 | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 10 página(s) [13,13,13,…,13,13]
+ok   | list_board_services | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 1 página(s) [130]
+ok   | list_board_services | limit 13 | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 10 página(s) [13,13,13,…,13,13]
+ok   | list_boards | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 1 página(s) [130]
+ok   | list_boards | limit 13 | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 10 página(s) [13,13,13,…,13,13]
+ok   | list_board_members | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 1 página(s) [130]
+ok   | list_board_members | limit 13 | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 10 página(s) [13,13,13,…,13,13]
+ok   | list_demand_share_tokens | limit padrão | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 1 página(s) [130]
+ok   | list_demand_share_tokens | limit 13 | mesma sequência da referência, sem perda nem repetição | referência 130 · lido 130 IDs, 130 distintos, 10 página(s) [13,13,13,…,13,13]
+
+## 2. Listas de prazo: mesma leitura em três quadros, com datas repetidas
+ok   | overdue_demands equipe | limit padrão | todas as visíveis, uma vez, na ordem; total_count constante | regra 450 · visíveis 430 · lido 430 IDs, 430 distintos, 9 página(s) [48,47,47,…,48,48] · total_count 450
+ok   | overdue_demands equipe | limit 200 | todas as visíveis, uma vez, na ordem; total_count constante | regra 450 · visíveis 430 · lido 430 IDs, 430 distintos, 3 página(s) [190,192,48] · total_count 450
+ok   | overdue_demands equipe | limit 37 | todas as visíveis, uma vez, na ordem; total_count constante | regra 450 · visíveis 430 · lido 430 IDs, 430 distintos, 13 página(s) [36,35,35,…,36,5] · total_count 450
+ok   | due_soon_demands equipe | limit padrão | todas as visíveis, uma vez, na ordem; total_count constante | regra 260 · visíveis 260 · lido 260 IDs, 260 distintos, 6 página(s) [50,50,50,50,50,10] · total_count 260
+ok   | due_soon_demands equipe | limit 200 | todas as visíveis, uma vez, na ordem; total_count constante | regra 260 · visíveis 260 · lido 260 IDs, 260 distintos, 2 página(s) [200,60] · total_count 260
+ok   | due_soon_demands equipe | limit 37 | todas as visíveis, uma vez, na ordem; total_count constante | regra 260 · visíveis 260 · lido 260 IDs, 260 distintos, 8 página(s) [37,37,37,37,37,37,37,1] · total_count 260
+ok   | overdue_demands quadro | limit padrão | todas as visíveis, uma vez, na ordem; total_count constante | regra 300 · visíveis 280 · lido 280 IDs, 280 distintos, 6 página(s) [47,45,48,46,47,47] · total_count 300
+ok   | overdue_demands quadro | limit 200 | todas as visíveis, uma vez, na ordem; total_count constante | regra 300 · visíveis 280 · lido 280 IDs, 280 distintos, 2 página(s) [186,94] · total_count 300
+ok   | overdue_demands quadro | limit 37 | todas as visíveis, uma vez, na ordem; total_count constante | regra 300 · visíveis 280 · lido 280 IDs, 280 distintos, 9 página(s) [35,33,34,…,36,3] · total_count 300
+
+## 3. Cursor preso à consulta
+ok   | mesmos filtros: o cursor é aceito
+ok   | limit diferente com os mesmos filtros: aceito (o tamanho da página não muda o conjunto)
+ok   | view diferente com os mesmos filtros: aceito (a projeção não muda o conjunto)
+ok   | filtro acrescentado (priority): recusado | VALIDATION · O cursor pertence a outra consulta: ferramenta, conta ou filtros mudaram desde a página anterior. Nada foi lido.
+ok   | filtro trocado (include_archived): recusado | VALIDATION · O cursor pertence a outra consulta: ferramenta, conta ou filtros mudaram desde a página anterior. Nada foi lido.
+ok   | outro quadro: recusado | VALIDATION · O cursor pertence a outra consulta: ferramenta, conta ou filtros mudaram desde a página anterior. Nada foi lido.
+ok   | outra ferramenta: recusado | VALIDATION · O cursor pertence a outra consulta: ferramenta, conta ou filtros mudaram desde a página anterior. Nada foi lido.
+ok   | outra conta: recusado | VALIDATION · O cursor pertence a outra consulta: ferramenta, conta ou filtros mudaram desde a página anterior. Nada foi lido.
+ok   | cursor adulterado: recusado | VALIDATION · O cursor informado não é válido. Use o next_cursor devolvido pela página anterior, sem alterar.
+ok   | texto qualquer no lugar do cursor: recusado | VALIDATION · O cursor informado não é válido. Use o next_cursor devolvido pela página anterior, sem alterar.
+ok   | lista de prazo: janela diferente invalida o cursor | VALIDATION · O cursor pertence a outra consulta: ferramenta, conta ou filtros mudaram desde a página anterior. Nada foi lido.
+ok   | lista de prazo: window_days diferente invalida o cursor | VALIDATION · O cursor pertence a outra consulta: ferramenta, conta ou filtros mudaram desde a página anterior. Nada foi lido.
+ok   | lista de prazo: fuso diferente invalida o cursor | VALIDATION · O cursor pertence a outra consulta: ferramenta, conta ou filtros mudaram desde a página anterior. Nada foi lido.
+
+## 4. Mudanças no meio da leitura
+ok   | nenhuma demanda repetida | 1251 IDs, 1251 distintos, 13 página(s) [100,100,100,…,100,51]
+ok   | toda demanda que existia do começo ao fim aparece uma vez | 1247 permanentes
+ok   | as apagadas antes de serem lidas não aparecem; as criadas no trecho não lido aparecem | 3 apagadas · 4 criadas no trecho
+ok   | as criadas acima da posição já lida não deslocam as páginas seguintes (aparecem numa nova leitura) | 5 novas no topo
+
+## 5. Total só quando confiável
+ok   | sem include_total a resposta não traz total_count
+ok   | include_total na primeira página = contagem do banco | 1120 × 1120
+ok   | na continuação o total não é repetido (a contagem ali cobriria só o restante)
+ok   | count e returned_count são o tamanho da página, nunca o total
+
+## 6. Cliente anterior ao cursor (sem cursor, sem view, sem include_total)
+ok   | list_demands sem argumentos novos: mesmas 50 linhas do topo, com `demands` e `count`
+ok   | as linhas trazem os mesmos campos de antes (projeção completa por padrão)
+ok   | a resposta avisa que há mais itens e como continuar
+ok   | limit continua valendo como tamanho da página (200)
+ok   | lista antes sem limite, com 130 itens: vem inteira, sem aviso
+ok   | lista antes sem limite, com 180 itens: vem inteira no padrão de 200
+
+## 7. Tamanho da resposta em bytes (primeira página, tamanho padrão)
+ok   | list_demands | 50 linhas | resumida menor que a completa, com os mesmos IDs | antes 52954 B · agora completa 53162 B · agora resumida 16862 B (68% menor)
+ok   | search_demands | 25 linhas | resumida menor que a completa, com os mesmos IDs | antes 26647 B · agora completa 26843 B · agora resumida 8693 B (67% menor)
+ok   | list_demand_requests | 50 linhas | resumida menor que a completa, com os mesmos IDs | antes 55057 B · agora completa 55264 B · agora resumida 15064 B (73% menor)
+ok   | list_notifications | 50 linhas | resumida menor que a completa, com os mesmos IDs | antes 28399 B · agora completa 28597 B · agora resumida 7997 B (72% menor)
+ok   | list_templates | 130 linhas | resumida menor que a completa, com os mesmos IDs | antes 98956 B · agora completa 99025 B · agora resumida 23365 B (76% menor)
+ok   | list_recurring_demands | 130 linhas | resumida menor que a completa, com os mesmos IDs | antes 114859 B · agora completa 114928 B · agora resumida 26008 B (77% menor)
+ok   | list_projects | 130 linhas | resumida menor que a completa, com os mesmos IDs | antes 87255 B · agora completa 87324 B · agora resumida 21414 B (75% menor)
+ok   | list_services | 180 linhas | resumida menor que a completa, com os mesmos IDs | antes 138090 B · agora completa 138159 B · agora resumida 33939 B (75% menor)
+ok   | list_comments | 50 linhas | resumida menor que a completa, com os mesmos IDs | antes 21871 B · agora completa 22070 B · agora resumida 10434 B (52% menor)
+
+## 8. Segredos e estado fora das listas
+ok   | lista de links: nenhuma linha traz o segredo, em nenhuma página

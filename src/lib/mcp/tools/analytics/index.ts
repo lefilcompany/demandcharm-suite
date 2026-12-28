@@ -2,10 +2,11 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { sb, type Row } from "../../_shared/supabase";
 import { ok, okList, err, fromPgError, requireAuth } from "../../_shared/envelope";
-import { DEFAULT_TIMEZONE, DEFAULT_WINDOW_DAYS, addDays, readDeadlineFacts, readDemandRows, scopeWarnings, todayInTimezone, resolveBoardIds, BOARD_NOT_VISIBLE } from "./deadlines";
+import { DEFAULT_TIMEZONE, DEFAULT_WINDOW_DAYS, addDays, readDeadlineFacts, readDemandRows, scopeWarnings, deadlinePaging, todayInTimezone, resolveBoardIds, BOARD_NOT_VISIBLE } from "./deadlines";
 import { CAPACITY_LIMIT, readOperationalSnapshot } from "./snapshot";
 import { urls } from "../../_shared/urls";
 import { zUuid } from "../../_shared/zod-common";
+import { openPageOn, zPage } from "../../_shared/pagination";
 
 /**
  * Board-scoped metrics come from the canonical SQL module (`get_board_metrics`),
@@ -77,22 +78,30 @@ export const overdueDemandsTool = defineTool({
   description:
     "List open demands whose deadline is before today, using the same rule as board_summary_stats (not the stored " +
     "is_overdue flag). Delivered, archived and no-deadline demands are excluded. `total_count` is the full number and " +
-    "matches the summary; `count` is how many rows were returned. Dates use `timezone` (default America/Fortaleza).",
+    "matches the summary; `count` is how many rows were returned. Paginated: send `next_cursor` as `cursor` while `has_more` is true. Dates use `timezone` (default America/Fortaleza).",
   inputSchema: {
     board_id: zUuid.optional(),
     team_id: zUuid.optional(),
     limit: z.number().int().min(1).max(200).optional(),
+    cursor: zPage().cursor,
     timezone: zTimezone,
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id, team_id, limit, timezone }, ctx) => {
+  handler: async ({ board_id, team_id, limit, cursor, timezone }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const tz = timezone ?? DEFAULT_TIMEZONE;
     const today = todayInTimezone(tz);
     if (!today) return invalidTimezone(tz);
     const client = sb(ctx);
 
-    const read = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "overdue" }, limit ?? 50);
+    // A data de referência entra no cursor: virou o dia, a regra mudou e a leitura recomeça.
+    const opened = openPageOn({
+      tool: "overdue_demands", sort: { column: "due_on", ascending: true }, userId: ctx.getUserId(),
+      filters: { board_id, team_id, timezone: tz, today }, input: { limit, cursor }, defaultLimit: 50,
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    const read = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "overdue" }, page.size, page.after);
     if ("error" in read) return fromPgError(read.error);
     const details = await readDemandRows(client, read.rows.map((f) => f.id), OVERDUE_FIELDS);
     if (details.error) return fromPgError(details.error);
@@ -129,13 +138,13 @@ export const overdueDemandsTool = defineTool({
       };
     });
 
-    const warnings = scopeWarnings(read, overdue.length);
+    const warnings = scopeWarnings(read, overdue.length, cursor !== undefined);
     if (!historyAvailable) warnings.push(HISTORY_WARNING);
     return ok({
       overdue,
-      count: overdue.length,
+      ...deadlinePaging(page, read, overdue.length),
       total_count: read.total,
-      truncated: read.total > overdue.length,
+      truncated: read.remaining > read.rows.length,
       partial: read.failedBoards > 0,
       deadline_history_available: historyAvailable,
       reference: { today, timezone: tz, rule: "Aberta, não arquivada, com prazo anterior a hoje." },
@@ -149,16 +158,17 @@ export const dueSoonDemandsTool = defineTool({
   description:
     "List open demands due from today through today + window_days (default 7, inclusive), using the same rule as " +
     "board_summary_stats. Delivered, archived and no-deadline demands are excluded. With the default window, " +
-    "`total_count` matches `current.due_soon_7d` in the summary. Dates use `timezone` (default America/Fortaleza).",
+    "`total_count` matches `current.due_soon_7d` in the summary. Paginated: send `next_cursor` as `cursor` while `has_more` is true. Dates use `timezone` (default America/Fortaleza).",
   inputSchema: {
     board_id: zUuid.optional(),
     team_id: zUuid.optional(),
     window_days: z.number().int().min(1).max(60).optional(),
     limit: z.number().int().min(1).max(200).optional(),
+    cursor: zPage().cursor,
     timezone: zTimezone,
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id, team_id, window_days, limit, timezone }, ctx) => {
+  handler: async ({ board_id, team_id, window_days, limit, cursor, timezone }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const tz = timezone ?? DEFAULT_TIMEZONE;
     const today = todayInTimezone(tz);
@@ -166,7 +176,14 @@ export const dueSoonDemandsTool = defineTool({
     const days = window_days ?? DEFAULT_WINDOW_DAYS;
     const client = sb(ctx);
 
-    const read = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "due_soon", windowDays: days }, limit ?? 50);
+    // A data de referência entra no cursor: virou o dia, a regra mudou e a leitura recomeça.
+    const opened = openPageOn({
+      tool: "due_soon_demands", sort: { column: "due_on", ascending: true }, userId: ctx.getUserId(),
+      filters: { board_id, team_id, timezone: tz, today, window_days: days }, input: { limit, cursor }, defaultLimit: 50,
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    const read = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "due_soon", windowDays: days }, page.size, page.after);
     if ("error" in read) return fromPgError(read.error);
     const details = await readDemandRows(client, read.rows.map((f) => f.id), DUE_SOON_FIELDS);
     if (details.error) return fromPgError(details.error);
@@ -180,15 +197,15 @@ export const dueSoonDemandsTool = defineTool({
 
     return ok({
       due_soon,
-      count: due_soon.length,
+      ...deadlinePaging(page, read, due_soon.length),
       total_count: read.total,
-      truncated: read.total > due_soon.length,
+      truncated: read.remaining > read.rows.length,
       partial: read.failedBoards > 0,
       reference: {
         today, timezone: tz, window_days: days, window_end: addDays(today, days),
         rule: "Aberta, não arquivada, com prazo de hoje até o último dia da janela (inclusive).",
       },
-    }, { warnings: scopeWarnings(read, due_soon.length) });
+    }, { warnings: scopeWarnings(read, due_soon.length, cursor !== undefined) });
   },
 });
 

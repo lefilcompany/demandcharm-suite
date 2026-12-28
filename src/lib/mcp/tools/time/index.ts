@@ -1,7 +1,8 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, zPage } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
-import { ok, okList, okCreated, okUpdated, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { ok, okCreated, okUpdated, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { zUuid, zIsoDateTime } from "../../_shared/zod-common";
 
 export const startDemandTimerTool = defineTool({
@@ -75,25 +76,25 @@ export const getActiveTimerTool = defineTool({
 export const listTimeEntriesTool = defineTool({
   name: "list_time_entries",
   title: "List time entries",
-  description: "List time entries by demand or user, optionally filtered by date range.",
-  inputSchema: {
-    demand_id: zUuid.optional(),
-    user_id: zUuid.optional(),
-    from: zIsoDateTime.optional(),
-    to: zIsoDateTime.optional(),
-    limit: z.number().int().min(1).max(500).optional(),
-  },
+  description: "List time entries by demand or user, most recent first, optionally filtered by date range. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { demand_id: zUuid.optional(), user_id: zUuid.optional(), from: zIsoDateTime.optional(), to: zIsoDateTime.optional(), ...zPage(500) },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ demand_id, user_id, from, to, limit }, ctx) => {
+  handler: async ({ demand_id, user_id, from, to, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    let q = sb(ctx).from("demand_time_entries").select("*").order("started_at", { ascending: false }).limit(limit ?? 100);
+    const opened = openPage({
+      tool: "list_time_entries", table: "demand_time_entries", sort: { column: "started_at", ascending: false },
+      userId: ctx.getUserId(), filters: { demand_id, user_id, from, to }, input: { limit, cursor, include_total }, defaultLimit: 100,
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demand_time_entries").select("*", { count: page.countMode });
     if (demand_id) q = q.eq("demand_id", demand_id);
     if (user_id) q = q.eq("user_id", user_id);
     if (from) q = q.gte("started_at", from);
     if (to) q = q.lte("started_at", to);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("entries", data ?? []);
+    return page.close("entries", data ?? [], { total: count });
   },
 });
 

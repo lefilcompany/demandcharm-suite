@@ -15,10 +15,7 @@ export function definedOnly<T extends object>(input: T): Partial<T> {
 }
 export const zTeamRole = z.enum(["admin", "moderator", "member", "requester"]);
 export const zBoardRole = z.enum(["admin", "moderator", "executor", "requester"]);
-export const zPagination = {
-  limit: z.number().int().min(1).max(200).optional(),
-  offset: z.number().int().min(0).optional(),
-};
+// Paginação das listas: ver ./pagination (limit + cursor). O par limit/offset não é usado: posição numérica perde e repete linhas quando a lista muda.
 export const zAeiouOrigin = z
   .object({
     pillar: z.enum(["A", "E", "I", "O", "U"]),

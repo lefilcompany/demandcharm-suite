@@ -26,6 +26,7 @@ const ADDED = {
   ok: [], okList: ["count"], okCreated: ["success", "operation"],
   okUpdated: ["success", "operation", "effect"], okDeleted: ["success", "operation", "deleted_id", "effect"],
 };
+const PAGE_KEYS = ["count", "returned_count", "limit", "has_more", "next_cursor", "total_count"];
 const ENVELOPE = ["source", "generated_at", "open_url", "warnings", "request_id"];
 
 /** Forma do valor, como o compilador a vê: string, number, boolean, array, object, null, any (combinadas com |). */
@@ -88,6 +89,15 @@ for (const sf of program.getSourceFiles()) {
       const nameProp = obj.properties.find((p) => p.name?.getText() === "name");
       const name = nameProp.initializer.text;
       tool = tools[name] = { family, file: path.relative(root, sf.fileName), successes: [], open: [], raw: [] };
+    }
+    // MCP-17: lista paginada — `page.close("chave", linhas)` monta a resposta com os campos de paginação.
+    if (tool && ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "close"
+      && /\bPage\b/.test(checker.typeToString(checker.getTypeAtLocation(node.expression.expression)))) {
+      const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+      const keys = new Set(PAGE_KEYS);
+      const t = checker.getTypeAtLocation(node.arguments[0]);
+      if (t.isStringLiteral()) keys.add(t.value); else tool.open.push(line);
+      tool.successes.push({ fn: "page.close", line, keys: [...keys] });
     }
     if (tool && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text in ADDED) {
       const fn = node.expression.text;

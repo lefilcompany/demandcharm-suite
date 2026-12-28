@@ -42,6 +42,8 @@ function mockBoardsClient(rows: any[]) {
         return query;
       }),
       order: vi.fn(() => query),
+      limit: vi.fn(() => query),
+      or: vi.fn(() => query),
       is: vi.fn((column: string) => {
         if (column === "archived_at") calls.archivedFilters++;
         return query;

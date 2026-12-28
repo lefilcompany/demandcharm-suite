@@ -1,7 +1,8 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, project, zPage, zView } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
-import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { ok, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { affectedRow, applyState, noEffect } from "../../_shared/effect";
 import { calculateNextRunDate } from "../../../recurrence";
 import { zUuid, zPriority, zIsoDate, definedOnly, PRIORITY_DB } from "../../_shared/zod-common";
@@ -9,16 +10,22 @@ import { zUuid, zPriority, zIsoDate, definedOnly, PRIORITY_DB } from "../../_sha
 export const listRecurringDemandsTool = defineTool({
   name: "list_recurring_demands",
   title: "List recurring demands",
-  description: "List recurring demand templates for a team.",
-  inputSchema: { team_id: zUuid, only_active: z.boolean().optional() },
+  description: "List recurring demand templates for a team, by title. Use view: 'summary' for compact rows and get_recurring_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, only_active: z.boolean().optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id, only_active }, ctx) => {
+  handler: async ({ team_id, only_active, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    let q = sb(ctx).from("recurring_demands").select("*").eq("team_id", team_id).order("title");
+    const opened = openPage({
+      tool: "list_recurring_demands", table: "recurring_demands", sort: { column: "title", ascending: true },
+      userId: ctx.getUserId(), filters: { team_id, only_active: !!only_active }, input: { limit, cursor, include_total },
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("recurring_demands").select("*", { count: page.countMode }).eq("team_id", team_id);
     if (only_active) q = q.eq("is_active", true);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("recurring", data ?? []);
+    return page.close("recurring", data ?? [], { map: (row) => project(row, view, ["id", "title", "board_id", "frequency", "is_active", "next_run_date", "end_date"]), total: count });
   },
 });
 

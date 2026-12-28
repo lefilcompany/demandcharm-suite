@@ -1,21 +1,29 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, project, zPage, zView } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
-import { ok, okList, okCreated, okUpdated, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { ok, okCreated, okUpdated, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { urls } from "../../_shared/urls";
 import { zUuid } from "../../_shared/zod-common";
 
 export const listProjectsTool = defineTool({
   name: "list_projects",
   title: "List projects (folders)",
-  description: "List projects (SoMA+ folders) in a team.",
-  inputSchema: { team_id: zUuid },
+  description: "List projects (SoMA+ folders) in a team, by name. Use view: 'summary' for compact rows and get_project for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id }, ctx) => {
+  handler: async ({ team_id, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("projects").select("*").eq("team_id", team_id).order("name");
+    const opened = openPage({
+      tool: "list_projects", table: "projects", sort: { column: "name", ascending: true },
+      userId: ctx.getUserId(), filters: { team_id }, input: { limit, cursor, include_total },
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("projects").select("*", { count: page.countMode }).eq("team_id", team_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("projects", data ?? []);
+    return page.close("projects", data ?? [], { map: (row) => project(row, view, ["id", "name", "status", "client_id", "performance_id", "validity_start", "validity_end"]), total: count });
   },
 });
 

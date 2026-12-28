@@ -961,7 +961,7 @@
       {
         "name": "list_team_members",
         "title": "List team members",
-        "description": "List members of a team with profile and role.",
+        "description": "List members of a team with profile and role, oldest membership first. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -973,6 +973,22 @@
             "team_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
             }
           },
           "required": [
@@ -1032,6 +1048,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -1154,7 +1196,7 @@
       {
         "name": "list_team_positions",
         "title": "List team motors",
-        "description": "List the motors (groups of internal members) of a team, with their member ids. A member can belong to several.",
+        "description": "List the motors (groups of internal members) of a team, by name, with their member ids. A member can belong to several. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1166,6 +1208,22 @@
             "team_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
             }
           },
           "required": [
@@ -1225,6 +1283,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -1727,7 +1811,7 @@
       {
         "name": "list_boards",
         "title": "List boards",
-        "description": "List boards for a team. Board archiving is not supported, so include_archived has no effect. Respects RLS — only boards the user can see.",
+        "description": "List boards for a team, oldest first. Board archiving is not supported, so include_archived has no effect. Respects RLS — only boards the user can see. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1742,6 +1826,22 @@
             },
             "include_archived": {
               "type": "boolean"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
             }
           },
           "required": [
@@ -1801,6 +1901,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -2721,7 +2847,7 @@
       {
         "name": "list_board_members",
         "title": "List board members",
-        "description": "List members of a board with role, joined_at and the member's public profile. Email addresses are not exposed.",
+        "description": "List members of a board with role, joined_at and the member's public profile, oldest membership first. Email addresses are not exposed. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -2733,6 +2859,22 @@
             "board_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
             }
           },
           "required": [
@@ -2792,6 +2934,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -3762,7 +3930,7 @@
       {
         "name": "list_board_services",
         "title": "List board services",
-        "description": "List services attached (authorized) to a board.",
+        "description": "List services attached (authorized) to a board, oldest link first. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -3774,6 +3942,22 @@
             "board_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
             }
           },
           "required": [
@@ -3833,6 +4017,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -4170,7 +4380,7 @@
       {
         "name": "list_demands",
         "title": "List demands",
-        "description": "List demands on a board. Optional filters: status_id, priority, assignee, limit.",
+        "description": "List demands on a board, newest first. Optional filters: status_id, priority, include_archived. Use view: 'summary' for compact rows and get_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -4201,7 +4411,26 @@
             "limit": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 200
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
+            },
+            "view": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "description": "summary = compact rows (ids, names, dates, state); full = every column, as before. Default: full during the transition."
             }
           },
           "required": [
@@ -4261,6 +4490,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -4383,7 +4638,7 @@
       {
         "name": "search_demands",
         "title": "Search demands",
-        "description": "Search demands by title/description across accessible boards. Use to resolve names into IDs.",
+        "description": "Search demands by title/description across accessible boards, newest first. Use to resolve names into IDs. Use view: 'summary' for compact rows. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -4407,7 +4662,26 @@
             "limit": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 100
+              "maximum": 100,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
+            },
+            "view": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "description": "summary = compact rows (ids, names, dates, state); full = every column, as before. Default: full during the transition."
             }
           },
           "required": [
@@ -4467,6 +4741,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -7564,7 +7864,7 @@
       {
         "name": "list_subtasks",
         "title": "List subtasks",
-        "description": "List the checklist subtasks for a demand.",
+        "description": "List the checklist subtasks for a demand, in checklist order. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -7576,6 +7876,22 @@
             "demand_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
             }
           },
           "required": [
@@ -7635,6 +7951,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -8607,7 +8949,7 @@
       {
         "name": "list_comments",
         "title": "List comments",
-        "description": "List comments/messages on a demand chat.",
+        "description": "List comments/messages on a demand chat. The first page holds the most recent messages, in chronological order; next_cursor continues into older messages. Use view: 'summary' for compact rows. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -8623,7 +8965,26 @@
             "limit": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 200
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
+            },
+            "view": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "description": "summary = compact rows (ids, names, dates, state); full = every column, as before. Default: full during the transition."
             }
           },
           "required": [
@@ -8683,6 +9044,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -9227,7 +9614,7 @@
       {
         "name": "list_attachments",
         "title": "List attachments",
-        "description": "List file attachments on a demand (metadata only).",
+        "description": "List file attachments on a demand (metadata only), newest first. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -9239,6 +9626,22 @@
             "demand_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
             }
           },
           "required": [
@@ -9298,6 +9701,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -10890,7 +11319,7 @@
       {
         "name": "list_time_entries",
         "title": "List time entries",
-        "description": "List time entries by demand or user, optionally filtered by date range.",
+        "description": "List time entries by demand or user, most recent first, optionally filtered by date range. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -10916,7 +11345,18 @@
             "limit": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 500
+              "maximum": 500,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
             }
           },
           "additionalProperties": false,
@@ -10973,6 +11413,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -11304,7 +11770,7 @@
       {
         "name": "list_services",
         "title": "List services",
-        "description": "List services registered by a team (catalog of deliverables).",
+        "description": "List services registered by a team (catalog of deliverables), by name. Use view: 'summary' for compact rows and get_service for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -11326,6 +11792,30 @@
                   "type": "null"
                 }
               ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
+            },
+            "view": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "description": "summary = compact rows (ids, names, dates, state); full = every column, as before. Default: full during the transition."
             }
           },
           "required": [
@@ -11385,6 +11875,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -12274,7 +12790,7 @@
       {
         "name": "list_notes",
         "title": "List notes",
-        "description": "List notes accessible to the user in a team.",
+        "description": "List notes accessible to the user in a team, most recently updated first. Rows are compact (no content); use get_note for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -12289,6 +12805,22 @@
             },
             "include_archived": {
               "type": "boolean"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
             }
           },
           "required": [
@@ -12348,6 +12880,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -13322,7 +13880,7 @@
       {
         "name": "list_projects",
         "title": "List projects (folders)",
-        "description": "List projects (SoMA+ folders) in a team.",
+        "description": "List projects (SoMA+ folders) in a team, by name. Use view: 'summary' for compact rows and get_project for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -13334,6 +13892,30 @@
             "team_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
+            },
+            "view": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "description": "summary = compact rows (ids, names, dates, state); full = every column, as before. Default: full during the transition."
             }
           },
           "required": [
@@ -13393,6 +13975,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -14114,7 +14722,7 @@
       {
         "name": "list_demand_requests",
         "title": "List demand requests",
-        "description": "List demand requests (solicitations) for a team, filterable by status.",
+        "description": "List demand requests (solicitations) for a team, newest first, filterable by status. Use view: 'summary' for compact rows and get_demand_request for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -14139,7 +14747,26 @@
             "limit": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 200
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
+            },
+            "view": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "description": "summary = compact rows (ids, names, dates, state); full = every column, as before. Default: full during the transition."
             }
           },
           "required": [
@@ -14199,6 +14826,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -15016,7 +15669,7 @@
       {
         "name": "list_templates",
         "title": "List demand templates",
-        "description": "List reusable demand templates for a team.",
+        "description": "List reusable demand templates for a team, by name. Use view: 'summary' for compact rows and get_template for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -15031,6 +15684,30 @@
             },
             "board_id": {
               "$ref": "#/properties/team_id"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
+            },
+            "view": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "description": "summary = compact rows (ids, names, dates, state); full = every column, as before. Default: full during the transition."
             }
           },
           "required": [
@@ -15090,6 +15767,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -16085,7 +16788,7 @@
       {
         "name": "list_recurring_demands",
         "title": "List recurring demands",
-        "description": "List recurring demand templates for a team.",
+        "description": "List recurring demand templates for a team, by title. Use view: 'summary' for compact rows and get_recurring_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -16100,6 +16803,30 @@
             },
             "only_active": {
               "type": "boolean"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
+            },
+            "view": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "description": "summary = compact rows (ids, names, dates, state); full = every column, as before. Default: full during the transition."
             }
           },
           "required": [
@@ -16159,6 +16886,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -17651,7 +18404,7 @@
       {
         "name": "list_notifications",
         "title": "List my notifications",
-        "description": "List the signed-in user's notifications (optionally only unread).",
+        "description": "List the signed-in user's notifications, newest first (optionally only unread). Use view: 'summary' for compact rows. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -17666,7 +18419,26 @@
             "limit": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 200
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
+            },
+            "view": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "description": "summary = compact rows (ids, names, dates, state); full = every column, as before. Default: full during the transition."
             }
           },
           "additionalProperties": false,
@@ -17723,6 +18495,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -18862,6 +19660,22 @@
             "demand_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
             }
           },
           "required": [
@@ -18921,6 +19735,32 @@
               "description": "Presente no sucesso."
             },
             "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
               "type": "integer",
               "minimum": 0,
               "description": "Presente no sucesso."
@@ -19486,7 +20326,7 @@
       {
         "name": "overdue_demands",
         "title": "Overdue demands",
-        "description": "List open demands whose deadline is before today, using the same rule as board_summary_stats (not the stored is_overdue flag). Delivered, archived and no-deadline demands are excluded. `total_count` is the full number and matches the summary; `count` is how many rows were returned. Dates use `timezone` (default America/Fortaleza).",
+        "description": "List open demands whose deadline is before today, using the same rule as board_summary_stats (not the stored is_overdue flag). Delivered, archived and no-deadline demands are excluded. `total_count` is the full number and matches the summary; `count` is how many rows were returned. Paginated: send `next_cursor` as `cursor` while `has_more` is true. Dates use `timezone` (default America/Fortaleza).",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -19506,6 +20346,12 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 200
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
             },
             "timezone": {
               "type": "string",
@@ -19578,6 +20424,27 @@
             },
             "truncated": {
               "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
               "description": "Presente no sucesso."
             },
             "deadline_history_available": {
@@ -19706,7 +20573,7 @@
       {
         "name": "due_soon_demands",
         "title": "Due-soon demands",
-        "description": "List open demands due from today through today + window_days (default 7, inclusive), using the same rule as board_summary_stats. Delivered, archived and no-deadline demands are excluded. With the default window, `total_count` matches `current.due_soon_7d` in the summary. Dates use `timezone` (default America/Fortaleza).",
+        "description": "List open demands due from today through today + window_days (default 7, inclusive), using the same rule as board_summary_stats. Delivered, archived and no-deadline demands are excluded. With the default window, `total_count` matches `current.due_soon_7d` in the summary. Paginated: send `next_cursor` as `cursor` while `has_more` is true. Dates use `timezone` (default America/Fortaleza).",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -19731,6 +20598,12 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 200
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
             },
             "timezone": {
               "type": "string",
@@ -19803,6 +20676,27 @@
             },
             "truncated": {
               "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
               "description": "Presente no sucesso."
             },
             "reference": {

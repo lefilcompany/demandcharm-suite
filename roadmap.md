@@ -391,5 +391,8 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] Prioridade em modelos, recorrências (edição) e solicitações pelo MCP — gravam low/medium/high/urgent em vez de baixa/média/alta/urgente; aguarda decisão do Kelven (fora da MCP-15).
 - [x] MCP-16 — contrato de saída nas 101 ferramentas (manifesto: 0 → 101), conferido em toda chamada; erro de negócio com domain_code, mensagem, orientação, request_id e retryable; falha persistente sem pedido de repetição; texto do banco, tokens e caminhos fora da mensagem. Causa do INVALID_ARGUMENT reproduzida e corrigida (cliente confere o esquema também em erros). 27 testes novos, 960 no total. Sem migração. Evidências em docs/mcp/MCP-16-respostas-estruturadas-e-falhas.md.
 - [ ] MCP-16 com conector real — após publicação autorizada, repetir sucesso, erro de negócio e erro de protocolo por um conector com OAuth de teste e registrar o que ele exibe; não exercitado.
-- [ ] MCP-17 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [x] MCP-17 — paginação por cursor em 21 listas (limit, cursor, next_cursor, has_more, returned_count; total_count só quando confiável), ordem por campo de negócio + ID, projeção resumida em 9 listas (52% a 77% menor) e cliente antigo preservado. Banco local isolado: 103 conferências, 0 falhas, com 1.250 demandas, empates e página final exata. 41 testes novos. Sem migração. Evidências em docs/mcp/MCP-17-paginacao-estavel-e-respostas-compactas.md.
+- [ ] MCP-17 com sessão real e no servidor publicado — repetir um percurso com contas de teste (políticas por linha, ordenação de nomes acentuados) e, após publicação autorizada, com OAuth de teste, inclusive tools/list; não exercitado.
+- [ ] Projeção padrão das listas — hoje `full` (compatível); trocar para `summary` aguarda decisão do Kelven.
+- [ ] MCP-18 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

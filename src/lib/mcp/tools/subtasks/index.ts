@@ -1,21 +1,29 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, zPage } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
-import { okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { affectedRow, noEffect } from "../../_shared/effect";
 import { zUuid } from "../../_shared/zod-common";
 
 export const listSubtasksTool = defineTool({
   name: "list_subtasks",
   title: "List subtasks",
-  description: "List the checklist subtasks for a demand.",
-  inputSchema: { demand_id: zUuid },
+  description: "List the checklist subtasks for a demand, in checklist order. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { demand_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ demand_id }, ctx) => {
+  handler: async ({ demand_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_subtasks").select("*").eq("demand_id", demand_id).order("sort_order");
+    const opened = openPage({
+      tool: "list_subtasks", table: "demand_subtasks", sort: { column: "sort_order", ascending: true },
+      userId: ctx.getUserId(), filters: { demand_id }, input: { limit, cursor, include_total },
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demand_subtasks").select("*", { count: page.countMode }).eq("demand_id", demand_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("subtasks", data ?? []);
+    return page.close("subtasks", data ?? [], { total: count });
   },
 });
 

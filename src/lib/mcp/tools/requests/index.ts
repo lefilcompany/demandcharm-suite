@@ -1,7 +1,8 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, project, zPage, zView } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb, type Db, type Row } from "../../_shared/supabase";
-import { ok, okList, okCreated, okUpdated, err, fromPgError, requireAuth, type ErrorCode } from "../../_shared/envelope";
+import { ok, okCreated, okUpdated, err, fromPgError, requireAuth, type ErrorCode } from "../../_shared/envelope";
 import { urls } from "../../_shared/urls";
 import { zUuid, zPriority, zIsoDate } from "../../_shared/zod-common";
 import { affectedRow, noEffect } from "../../_shared/effect";
@@ -43,21 +44,22 @@ async function isApprover(
 export const listDemandRequestsTool = defineTool({
   name: "list_demand_requests",
   title: "List demand requests",
-  description: "List demand requests (solicitations) for a team, filterable by status.",
-  inputSchema: {
-    team_id: zUuid,
-    status: z.enum(["pending", "approved", "rejected", "returned"]).optional(),
-    limit: z.number().int().min(1).max(200).optional(),
-  },
+  description: "List demand requests (solicitations) for a team, newest first, filterable by status. Use view: 'summary' for compact rows and get_demand_request for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, status: z.enum(["pending", "approved", "rejected", "returned"]).optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id, status, limit }, ctx) => {
+  handler: async ({ team_id, status, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    let q = sb(ctx).from("demand_requests").select("*").eq("team_id", team_id)
-      .order("created_at", { ascending: false }).limit(limit ?? 50);
+    const opened = openPage({
+      tool: "list_demand_requests", table: "demand_requests", sort: { column: "created_at", ascending: false },
+      userId: ctx.getUserId(), filters: { team_id, status }, input: { limit, cursor, include_total }, defaultLimit: 50,
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demand_requests").select("*", { count: page.countMode }).eq("team_id", team_id);
     if (status) q = q.eq("status", status);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("requests", data ?? []);
+    return page.close("requests", data ?? [], { map: (row) => project(row, view, ["id", "title", "status", "priority", "board_id", "service_id", "created_by", "created_at", "responded_at", "approved_demand_id"]), total: count });
   },
 });
 

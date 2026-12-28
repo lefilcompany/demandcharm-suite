@@ -1,4 +1,5 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, zPage } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb, type Row } from "../../_shared/supabase";
 import { ok, okList, err, fromPgError, requireAuth } from "../../_shared/envelope";
@@ -66,30 +67,42 @@ export const getTeamTool = defineTool({
 export const listTeamMembersTool = defineTool({
   name: "list_team_members",
   title: "List team members",
-  description: "List members of a team with profile and role.",
-  inputSchema: { team_id: zUuid },
+  description: "List members of a team with profile and role, oldest membership first. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id }, ctx) => {
+  handler: async ({ team_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("team_members")
-      .select("user_id, role, joined_at, profiles(id, full_name, avatar_url, email, job_title)")
-      .eq("team_id", team_id);
+    const opened = openPage({
+      tool: "list_team_members", table: "team_members", sort: { column: "joined_at", ascending: true },
+      userId: ctx.getUserId(), filters: { team_id }, input: { limit, cursor, include_total },
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("team_members").select("id, user_id, role, joined_at, profiles(id, full_name, avatar_url, email, job_title)", { count: page.countMode }).eq("team_id", team_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("members", data ?? []);
+    return page.close("members", data ?? [], { total: count });
   },
 });
 
 export const listTeamPositionsTool = defineTool({
   name: "list_team_positions",
   title: "List team motors",
-  description: "List the motors (groups of internal members) of a team, with their member ids. A member can belong to several.",
-  inputSchema: { team_id: zUuid },
+  description: "List the motors (groups of internal members) of a team, by name, with their member ids. A member can belong to several. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id }, ctx) => {
+  handler: async ({ team_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("team_performances").select("*, team_performance_members(team_member_id)").eq("team_id", team_id);
+    const opened = openPage({
+      tool: "list_team_positions", table: "team_performances", sort: { column: "name", ascending: true },
+      userId: ctx.getUserId(), filters: { team_id }, input: { limit, cursor, include_total },
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("team_performances").select("*, team_performance_members(team_member_id)", { count: page.countMode }).eq("team_id", team_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("performances", data ?? []);
+    return page.close("performances", data ?? [], { total: count });
   },
 });
 

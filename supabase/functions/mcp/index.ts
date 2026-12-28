@@ -180,10 +180,6 @@ function definedOnly(input) {
 }
 var zTeamRole = z.enum(["admin", "moderator", "member", "requester"]);
 var zBoardRole = z.enum(["admin", "moderator", "executor", "requester"]);
-var zPagination = {
-  limit: z.number().int().min(1).max(200).optional(),
-  offset: z.number().int().min(0).optional()
-};
 var zAeiouOrigin = z.object({
   pillar: z.enum(["A", "E", "I", "O", "U"]),
   source_tool: z.string().max(80).optional(),
@@ -298,7 +294,132 @@ var updateProfileTool = defineTool({
 
 // src/lib/mcp/tools/teams/index.ts
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@0.22.2";
+
+// src/lib/mcp/_shared/pagination.ts
 import { z as z3 } from "npm:zod@^3.25.76";
+var MAX_PAGE = 200;
+var DEFAULT_PAGE = 200;
+var CURSOR_VERSION = 1;
+var LIMIT_TEXT = "Page size. The response reports has_more and next_cursor when more rows exist.";
+var CURSOR_TEXT = "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page.";
+function zPage(max = MAX_PAGE) {
+  return {
+    limit: z3.number().int().min(1).max(max).optional().describe(LIMIT_TEXT),
+    cursor: z3.string().min(1).max(2048).optional().describe(CURSOR_TEXT),
+    include_total: z3.boolean().optional().describe("Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable.")
+  };
+}
+var zView = z3.enum(["summary", "full"]).optional().describe("summary = compact rows (ids, names, dates, state); full = every column, as before. Default: full during the transition.");
+var DEFAULT_VIEW = "full";
+function project(row2, view, summary2) {
+  if ((view ?? DEFAULT_VIEW) === "full") return row2;
+  const out = {};
+  for (const k of summary2) if (k in row2) out[k] = row2[k];
+  return out;
+}
+function fingerprint(value) {
+  const text = stable(value);
+  let h1 = 2166136261, h2 = 16777619;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+    h2 = Math.imul(h2 ^ c + i, 2166136261) >>> 0;
+  }
+  return h1.toString(36) + h2.toString(36);
+}
+function stable(value) {
+  if (value === void 0) return "null";
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
+  const o = value;
+  return `{${Object.keys(o).filter((k) => o[k] !== void 0).sort().map((k) => `${JSON.stringify(k)}:${stable(o[k])}`).join(",")}}`;
+}
+var b64 = {
+  encode: (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
+  decode: (text) => new TextDecoder().decode(Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)))
+};
+function decodeCursor(cursor) {
+  try {
+    const body = JSON.parse(b64.decode(cursor));
+    const k = body?.k;
+    const okValue = (v) => v === null || ["string", "number", "boolean"].includes(typeof v);
+    if (body?.v !== CURSOR_VERSION || typeof body.f !== "string" || !Array.isArray(k) || k.length !== 2 || !okValue(k[0]) || typeof k[1] !== "string" || !k[1]) return null;
+    return body;
+  } catch {
+    return null;
+  }
+}
+function filterValue(v) {
+  return typeof v === "string" ? `"${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"` : String(v);
+}
+function afterFilter(sort, [value, id]) {
+  const op = sort.ascending ? "gt" : "lt";
+  const tie = `id.${op}.${filterValue(id)}`;
+  if (value === null) return `and(${sort.column}.is.null,${tie})`;
+  const v = filterValue(value);
+  return `${sort.column}.${op}.${v},and(${sort.column}.eq.${v},${tie}),${sort.column}.is.null`;
+}
+var BAD_CURSOR = (detail) => err("VALIDATION", detail, {
+  recovery: ["Repetir a consulta sem cursor, a partir da primeira p\xE1gina", "Manter os mesmos filtros entre as p\xE1ginas"]
+});
+function openPage(spec) {
+  return openPageOn({ ...spec, sort: spec.sort });
+}
+function openPageOn(spec) {
+  const { sort, input } = spec;
+  const size = input.limit ?? spec.defaultLimit ?? DEFAULT_PAGE;
+  const print = fingerprint({ t: spec.tool, u: spec.userId ?? null, s: sort, f: spec.filters });
+  let after = null;
+  if (input.cursor !== void 0) {
+    const body = decodeCursor(input.cursor);
+    if (!body) return { error: BAD_CURSOR("O cursor informado n\xE3o \xE9 v\xE1lido. Use o next_cursor devolvido pela p\xE1gina anterior, sem alterar.") };
+    if (body.f !== print) {
+      return { error: BAD_CURSOR("O cursor pertence a outra consulta: ferramenta, conta ou filtros mudaram desde a p\xE1gina anterior. Nada foi lido.") };
+    }
+    after = afterFilter(sort, body.k);
+  }
+  const cursorAfter = (row2) => {
+    const r = row2;
+    const value = r[sort.column];
+    const id = r.id;
+    if (value === void 0 || typeof id !== "string") throw new Error(`pagination: row without "${sort.column}" or "id" (tool ${spec.tool})`);
+    return b64.encode(JSON.stringify({ v: CURSOR_VERSION, f: print, k: [value, id] }));
+  };
+  const page = {
+    size,
+    after,
+    countMode: input.include_total && after === null ? "exact" : void 0,
+    apply(query) {
+      let q = query.order(sort.column, { ascending: sort.ascending, nullsFirst: false }).order("id", { ascending: sort.ascending }).limit(size + 1);
+      if (after) q = q.or(after);
+      return q;
+    },
+    cursorAfter,
+    close(key, rows2, opts = {}) {
+      const has_more = rows2.length > size;
+      const kept = has_more ? rows2.slice(0, size) : rows2;
+      const next_cursor = has_more ? cursorAfter(kept[kept.length - 1]) : null;
+      const items = opts.map ? kept.map(opts.map) : kept;
+      if (opts.reverse) items.reverse();
+      const warnings = [...opts.extras?.warnings ?? []];
+      if (has_more && input.cursor === void 0) warnings.push(`H\xE1 mais itens al\xE9m destes ${kept.length}: continue com cursor = next_cursor, mantendo os mesmos filtros.`);
+      return okPage(key, items, {
+        limit: size,
+        has_more,
+        next_cursor,
+        // Total só quando foi contado nesta leitura, sem o corte da continuação.
+        ...page.countMode && typeof opts.total === "number" ? { total_count: opts.total } : {}
+      }, { ...opts.extras, warnings });
+    }
+  };
+  return { page };
+}
+function okPage(key, items, paging, extras = {}) {
+  return ok({ [key]: items, count: items.length, returned_count: items.length, ...paging }, extras);
+}
+
+// src/lib/mcp/tools/teams/index.ts
+import { z as z4 } from "npm:zod@^3.25.76";
 var TEAM_OPERATIONAL_FIELDS = "id, name, description, created_at, updated_at, created_by, active";
 function toTeamOperational(team) {
   return {
@@ -351,36 +472,58 @@ var getTeamTool = defineTool2({
 var listTeamMembersTool = defineTool2({
   name: "list_team_members",
   title: "List team members",
-  description: "List members of a team with profile and role.",
-  inputSchema: { team_id: zUuid },
+  description: "List members of a team with profile and role, oldest membership first. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id }, ctx) => {
+  handler: async ({ team_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("team_members").select("user_id, role, joined_at, profiles(id, full_name, avatar_url, email, job_title)").eq("team_id", team_id);
+    const opened = openPage({
+      tool: "list_team_members",
+      table: "team_members",
+      sort: { column: "joined_at", ascending: true },
+      userId: ctx.getUserId(),
+      filters: { team_id },
+      input: { limit, cursor, include_total }
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("team_members").select("id, user_id, role, joined_at, profiles(id, full_name, avatar_url, email, job_title)", { count: page.countMode }).eq("team_id", team_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("members", data ?? []);
+    return page.close("members", data ?? [], { total: count });
   }
 });
 var listTeamPositionsTool = defineTool2({
   name: "list_team_positions",
   title: "List team motors",
-  description: "List the motors (groups of internal members) of a team, with their member ids. A member can belong to several.",
-  inputSchema: { team_id: zUuid },
+  description: "List the motors (groups of internal members) of a team, by name, with their member ids. A member can belong to several. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id }, ctx) => {
+  handler: async ({ team_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("team_performances").select("*, team_performance_members(team_member_id)").eq("team_id", team_id);
+    const opened = openPage({
+      tool: "list_team_positions",
+      table: "team_performances",
+      sort: { column: "name", ascending: true },
+      userId: ctx.getUserId(),
+      filters: { team_id },
+      input: { limit, cursor, include_total }
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("team_performances").select("*, team_performance_members(team_member_id)", { count: page.countMode }).eq("team_id", team_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("performances", data ?? []);
+    return page.close("performances", data ?? [], { total: count });
   }
 });
 var joinTeamWithCodeTool = defineTool2({
   name: "join_team_with_code",
   title: "Join team with access code",
   description: "Join a team using its 20-char access code. User becomes a 'member'.",
-  inputSchema: { access_code: z3.string().min(6).max(40) },
+  inputSchema: { access_code: z4.string().min(6).max(40) },
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ access_code }, ctx) => {
     const a = requireAuth(ctx);
@@ -407,22 +550,32 @@ var getPlanLimitsTool = defineTool2({
 
 // src/lib/mcp/tools/boards/index.ts
 import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z4 } from "npm:zod@^3.25.76";
+import { z as z5 } from "npm:zod@^3.25.76";
 var BOARD_OPERATIONAL_FIELDS = "id, name, description, team_id, created_at, created_by, updated_at, is_default, monthly_demand_limit";
 var BOARD_ARCHIVING_WARNING = "O SoMA+ n\xE3o possui arquivamento de quadros; include_archived n\xE3o altera o resultado.";
 var listBoardsTool = defineTool3({
   name: "list_boards",
   title: "List boards",
-  description: "List boards for a team. Board archiving is not supported, so include_archived has no effect. Respects RLS \u2014 only boards the user can see.",
-  inputSchema: { team_id: zUuid, include_archived: z4.boolean().optional() },
+  description: "List boards for a team, oldest first. Board archiving is not supported, so include_archived has no effect. Respects RLS \u2014 only boards the user can see. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, include_archived: z5.boolean().optional(), ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id }, ctx) => {
+  handler: async ({ team_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const q = sb(ctx).from("boards").select(BOARD_OPERATIONAL_FIELDS).eq("team_id", team_id).order("created_at");
-    const { data, error } = await q;
+    const opened = openPage({
+      tool: "list_boards",
+      table: "boards",
+      sort: { column: "created_at", ascending: true },
+      userId: ctx.getUserId(),
+      filters: { team_id },
+      input: { limit, cursor, include_total }
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    const q = sb(ctx).from("boards").select(BOARD_OPERATIONAL_FIELDS, { count: page.countMode }).eq("team_id", team_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("boards", data ?? [], { warnings: [BOARD_ARCHIVING_WARNING] });
+    return page.close("boards", data ?? [], { total: count, extras: { warnings: [BOARD_ARCHIVING_WARNING] } });
   }
 });
 var getBoardTool = defineTool3({
@@ -446,8 +599,8 @@ var createBoardTool = defineTool3({
   description: "Create a new board in a team. The board is initialized with default statuses.",
   inputSchema: {
     team_id: zUuid,
-    name: z4.string().trim().min(1).max(200),
-    description: z4.string().max(2e3).optional()
+    name: z5.string().trim().min(1).max(200),
+    description: z5.string().max(2e3).optional()
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -464,8 +617,8 @@ var updateBoardTool = defineTool3({
   description: "Update board name or description.",
   inputSchema: {
     board_id: zUuid,
-    name: z4.string().trim().min(1).max(200).optional(),
-    description: z4.string().max(2e3).optional()
+    name: z5.string().trim().min(1).max(200).optional(),
+    description: z5.string().max(2e3).optional()
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ board_id, ...fields }, ctx) => {
@@ -519,20 +672,31 @@ function toBoardMember(row2) {
 var listBoardMembersTool = defineTool3({
   name: "list_board_members",
   title: "List board members",
-  description: "List members of a board with role, joined_at and the member's public profile. Email addresses are not exposed.",
-  inputSchema: { board_id: zUuid },
+  description: "List members of a board with role, joined_at and the member's public profile, oldest membership first. Email addresses are not exposed. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { board_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id }, ctx) => {
+  handler: async ({ board_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("board_members").select(BOARD_MEMBER_SELECT).eq("board_id", board_id).order("joined_at", { ascending: true }).order("id", { ascending: true });
+    const opened = openPage({
+      tool: "list_board_members",
+      table: "board_members",
+      sort: { column: "joined_at", ascending: true },
+      userId: ctx.getUserId(),
+      filters: { board_id },
+      input: { limit, cursor, include_total }
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    const q = sb(ctx).from("board_members").select(BOARD_MEMBER_SELECT, { count: page.countMode }).eq("board_id", board_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    const members = (data ?? []).map(toBoardMember);
-    const missingProfiles = members.filter((member) => member.profiles === null).length;
+    const rows2 = data ?? [];
+    const missingProfiles = rows2.slice(0, page.size).filter((row2) => toBoardMember(row2).profiles === null).length;
     const warnings = missingProfiles === 0 ? [] : [
       missingProfiles === 1 ? "1 membro est\xE1 sem perfil vis\xEDvel; o v\xEDnculo foi mantido." : `${missingProfiles} membros est\xE3o sem perfil vis\xEDvel; os v\xEDnculos foram mantidos.`
     ];
-    return okList("members", members, { warnings });
+    return page.close("members", rows2, { map: toBoardMember, total: count, extras: { warnings } });
   }
 });
 var addBoardMemberTool = defineTool3({
@@ -629,22 +793,33 @@ var listBoardStatusesTool = defineTool3({
 var listBoardServicesTool = defineTool3({
   name: "list_board_services",
   title: "List board services",
-  description: "List services attached (authorized) to a board.",
-  inputSchema: { board_id: zUuid },
+  description: "List services attached (authorized) to a board, oldest link first. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { board_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id }, ctx) => {
+  handler: async ({ board_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("board_services").select("service_id, monthly_limit, services(id, name, description, estimated_hours, price_cents)").eq("board_id", board_id);
+    const opened = openPage({
+      tool: "list_board_services",
+      table: "board_services",
+      sort: { column: "created_at", ascending: true },
+      userId: ctx.getUserId(),
+      filters: { board_id },
+      input: { limit, cursor, include_total }
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("board_services").select("id, service_id, monthly_limit, created_at, services(id, name, description, estimated_hours, price_cents)", { count: page.countMode }).eq("board_id", board_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("services", data ?? []);
+    return page.close("services", data ?? [], { total: count });
   }
 });
 var attachServiceToBoardTool = defineTool3({
   name: "attach_service_to_board",
   title: "Attach service to board",
   description: "Authorize a service on a board, optionally with a monthly limit.",
-  inputSchema: { board_id: zUuid, service_id: zUuid, monthly_limit: z4.number().int().min(0).nullable().optional() },
+  inputSchema: { board_id: zUuid, service_id: zUuid, monthly_limit: z5.number().int().min(0).nullable().optional() },
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, service_id, monthly_limit }, ctx) => {
     const a = requireAuth(ctx);
@@ -657,7 +832,7 @@ var attachServiceToBoardTool = defineTool3({
 
 // src/lib/mcp/tools/demands/index.ts
 import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z5 } from "npm:zod@^3.25.76";
+import { z as z6 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/_shared/json.ts
 function jsonObject(value) {
@@ -721,6 +896,7 @@ async function callReschedule(client, input) {
 
 // src/lib/mcp/tools/demands/index.ts
 var DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
+var DEMAND_SUMMARY = ["id", "title", "status_id", "board_id", "due_date", "priority", "board_sequence_number", "archived", "delivered_at", "created_at"];
 function allowedStages(rows2, role) {
   const list2 = Array.isArray(rows2) ? rows2 : rows2 ? [rows2] : [];
   return list2.flatMap((row2) => {
@@ -760,47 +936,60 @@ function transactionError(e, resource, kept) {
 var listDemandsTool = defineTool4({
   name: "list_demands",
   title: "List demands",
-  description: "List demands on a board. Optional filters: status_id, priority, assignee, limit.",
-  inputSchema: {
-    board_id: zUuid,
-    status_id: zUuid.optional(),
-    priority: zPriority.optional(),
-    include_archived: z5.boolean().optional(),
-    limit: z5.number().int().min(1).max(200).optional()
-  },
+  description: "List demands on a board, newest first. Optional filters: status_id, priority, include_archived. Use view: 'summary' for compact rows and get_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { board_id: zUuid, status_id: zUuid.optional(), priority: zPriority.optional(), include_archived: z6.boolean().optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id, status_id, priority, include_archived, limit }, ctx) => {
+  handler: async ({ board_id, status_id, priority, include_archived, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    let q = sb(ctx).from("demands").select(DEMAND_COLS).eq("board_id", board_id).order("created_at", { ascending: false }).limit(limit ?? 50);
+    const opened = openPage({
+      tool: "list_demands",
+      table: "demands",
+      sort: { column: "created_at", ascending: false },
+      userId: ctx.getUserId(),
+      filters: { board_id, status_id, priority, include_archived: !!include_archived },
+      input: { limit, cursor, include_total },
+      defaultLimit: 50
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demands").select(DEMAND_COLS, { count: page.countMode }).eq("board_id", board_id);
     if (status_id) q = q.eq("status_id", status_id);
-    if (priority) q = q.eq("priority", priority);
+    if (priority) q = q.eq("priority", PRIORITY_DB[priority]);
     if (!include_archived) q = q.eq("archived", false);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("demands", data ?? []);
+    return page.close("demands", data ?? [], { map: (row2) => project(row2, view, DEMAND_SUMMARY), total: count });
   }
 });
 var searchDemandsTool = defineTool4({
   name: "search_demands",
   title: "Search demands",
-  description: "Search demands by title/description across accessible boards. Use to resolve names into IDs.",
-  inputSchema: {
-    query: z5.string().trim().min(1).max(200),
-    team_id: zUuid.optional(),
-    board_id: zUuid.optional(),
-    limit: z5.number().int().min(1).max(100).optional()
-  },
+  description: "Search demands by title/description across accessible boards, newest first. Use to resolve names into IDs. Use view: 'summary' for compact rows. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { query: z6.string().trim().min(1).max(200), team_id: zUuid.optional(), board_id: zUuid.optional(), ...zPage(100), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ query, team_id, board_id, limit }, ctx) => {
+  handler: async ({ query, team_id, board_id, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    let q = sb(ctx).from("demands").select(DEMAND_COLS).or(`title.ilike.%${query}%,description.ilike.%${query}%`).eq("archived", false).limit(limit ?? 25);
+    const opened = openPage({
+      tool: "search_demands",
+      table: "demands",
+      sort: { column: "created_at", ascending: false },
+      userId: ctx.getUserId(),
+      filters: { query, team_id, board_id },
+      input: { limit, cursor, include_total },
+      defaultLimit: 25
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demands").select(DEMAND_COLS, { count: page.countMode }).eq("archived", false);
+    const pattern = filterValue(`%${query}%`);
+    q = q.or(`title.ilike.${pattern},description.ilike.${pattern}`);
     if (team_id) q = q.eq("team_id", team_id);
     if (board_id) q = q.eq("board_id", board_id);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("demands", data ?? []);
+    return page.close("demands", data ?? [], { map: (row2) => project(row2, view, DEMAND_SUMMARY), total: count });
   }
 });
 var getDemandTool = defineTool4({
@@ -828,14 +1017,14 @@ var createDemandTool = defineTool4({
   description: "Create a demand on a board together with its responsible and followers, in one database transaction: if any required link fails, nothing is created. `status_id` must be the status_id of an active stage of that board that your role can see (from list_board_statuses; not the board-stage link id); when omitted, the board entry stage is used. `responsible_user_id` and followers must be board members; when the responsible is omitted, the caller becomes the responsible. `aeiou_origin` is stored as sent.",
   inputSchema: {
     board_id: zUuid,
-    title: z5.string().trim().min(1).max(500),
-    description: z5.string().max(2e4).optional(),
+    title: z6.string().trim().min(1).max(500),
+    description: z6.string().max(2e4).optional(),
     status_id: zUuid.optional(),
     due_date: zIsoDate.optional(),
     priority: zPriority.optional(),
     service_id: zUuid.optional(),
     responsible_user_id: zUuid.optional().describe("Primary responsible (is_primary=true). Defaults to the caller."),
-    follower_user_ids: z5.array(zUuid).max(20).optional(),
+    follower_user_ids: z6.array(zUuid).max(20).optional(),
     aeiou_origin: zAeiouOrigin.optional()
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -902,10 +1091,10 @@ var updateDemandTool = defineTool4({
   description: 'Update demand fields (title, description, priority, service_id, due_date). Title, description and priority can be edited on their own. The deadline is mandatory: it cannot be cleared, and changing an existing deadline requires `due_date_reason` in a call that carries only `due_date` (same rule as reschedule_demand; the change is logged and the original deadline stays frozen). A refused deadline change modifies nothing else in the request. `effect` is "confirmed" when saved now and "already_applied" when the demand already had those values.',
   inputSchema: {
     demand_id: zUuid,
-    title: z5.string().trim().min(1).max(500).optional(),
-    description: z5.string().max(2e4).optional(),
+    title: z6.string().trim().min(1).max(500).optional(),
+    description: z6.string().max(2e4).optional(),
     due_date: zIsoDate.nullable().optional(),
-    due_date_reason: z5.string().trim().max(2e3).optional().describe("Why the deadline was renegotiated. Required (3+ characters) when due_date changes an existing deadline."),
+    due_date_reason: z6.string().trim().max(2e3).optional().describe("Why the deadline was renegotiated. Required (3+ characters) when due_date changes an existing deadline."),
     priority: zPriority.optional(),
     service_id: zUuid.nullable().optional()
   },
@@ -1073,9 +1262,9 @@ var deleteDemandTool = defineTool4({
   description: 'Delete a demand following the app\'s trash policy: it goes to the trash and can be restored for 30 days (`restorable_until`). Requires `confirm: true` and `confirm_title` with the demand\'s exact current title (read it with get_demand and confirm with the user first). `effect` tells what happened: "confirmed" (moved now) or "already_applied" (it was already in the trash; nothing was written). `permanent: true` permanently deletes a demand that is already in the trash and cannot be undone. A demand that does not exist or is not visible to the account returns NOT_FOUND with effect "none".',
   inputSchema: {
     demand_id: zUuid,
-    confirm: z5.literal(true).describe("Must be `true` to confirm."),
-    confirm_title: z5.string().trim().min(1).max(500).describe("Exact current title of the demand being deleted, to prove the right resource was identified."),
-    permanent: z5.boolean().optional().describe("`true` permanently deletes a demand that is already in the trash. Irreversible.")
+    confirm: z6.literal(true).describe("Must be `true` to confirm."),
+    confirm_title: z6.string().trim().min(1).max(500).describe("Exact current title of the demand being deleted, to prove the right resource was identified."),
+    permanent: z6.boolean().optional().describe("`true` permanently deletes a demand that is already in the trash. Irreversible.")
   },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, confirm, confirm_title, permanent }, ctx) => {
@@ -1129,25 +1318,25 @@ var createDemandWithSubdemandsTool = defineTool4({
   title: "Create demand with subdemands",
   description: "Atomically create a parent demand and its subdemands (and optional dependencies) using the SoMA+ RPC.",
   inputSchema: {
-    parent: z5.object({
+    parent: z6.object({
       board_id: zUuid,
-      title: z5.string().min(1).max(500),
-      description: z5.string().max(2e4).optional(),
+      title: z6.string().min(1).max(500),
+      description: z6.string().max(2e4).optional(),
       due_date: zIsoDate.optional(),
       priority: zPriority.optional(),
       service_id: zUuid.optional(),
       status_id: zUuid.optional()
     }),
-    subdemands: z5.array(z5.object({
-      title: z5.string().min(1).max(500),
-      description: z5.string().max(2e4).optional(),
+    subdemands: z6.array(z6.object({
+      title: z6.string().min(1).max(500),
+      description: z6.string().max(2e4).optional(),
       due_date: zIsoDate.optional(),
       priority: zPriority.optional(),
       service_id: zUuid.optional()
     })).max(50).optional(),
-    dependencies: z5.array(z5.object({
-      demand_index: z5.number().int().min(0),
-      depends_on_index: z5.number().int().min(0)
+    dependencies: z6.array(z6.object({
+      demand_index: z6.number().int().min(0),
+      depends_on_index: z6.number().int().min(0)
     })).max(100).optional()
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
@@ -1170,7 +1359,7 @@ var rescheduleDemandTool = defineTool4({
   inputSchema: {
     demand_id: zUuid,
     new_due_date: zIsoDate,
-    reason: z5.string().trim().min(3).max(2e3).describe("Why the deadline was renegotiated.")
+    reason: z6.string().trim().min(3).max(2e3).describe("Why the deadline was renegotiated.")
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ demand_id, new_due_date, reason }, ctx) => {
@@ -1220,26 +1409,37 @@ var demandDeadlineHistoryTool = defineTool4({
 
 // src/lib/mcp/tools/subtasks/index.ts
 import { defineTool as defineTool5 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z6 } from "npm:zod@^3.25.76";
+import { z as z7 } from "npm:zod@^3.25.76";
 var listSubtasksTool = defineTool5({
   name: "list_subtasks",
   title: "List subtasks",
-  description: "List the checklist subtasks for a demand.",
-  inputSchema: { demand_id: zUuid },
+  description: "List the checklist subtasks for a demand, in checklist order. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { demand_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ demand_id }, ctx) => {
+  handler: async ({ demand_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_subtasks").select("*").eq("demand_id", demand_id).order("sort_order");
+    const opened = openPage({
+      tool: "list_subtasks",
+      table: "demand_subtasks",
+      sort: { column: "sort_order", ascending: true },
+      userId: ctx.getUserId(),
+      filters: { demand_id },
+      input: { limit, cursor, include_total }
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demand_subtasks").select("*", { count: page.countMode }).eq("demand_id", demand_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("subtasks", data ?? []);
+    return page.close("subtasks", data ?? [], { total: count });
   }
 });
 var createSubtaskTool = defineTool5({
   name: "create_subtask",
   title: "Create subtask",
   description: "Add a checklist item to a demand.",
-  inputSchema: { demand_id: zUuid, title: z6.string().min(1).max(500) },
+  inputSchema: { demand_id: zUuid, title: z7.string().min(1).max(500) },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ demand_id, title }, ctx) => {
     const a = requireAuth(ctx);
@@ -1253,7 +1453,7 @@ var toggleSubtaskTool = defineTool5({
   name: "toggle_subtask",
   title: "Toggle subtask",
   description: "Mark a subtask as completed or not completed.",
-  inputSchema: { subtask_id: zUuid, completed: z6.boolean() },
+  inputSchema: { subtask_id: zUuid, completed: z7.boolean() },
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ subtask_id, completed }, ctx) => {
     const a = requireAuth(ctx);
@@ -1268,7 +1468,7 @@ var updateSubtaskTool = defineTool5({
   name: "update_subtask",
   title: "Update subtask",
   description: "Update the title of a subtask.",
-  inputSchema: { subtask_id: zUuid, title: z6.string().min(1).max(500) },
+  inputSchema: { subtask_id: zUuid, title: z7.string().min(1).max(500) },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ subtask_id, title }, ctx) => {
     const a = requireAuth(ctx);
@@ -1297,19 +1497,31 @@ var deleteSubtaskTool = defineTool5({
 
 // src/lib/mcp/tools/comments/index.ts
 import { defineTool as defineTool6 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z7 } from "npm:zod@^3.25.76";
+import { z as z8 } from "npm:zod@^3.25.76";
 var listCommentsTool = defineTool6({
   name: "list_comments",
   title: "List comments",
-  description: "List comments/messages on a demand chat.",
-  inputSchema: { demand_id: zUuid, limit: z7.number().int().min(1).max(200).optional() },
+  description: "List comments/messages on a demand chat. The first page holds the most recent messages, in chronological order; next_cursor continues into older messages. Use view: 'summary' for compact rows. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { demand_id: zUuid, ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ demand_id, limit }, ctx) => {
+  handler: async ({ demand_id, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_interactions").select("id, demand_id, user_id, content, interaction_type, channel, metadata, created_at, profiles(id, full_name, avatar_url)").eq("demand_id", demand_id).order("created_at", { ascending: false }).limit(limit ?? 50);
+    const opened = openPage({
+      tool: "list_comments",
+      table: "demand_interactions",
+      sort: { column: "created_at", ascending: false },
+      userId: ctx.getUserId(),
+      filters: { demand_id },
+      input: { limit, cursor, include_total },
+      defaultLimit: 50
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demand_interactions").select("id, demand_id, user_id, content, interaction_type, channel, metadata, created_at, profiles(id, full_name, avatar_url)", { count: page.countMode }).eq("demand_id", demand_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("comments", (data ?? []).reverse());
+    return page.close("comments", data ?? [], { map: (row2) => project(row2, view, ["id", "user_id", "content", "interaction_type", "created_at"]), reverse: true, total: count });
   }
 });
 var postCommentTool = defineTool6({
@@ -1318,8 +1530,8 @@ var postCommentTool = defineTool6({
   description: "Publish a comment on a demand. Use `internal: true` for internal channel.",
   inputSchema: {
     demand_id: zUuid,
-    content: z7.string().min(1).max(1e4),
-    internal: z7.boolean().optional().describe("If true, restricts to internal channel.")
+    content: z8.string().min(1).max(1e4),
+    internal: z8.boolean().optional().describe("If true, restricts to internal channel.")
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ demand_id, content, internal }, ctx) => {
@@ -1354,26 +1566,37 @@ var deleteCommentTool = defineTool6({
 
 // src/lib/mcp/tools/attachments/index.ts
 import { defineTool as defineTool7 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z8 } from "npm:zod@^3.25.76";
+import { z as z9 } from "npm:zod@^3.25.76";
 var listAttachmentsTool = defineTool7({
   name: "list_attachments",
   title: "List attachments",
-  description: "List file attachments on a demand (metadata only).",
-  inputSchema: { demand_id: zUuid },
+  description: "List file attachments on a demand (metadata only), newest first. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { demand_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ demand_id }, ctx) => {
+  handler: async ({ demand_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_attachments").select("id, demand_id, file_name, file_path, file_size, file_type, uploaded_by, created_at").eq("demand_id", demand_id).order("created_at", { ascending: false });
+    const opened = openPage({
+      tool: "list_attachments",
+      table: "demand_attachments",
+      sort: { column: "created_at", ascending: false },
+      userId: ctx.getUserId(),
+      filters: { demand_id },
+      input: { limit, cursor, include_total }
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demand_attachments").select("id, demand_id, file_name, file_path, file_size, file_type, uploaded_by, created_at", { count: page.countMode }).eq("demand_id", demand_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("attachments", data ?? []);
+    return page.close("attachments", data ?? [], { total: count });
   }
 });
 var getAttachmentUrlTool = defineTool7({
   name: "get_attachment_url",
   title: "Get attachment download URL",
   description: "Generate a short-lived signed URL to download an attachment.",
-  inputSchema: { attachment_id: zUuid, expires_in_seconds: z8.number().int().min(60).max(3600).optional() },
+  inputSchema: { attachment_id: zUuid, expires_in_seconds: z9.number().int().min(60).max(3600).optional() },
   annotations: { readOnlyHint: true, idempotentHint: false, openWorldHint: false },
   handler: async ({ attachment_id, expires_in_seconds }, ctx) => {
     const a = requireAuth(ctx);
@@ -1497,9 +1720,9 @@ var requestAttachmentUploadTool = defineTool7({
   description: "Reserve an attachment record and return a short-lived signed upload URL. After PUT, call `confirm_attachment_upload`.",
   inputSchema: {
     demand_id: zUuid,
-    file_name: z8.string().min(1).max(400),
-    content_type: z8.string().min(1).max(200),
-    file_size: z8.number().int().min(0).max(50 * 1024 * 1024)
+    file_name: z9.string().min(1).max(400),
+    content_type: z9.string().min(1).max(200),
+    file_size: z9.number().int().min(0).max(50 * 1024 * 1024)
   },
   annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ demand_id, file_name, content_type, file_size }, ctx) => {
@@ -1525,10 +1748,10 @@ var confirmAttachmentUploadTool = defineTool7({
   description: "Persist a completed upload as a demand_attachments record.",
   inputSchema: {
     demand_id: zUuid,
-    storage_path: z8.string().min(1),
-    file_name: z8.string().min(1),
-    content_type: z8.string().min(1),
-    file_size: z8.number().int().min(0)
+    storage_path: z9.string().min(1),
+    file_name: z9.string().min(1),
+    content_type: z9.string().min(1),
+    file_size: z9.number().int().min(0)
   },
   annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
@@ -1549,7 +1772,6 @@ var confirmAttachmentUploadTool = defineTool7({
 
 // src/lib/mcp/tools/time/index.ts
 import { defineTool as defineTool8 } from "npm:@lovable.dev/mcp-js@0.22.2";
-import { z as z9 } from "npm:zod@^3.25.76";
 var startDemandTimerTool = defineTool8({
   name: "start_demand_timer",
   title: "Start demand timer",
@@ -1615,26 +1837,31 @@ var getActiveTimerTool = defineTool8({
 var listTimeEntriesTool = defineTool8({
   name: "list_time_entries",
   title: "List time entries",
-  description: "List time entries by demand or user, optionally filtered by date range.",
-  inputSchema: {
-    demand_id: zUuid.optional(),
-    user_id: zUuid.optional(),
-    from: zIsoDateTime.optional(),
-    to: zIsoDateTime.optional(),
-    limit: z9.number().int().min(1).max(500).optional()
-  },
+  description: "List time entries by demand or user, most recent first, optionally filtered by date range. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { demand_id: zUuid.optional(), user_id: zUuid.optional(), from: zIsoDateTime.optional(), to: zIsoDateTime.optional(), ...zPage(500) },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ demand_id, user_id, from, to, limit }, ctx) => {
+  handler: async ({ demand_id, user_id, from, to, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    let q = sb(ctx).from("demand_time_entries").select("*").order("started_at", { ascending: false }).limit(limit ?? 100);
+    const opened = openPage({
+      tool: "list_time_entries",
+      table: "demand_time_entries",
+      sort: { column: "started_at", ascending: false },
+      userId: ctx.getUserId(),
+      filters: { demand_id, user_id, from, to },
+      input: { limit, cursor, include_total },
+      defaultLimit: 100
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demand_time_entries").select("*", { count: page.countMode });
     if (demand_id) q = q.eq("demand_id", demand_id);
     if (user_id) q = q.eq("user_id", user_id);
     if (from) q = q.gte("started_at", from);
     if (to) q = q.lte("started_at", to);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("entries", data ?? []);
+    return page.close("entries", data ?? [], { total: count });
   }
 });
 var logTimeEntryTool = defineTool8({
@@ -1664,17 +1891,27 @@ import { z as z10 } from "npm:zod@^3.25.76";
 var listServicesTool = defineTool9({
   name: "list_services",
   title: "List services",
-  description: "List services registered by a team (catalog of deliverables).",
-  inputSchema: { team_id: zUuid, parent_id: zUuid.nullable().optional() },
+  description: "List services registered by a team (catalog of deliverables), by name. Use view: 'summary' for compact rows and get_service for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, parent_id: zUuid.nullable().optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id, parent_id }, ctx) => {
+  handler: async ({ team_id, parent_id, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    let q = sb(ctx).from("services").select("*").eq("team_id", team_id).order("name");
+    const opened = openPage({
+      tool: "list_services",
+      table: "services",
+      sort: { column: "name", ascending: true },
+      userId: ctx.getUserId(),
+      filters: { team_id, parent_id },
+      input: { limit, cursor, include_total }
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("services").select("*", { count: page.countMode }).eq("team_id", team_id);
     if (parent_id !== void 0) q = parent_id === null ? q.is("parent_id", null) : q.eq("parent_id", parent_id);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("services", data ?? []);
+    return page.close("services", data ?? [], { map: (row2) => project(row2, view, ["id", "name", "parent_id", "is_folder", "is_active", "estimated_hours", "price_cents", "sort_order"]), total: count });
   }
 });
 var getServiceTool = defineTool9({
@@ -1737,17 +1974,27 @@ import { z as z11 } from "npm:zod@^3.25.76";
 var listNotesTool = defineTool10({
   name: "list_notes",
   title: "List notes",
-  description: "List notes accessible to the user in a team.",
-  inputSchema: { team_id: zUuid, include_archived: z11.boolean().optional() },
+  description: "List notes accessible to the user in a team, most recently updated first. Rows are compact (no content); use get_note for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, include_archived: z11.boolean().optional(), ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id, include_archived }, ctx) => {
+  handler: async ({ team_id, include_archived, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    let q = sb(ctx).from("notes").select("id, title, icon, cover_url, archived, is_public, tags, parent_id, updated_at, created_at, created_by").eq("team_id", team_id).order("updated_at", { ascending: false });
+    const opened = openPage({
+      tool: "list_notes",
+      table: "notes",
+      sort: { column: "updated_at", ascending: false },
+      userId: ctx.getUserId(),
+      filters: { team_id, include_archived: !!include_archived },
+      input: { limit, cursor, include_total }
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("notes").select("id, title, icon, cover_url, archived, is_public, tags, parent_id, updated_at, created_at, created_by", { count: page.countMode }).eq("team_id", team_id);
     if (!include_archived) q = q.eq("archived", false);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("notes", data ?? []);
+    return page.close("notes", data ?? [], { total: count });
   }
 });
 var getNoteTool = defineTool10({
@@ -1836,15 +2083,26 @@ import { z as z12 } from "npm:zod@^3.25.76";
 var listProjectsTool = defineTool11({
   name: "list_projects",
   title: "List projects (folders)",
-  description: "List projects (SoMA+ folders) in a team.",
-  inputSchema: { team_id: zUuid },
+  description: "List projects (SoMA+ folders) in a team, by name. Use view: 'summary' for compact rows and get_project for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id }, ctx) => {
+  handler: async ({ team_id, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("projects").select("*").eq("team_id", team_id).order("name");
+    const opened = openPage({
+      tool: "list_projects",
+      table: "projects",
+      sort: { column: "name", ascending: true },
+      userId: ctx.getUserId(),
+      filters: { team_id },
+      input: { limit, cursor, include_total }
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("projects").select("*", { count: page.countMode }).eq("team_id", team_id);
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("projects", data ?? []);
+    return page.close("projects", data ?? [], { map: (row2) => project(row2, view, ["id", "name", "status", "client_id", "performance_id", "validity_start", "validity_end"]), total: count });
   }
 });
 var getProjectTool = defineTool11({
@@ -1979,21 +2237,28 @@ async function isApprover(client, userId, request) {
 var listDemandRequestsTool = defineTool12({
   name: "list_demand_requests",
   title: "List demand requests",
-  description: "List demand requests (solicitations) for a team, filterable by status.",
-  inputSchema: {
-    team_id: zUuid,
-    status: z13.enum(["pending", "approved", "rejected", "returned"]).optional(),
-    limit: z13.number().int().min(1).max(200).optional()
-  },
+  description: "List demand requests (solicitations) for a team, newest first, filterable by status. Use view: 'summary' for compact rows and get_demand_request for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, status: z13.enum(["pending", "approved", "rejected", "returned"]).optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id, status, limit }, ctx) => {
+  handler: async ({ team_id, status, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    let q = sb(ctx).from("demand_requests").select("*").eq("team_id", team_id).order("created_at", { ascending: false }).limit(limit ?? 50);
+    const opened = openPage({
+      tool: "list_demand_requests",
+      table: "demand_requests",
+      sort: { column: "created_at", ascending: false },
+      userId: ctx.getUserId(),
+      filters: { team_id, status },
+      input: { limit, cursor, include_total },
+      defaultLimit: 50
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demand_requests").select("*", { count: page.countMode }).eq("team_id", team_id);
     if (status) q = q.eq("status", status);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("requests", data ?? []);
+    return page.close("requests", data ?? [], { map: (row2) => project(row2, view, ["id", "title", "status", "priority", "board_id", "service_id", "created_by", "created_at", "responded_at", "approved_demand_id"]), total: count });
   }
 });
 var getDemandRequestTool = defineTool12({
@@ -2187,17 +2452,27 @@ import { z as z14 } from "npm:zod@^3.25.76";
 var listTemplatesTool = defineTool13({
   name: "list_templates",
   title: "List demand templates",
-  description: "List reusable demand templates for a team.",
-  inputSchema: { team_id: zUuid, board_id: zUuid.optional() },
+  description: "List reusable demand templates for a team, by name. Use view: 'summary' for compact rows and get_template for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, board_id: zUuid.optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id, board_id }, ctx) => {
+  handler: async ({ team_id, board_id, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    let q = sb(ctx).from("demand_templates").select("*").eq("team_id", team_id).order("name");
+    const opened = openPage({
+      tool: "list_templates",
+      table: "demand_templates",
+      sort: { column: "name", ascending: true },
+      userId: ctx.getUserId(),
+      filters: { team_id, board_id },
+      input: { limit, cursor, include_total }
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demand_templates").select("*", { count: page.countMode }).eq("team_id", team_id);
     if (board_id) q = q.eq("board_id", board_id);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("templates", data ?? []);
+    return page.close("templates", data ?? [], { map: (row2) => project(row2, view, ["id", "name", "board_id", "service_id", "priority", "updated_at"]), total: count });
   }
 });
 var getTemplateTool = defineTool13({
@@ -2371,17 +2646,27 @@ function formatDate(date) {
 var listRecurringDemandsTool = defineTool14({
   name: "list_recurring_demands",
   title: "List recurring demands",
-  description: "List recurring demand templates for a team.",
-  inputSchema: { team_id: zUuid, only_active: z15.boolean().optional() },
+  description: "List recurring demand templates for a team, by title. Use view: 'summary' for compact rows and get_recurring_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { team_id: zUuid, only_active: z15.boolean().optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id, only_active }, ctx) => {
+  handler: async ({ team_id, only_active, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    let q = sb(ctx).from("recurring_demands").select("*").eq("team_id", team_id).order("title");
+    const opened = openPage({
+      tool: "list_recurring_demands",
+      table: "recurring_demands",
+      sort: { column: "title", ascending: true },
+      userId: ctx.getUserId(),
+      filters: { team_id, only_active: !!only_active },
+      input: { limit, cursor, include_total }
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("recurring_demands").select("*", { count: page.countMode }).eq("team_id", team_id);
     if (only_active) q = q.eq("is_active", true);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("recurring", data ?? []);
+    return page.close("recurring", data ?? [], { map: (row2) => project(row2, view, ["id", "title", "board_id", "frequency", "is_active", "next_run_date", "end_date"]), total: count });
   }
 });
 var getRecurringDemandTool = defineTool14({
@@ -2525,20 +2810,28 @@ import { z as z16 } from "npm:zod@^3.25.76";
 var listNotificationsTool = defineTool15({
   name: "list_notifications",
   title: "List my notifications",
-  description: "List the signed-in user's notifications (optionally only unread).",
-  inputSchema: {
-    only_unread: z16.boolean().optional(),
-    limit: z16.number().int().min(1).max(200).optional()
-  },
+  description: "List the signed-in user's notifications, newest first (optionally only unread). Use view: 'summary' for compact rows. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { only_unread: z16.boolean().optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ only_unread, limit }, ctx) => {
+  handler: async ({ only_unread, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    let q = sb(ctx).from("notifications").select("*").eq("user_id", ctx.getUserId()).order("created_at", { ascending: false }).limit(limit ?? 50);
+    const opened = openPage({
+      tool: "list_notifications",
+      table: "notifications",
+      sort: { column: "created_at", ascending: false },
+      userId: ctx.getUserId(),
+      filters: { only_unread: !!only_unread },
+      input: { limit, cursor, include_total },
+      defaultLimit: 50
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("notifications").select("*", { count: page.countMode }).eq("user_id", ctx.getUserId());
     if (only_unread) q = q.eq("read", false);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("notifications", data ?? []);
+    return page.close("notifications", data ?? [], { map: (row2) => project(row2, view, ["id", "title", "type", "read", "link", "created_at"]), total: count });
   }
 });
 var markNotificationReadTool = defineTool15({
@@ -2725,19 +3018,31 @@ var listDemandShareTokensTool = defineTool16({
   name: "list_demand_share_tokens",
   title: "List demand share links",
   description: "List the public links of a demand: id, dates, creator, auto-join flag and state (active, expired, revoked). The link address itself is never returned here; it is shown only when the link is created.",
-  inputSchema: { demand_id: zUuid },
+  inputSchema: { demand_id: zUuid, ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ demand_id }, ctx) => {
+  handler: async ({ demand_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
+    const opened = openPage({
+      tool: "list_demand_share_tokens",
+      table: "demand_share_tokens",
+      sort: { column: "created_at", ascending: true },
+      userId: ctx.getUserId(),
+      filters: { demand_id },
+      input: { limit, cursor, include_total }
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
     const client = sb(ctx);
     const read2 = await client.from("demands").select("id").eq("id", demand_id).maybeSingle();
     if (read2.error) return fromPgError(read2.error);
     if (!read2.data) return err("NOT_FOUND", "Demanda n\xE3o encontrada ou n\xE3o vis\xEDvel para sua conta.");
-    const { data, error } = await client.from("demand_share_tokens").select(LINK_META).eq("demand_id", demand_id).order("created_at", { ascending: true });
+    const { data, error, count } = await page.apply(
+      client.from("demand_share_tokens").select(LINK_META, { count: page.countMode }).eq("demand_id", demand_id)
+    );
     if (error) return fromPgError(error);
     const now = Date.now();
-    return okList("tokens", (data ?? []).map((l) => toLinkJson(l, now)));
+    return page.close("tokens", data ?? [], { map: (l) => toLinkJson(l, now), total: count });
   }
 });
 var revokeDemandShareTokenTool = defineTool16({
@@ -2788,25 +3093,35 @@ async function resolveBoardIds(client, scope) {
   const ids = (data ?? []).map((b) => b.id);
   return { ids, notVisible: !!scope.board_id && ids.length === 0 };
 }
-async function readBoardDeadlineFacts(client, boardId, timezone, rule, limit) {
-  let q = client.rpc("board_demand_facts", { p_board_id: boardId, p_tz: timezone }, { count: "exact" }).select(FACT_FIELDS);
-  q = rule.kind === "overdue" ? q.eq("is_overdue_now", true) : q.eq("is_delivered", false).gte("due_in_days", 0).lte("due_in_days", rule.windowDays);
-  const { data, error, count } = await q.order("due_on", { ascending: true }).order("id", { ascending: true }).limit(limit);
-  if (error) return { error };
-  const rows2 = data ?? [];
-  return { rows: rows2, total: typeof count === "number" ? count : rows2.length };
+async function readBoardDeadlineFacts(client, boardId, timezone, rule, limit, after = null) {
+  const facts = (head) => {
+    const q = client.rpc("board_demand_facts", { p_board_id: boardId, p_tz: timezone }, { count: "exact", head }).select(FACT_FIELDS);
+    return rule.kind === "overdue" ? q.eq("is_overdue_now", true) : q.eq("is_delivered", false).gte("due_in_days", 0).lte("due_in_days", rule.windowDays);
+  };
+  let page = facts(false);
+  if (after) page = page.or(after);
+  const [read2, whole] = await Promise.all([
+    page.order("due_on", { ascending: true, nullsFirst: false }).order("id", { ascending: true }).limit(limit),
+    after ? facts(true) : null
+  ]);
+  if (read2.error) return { error: read2.error };
+  if (whole?.error) return { error: whole.error };
+  const rows2 = read2.data ?? [];
+  const remaining = typeof read2.count === "number" ? read2.count : rows2.length;
+  return { rows: rows2, remaining, total: whole ? typeof whole.count === "number" ? whole.count : remaining : remaining };
 }
-async function readDeadlineFacts(client, scope, timezone, rule, limit) {
+async function readDeadlineFacts(client, scope, timezone, rule, limit, after = null) {
   const boards = await resolveBoardIds(client, scope);
   if (boards.error) return { error: boards.error };
   if (boards.notVisible) return { error: BOARD_NOT_VISIBLE };
   const rows2 = [];
   let total = 0;
+  let remaining = 0;
   let failedBoards = 0;
   let firstError = null;
   for (let i = 0; i < boards.ids.length; i += BOARD_BATCH) {
     const batch = await Promise.all(
-      boards.ids.slice(i, i + BOARD_BATCH).map((id) => readBoardDeadlineFacts(client, id, timezone, rule, limit))
+      boards.ids.slice(i, i + BOARD_BATCH).map((id) => readBoardDeadlineFacts(client, id, timezone, rule, limit, after))
     );
     for (const r of batch) {
       if ("error" in r) {
@@ -2816,11 +3131,12 @@ async function readDeadlineFacts(client, scope, timezone, rule, limit) {
       }
       rows2.push(...r.rows);
       total += r.total;
+      remaining += r.remaining;
     }
   }
   if (firstError && failedBoards === boards.ids.length) return { error: firstError };
   rows2.sort((a, b) => (a.due_on ?? "") === (b.due_on ?? "") ? a.id < b.id ? -1 : 1 : (a.due_on ?? "") < (b.due_on ?? "") ? -1 : 1);
-  return { rows: rows2.slice(0, limit), total, boards: boards.ids.length, failedBoards };
+  return { rows: rows2.slice(0, limit), total, remaining, boards: boards.ids.length, failedBoards };
 }
 async function readDemandRows(client, ids, fields) {
   const byId = /* @__PURE__ */ new Map();
@@ -2831,17 +3147,27 @@ async function readDemandRows(client, ids, fields) {
   }
   return { byId };
 }
-function scopeWarnings(read2, returned) {
+function scopeWarnings(read2, returned, continued = false) {
   const warnings = [];
   if (read2.failedBoards > 0) {
     warnings.push(
       `${read2.failedBoards} quadro(s) do escopo n\xE3o puderam ser lidos; os totais cobrem apenas os demais.`
     );
   }
-  if (read2.total > returned) {
-    warnings.push(`A lista traz ${returned} de ${read2.total} demandas; aumente limit ou consulte por quadro.`);
+  if (read2.remaining > returned && !continued) {
+    warnings.push(`A lista traz ${returned} de ${read2.total} demandas; continue com cursor = next_cursor, mantendo os mesmos filtros.`);
   }
   return warnings;
+}
+function deadlinePaging(page, read2, returned) {
+  const has_more = read2.remaining > read2.rows.length;
+  return {
+    count: returned,
+    returned_count: returned,
+    limit: page.size,
+    has_more,
+    next_cursor: has_more && read2.rows.length ? page.cursorAfter(read2.rows[read2.rows.length - 1]) : null
+  };
 }
 
 // src/lib/mcp/tools/analytics/snapshot.ts
@@ -3035,22 +3361,33 @@ var HISTORY_WARNING = "Hist\xF3rico de prazos indispon\xEDvel: reagendamentos e 
 var overdueDemandsTool = defineTool17({
   name: "overdue_demands",
   title: "Overdue demands",
-  description: "List open demands whose deadline is before today, using the same rule as board_summary_stats (not the stored is_overdue flag). Delivered, archived and no-deadline demands are excluded. `total_count` is the full number and matches the summary; `count` is how many rows were returned. Dates use `timezone` (default America/Fortaleza).",
+  description: "List open demands whose deadline is before today, using the same rule as board_summary_stats (not the stored is_overdue flag). Delivered, archived and no-deadline demands are excluded. `total_count` is the full number and matches the summary; `count` is how many rows were returned. Paginated: send `next_cursor` as `cursor` while `has_more` is true. Dates use `timezone` (default America/Fortaleza).",
   inputSchema: {
     board_id: zUuid.optional(),
     team_id: zUuid.optional(),
     limit: z18.number().int().min(1).max(200).optional(),
+    cursor: zPage().cursor,
     timezone: zTimezone
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id, team_id, limit, timezone }, ctx) => {
+  handler: async ({ board_id, team_id, limit, cursor, timezone }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
     const tz = timezone ?? DEFAULT_TIMEZONE;
     const today = todayInTimezone(tz);
     if (!today) return invalidTimezone(tz);
     const client = sb(ctx);
-    const read2 = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "overdue" }, limit ?? 50);
+    const opened = openPageOn({
+      tool: "overdue_demands",
+      sort: { column: "due_on", ascending: true },
+      userId: ctx.getUserId(),
+      filters: { board_id, team_id, timezone: tz, today },
+      input: { limit, cursor },
+      defaultLimit: 50
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    const read2 = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "overdue" }, page.size, page.after);
     if ("error" in read2) return fromPgError(read2.error);
     const details = await readDemandRows(client, read2.rows.map((f) => f.id), OVERDUE_FIELDS);
     if (details.error) return fromPgError(details.error);
@@ -3082,13 +3419,13 @@ var overdueDemandsTool = defineTool17({
         deadline_changes: historyAvailable ? list2 : null
       };
     });
-    const warnings = scopeWarnings(read2, overdue.length);
+    const warnings = scopeWarnings(read2, overdue.length, cursor !== void 0);
     if (!historyAvailable) warnings.push(HISTORY_WARNING);
     return ok({
       overdue,
-      count: overdue.length,
+      ...deadlinePaging(page, read2, overdue.length),
       total_count: read2.total,
-      truncated: read2.total > overdue.length,
+      truncated: read2.remaining > read2.rows.length,
       partial: read2.failedBoards > 0,
       deadline_history_available: historyAvailable,
       reference: { today, timezone: tz, rule: "Aberta, n\xE3o arquivada, com prazo anterior a hoje." }
@@ -3098,16 +3435,17 @@ var overdueDemandsTool = defineTool17({
 var dueSoonDemandsTool = defineTool17({
   name: "due_soon_demands",
   title: "Due-soon demands",
-  description: "List open demands due from today through today + window_days (default 7, inclusive), using the same rule as board_summary_stats. Delivered, archived and no-deadline demands are excluded. With the default window, `total_count` matches `current.due_soon_7d` in the summary. Dates use `timezone` (default America/Fortaleza).",
+  description: "List open demands due from today through today + window_days (default 7, inclusive), using the same rule as board_summary_stats. Delivered, archived and no-deadline demands are excluded. With the default window, `total_count` matches `current.due_soon_7d` in the summary. Paginated: send `next_cursor` as `cursor` while `has_more` is true. Dates use `timezone` (default America/Fortaleza).",
   inputSchema: {
     board_id: zUuid.optional(),
     team_id: zUuid.optional(),
     window_days: z18.number().int().min(1).max(60).optional(),
     limit: z18.number().int().min(1).max(200).optional(),
+    cursor: zPage().cursor,
     timezone: zTimezone
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id, team_id, window_days, limit, timezone }, ctx) => {
+  handler: async ({ board_id, team_id, window_days, limit, cursor, timezone }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
     const tz = timezone ?? DEFAULT_TIMEZONE;
@@ -3115,7 +3453,17 @@ var dueSoonDemandsTool = defineTool17({
     if (!today) return invalidTimezone(tz);
     const days = window_days ?? DEFAULT_WINDOW_DAYS;
     const client = sb(ctx);
-    const read2 = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "due_soon", windowDays: days }, limit ?? 50);
+    const opened = openPageOn({
+      tool: "due_soon_demands",
+      sort: { column: "due_on", ascending: true },
+      userId: ctx.getUserId(),
+      filters: { board_id, team_id, timezone: tz, today, window_days: days },
+      input: { limit, cursor },
+      defaultLimit: 50
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    const read2 = await readDeadlineFacts(client, { board_id, team_id }, tz, { kind: "due_soon", windowDays: days }, page.size, page.after);
     if ("error" in read2) return fromPgError(read2.error);
     const details = await readDemandRows(client, read2.rows.map((f) => f.id), DUE_SOON_FIELDS);
     if (details.error) return fromPgError(details.error);
@@ -3127,9 +3475,9 @@ var dueSoonDemandsTool = defineTool17({
     }));
     return ok({
       due_soon,
-      count: due_soon.length,
+      ...deadlinePaging(page, read2, due_soon.length),
       total_count: read2.total,
-      truncated: read2.total > due_soon.length,
+      truncated: read2.remaining > read2.rows.length,
       partial: read2.failedBoards > 0,
       reference: {
         today,
@@ -3138,7 +3486,7 @@ var dueSoonDemandsTool = defineTool17({
         window_end: addDays(today, days),
         rule: "Aberta, n\xE3o arquivada, com prazo de hoje at\xE9 o \xFAltimo dia da janela (inclusive)."
       }
-    }, { warnings: scopeWarnings(read2, due_soon.length) });
+    }, { warnings: scopeWarnings(read2, due_soon.length, cursor !== void 0) });
   }
 });
 var getOperationalSnapshotTool = defineTool17({
@@ -3580,6 +3928,15 @@ function publishedShape(contract) {
 }
 var make = (family, shape, extra = {}) => ({ family, shape: { ...ENVELOPE_SHAPE, ...shape }, ...extra });
 var listOf = (key, extra = {}) => make("lista", { [key]: rows, count: num2.int().nonnegative(), ...extra });
+var PAGE_SHAPE = {
+  count: num2.int().nonnegative().describe("Rows in this page (same as returned_count; kept for older clients)."),
+  returned_count: num2.int().nonnegative(),
+  limit: num2.int().positive().describe("Page size used."),
+  has_more: bool.describe("true when more rows exist after this page."),
+  next_cursor: nstr.describe("Send as cursor, with the same filters, to read the next page. null on the last page."),
+  total_count: num2.int().nonnegative().optional().describe("All rows matching the filters. Present only when counted reliably.")
+};
+var pageOf = (key, extra = {}) => make("p\xE1gina", { [key]: rows, ...PAGE_SHAPE, ...extra });
 var read = (shape) => make("leitura", shape);
 var created = (shape) => make("cria\xE7\xE3o", { success: z20.literal(true), operation: z20.literal("create"), ...shape });
 var updated = (shape) => make("altera\xE7\xE3o", { success: z20.literal(true), operation: z20.literal("update"), effect, ...shape });
@@ -3595,26 +3952,26 @@ var OUTPUT_CONTRACTS = {
   // ---- equipes
   list_my_teams: listOf("teams"),
   get_team: read({ team: record }),
-  list_team_members: listOf("members"),
-  list_team_positions: listOf("performances"),
+  list_team_members: pageOf("members"),
+  list_team_positions: pageOf("performances"),
   join_team_with_code: action({ result: json }),
   get_plan_limits: read({ subscription: row }),
   // ---- quadros
-  list_boards: listOf("boards"),
+  list_boards: pageOf("boards"),
   get_board: read({ board: record }),
   create_board: created({ board: row }),
   update_board: updated({ board: record }),
   archive_board: unavailable(),
-  list_board_members: listOf("members"),
+  list_board_members: pageOf("members"),
   add_board_member: created({ member: row }),
   update_board_member_role: updated({ member: record }),
   remove_board_member: deleted(),
   list_board_statuses: listOf("statuses"),
-  list_board_services: listOf("services"),
+  list_board_services: pageOf("services"),
   attach_service_to_board: created({ attachment: row }),
   // ---- demandas
-  list_demands: listOf("demands"),
-  search_demands: listOf("demands"),
+  list_demands: pageOf("demands"),
+  search_demands: pageOf("demands"),
   get_demand: read({ demand: record, assignees: rows }),
   create_demand: created({ effect, demand: record, assignees: list, responsible_user_id: str }),
   update_demand: updated({ demand: record.optional(), deadline: record.optional() }),
@@ -3635,17 +3992,17 @@ var OUTPUT_CONTRACTS = {
     changes: rows
   }),
   // ---- subtarefas
-  list_subtasks: listOf("subtasks"),
+  list_subtasks: pageOf("subtasks"),
   create_subtask: created({ subtask: row }),
   toggle_subtask: updated({ subtask: record }),
   update_subtask: updated({ subtask: record }),
   delete_subtask: deleted(),
   // ---- comentários
-  list_comments: listOf("comments"),
+  list_comments: pageOf("comments"),
   post_comment: created({ comment: row }),
   delete_comment: deleted(),
   // ---- anexos
-  list_attachments: listOf("attachments"),
+  list_attachments: pageOf("attachments"),
   get_attachment_url: read({ url: str, file_name: nstr, expires_in: num2 }),
   delete_attachment: deleted({ steps: record, resumed: bool, attachment: record }),
   request_attachment_upload: read({
@@ -3661,27 +4018,27 @@ var OUTPUT_CONTRACTS = {
   start_demand_timer: created({ timer: row, closed_previous: num2.int().nonnegative() }),
   stop_demand_timer: updated({ stopped: list }),
   get_active_timer: read({ timer: row }),
-  list_time_entries: listOf("entries"),
+  list_time_entries: pageOf("entries"),
   log_time_entry: created({ entry: row }),
   // ---- serviços
-  list_services: listOf("services"),
+  list_services: pageOf("services"),
   get_service: read({ service: record }),
   create_service: unavailable(),
   update_service: unavailable(),
   delete_service: unavailable(),
   // ---- notas
-  list_notes: listOf("notes"),
+  list_notes: pageOf("notes"),
   get_note: read({ note: record }),
   create_note: created({ note: row }),
   update_note: updated({ note: record }),
   archive_note: updated({ note: record }),
   // ---- projetos
-  list_projects: listOf("projects"),
+  list_projects: pageOf("projects"),
   get_project: read({ project: record }),
   create_project: created({ project: row }),
   link_demand_to_project: created({ link: row }),
   // ---- solicitações
-  list_demand_requests: listOf("requests"),
+  list_demand_requests: pageOf("requests"),
   get_demand_request: read({ request: record }),
   create_demand_request: created({ request: row }),
   respond_to_request: updated({
@@ -3694,13 +4051,13 @@ var OUTPUT_CONTRACTS = {
     meeting: record.nullable().optional()
   }),
   // ---- modelos
-  list_templates: listOf("templates"),
+  list_templates: pageOf("templates"),
   get_template: read({ template: record }),
   create_template: created({ template: row }),
   update_template: updated({ template: record }),
   delete_template: deleted(),
   // ---- recorrências
-  list_recurring_demands: listOf("recurring"),
+  list_recurring_demands: pageOf("recurring"),
   get_recurring_demand: read({ recurring: record }),
   create_recurring_demand: created({ recurring: row }),
   update_recurring_demand: updated({ recurring: record }),
@@ -3708,14 +4065,14 @@ var OUTPUT_CONTRACTS = {
   resume_recurring: updated({ recurring: record }),
   delete_recurring: deleted(),
   // ---- notificações
-  list_notifications: listOf("notifications"),
+  list_notifications: pageOf("notifications"),
   mark_notification_read: updated({ notification: record }),
   mark_all_read: action({ updated: num2.int().nonnegative() }),
   get_notification_preferences: read({ preferences: record }),
   update_notification_preferences: action({ updated: rows }),
   // ---- links públicos
   create_demand_share_token: created({ effect, token: record, share_url: str }),
-  list_demand_share_tokens: listOf("tokens"),
+  list_demand_share_tokens: pageOf("tokens"),
   revoke_demand_share_token: deleted(),
   // ---- resumos
   board_summary_stats: summary({
@@ -3734,6 +4091,10 @@ var OUTPUT_CONTRACTS = {
     count: num2.int().nonnegative(),
     total_count: num2.int().nonnegative(),
     truncated: bool,
+    returned_count: PAGE_SHAPE.returned_count,
+    limit: PAGE_SHAPE.limit,
+    has_more: PAGE_SHAPE.has_more,
+    next_cursor: PAGE_SHAPE.next_cursor,
     deadline_history_available: bool,
     reference: record
   }),
@@ -3742,6 +4103,10 @@ var OUTPUT_CONTRACTS = {
     count: num2.int().nonnegative(),
     total_count: num2.int().nonnegative(),
     truncated: bool,
+    returned_count: PAGE_SHAPE.returned_count,
+    limit: PAGE_SHAPE.limit,
+    has_more: PAGE_SHAPE.has_more,
+    next_cursor: PAGE_SHAPE.next_cursor,
     reference: record
   }),
   get_operational_snapshot: summary({

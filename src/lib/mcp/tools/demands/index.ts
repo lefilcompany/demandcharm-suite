@@ -1,14 +1,18 @@
 import { defineTool } from "@lovable.dev/mcp-js";
+import { openPage, project, zPage, zView, filterValue } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb, type Json, type Row, type Update } from "../../_shared/supabase";
 import { jsonObject } from "../../_shared/json";
-import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
+import { ok, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { affectedRow, applyState, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
 import { zUuid, zPriority, zIsoDate, zAeiouOrigin, PRIORITY_DB, definedOnly } from "../../_shared/zod-common";
 import { callReschedule, decideDeadline, deadlineDay, mixedDeadlineRefusal } from "./deadline";
 
 const DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
+
+/** Projeção resumida das listas: o suficiente para escolher uma demanda; o detalhe vem de get_demand. */
+const DEMAND_SUMMARY = ["id", "title", "status_id", "board_id", "due_date", "priority", "board_sequence_number", "archived", "delivered_at", "created_at"] as const;
 
 type EditableField = "title" | "description" | "priority" | "service_id";
 
@@ -66,52 +70,51 @@ function transactionError(e: { message?: string; code?: string }, resource: stri
 export const listDemandsTool = defineTool({
   name: "list_demands",
   title: "List demands",
-  description: "List demands on a board. Optional filters: status_id, priority, assignee, limit.",
-  inputSchema: {
-    board_id: zUuid,
-    status_id: zUuid.optional(),
-    priority: zPriority.optional(),
-    include_archived: z.boolean().optional(),
-    limit: z.number().int().min(1).max(200).optional(),
-  },
+  description: "List demands on a board, newest first. Optional filters: status_id, priority, include_archived. Use view: 'summary' for compact rows and get_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { board_id: zUuid, status_id: zUuid.optional(), priority: zPriority.optional(), include_archived: z.boolean().optional(), ...zPage(), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id, status_id, priority, include_archived, limit }, ctx) => {
+  handler: async ({ board_id, status_id, priority, include_archived, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    let q = sb(ctx).from("demands").select(DEMAND_COLS)
-      .eq("board_id", board_id)
-      .order("created_at", { ascending: false })
-      .limit(limit ?? 50);
+    const opened = openPage({
+      tool: "list_demands", table: "demands", sort: { column: "created_at", ascending: false },
+      userId: ctx.getUserId(), filters: { board_id, status_id, priority, include_archived: !!include_archived }, input: { limit, cursor, include_total }, defaultLimit: 50,
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demands").select(DEMAND_COLS, { count: page.countMode }).eq("board_id", board_id);
     if (status_id) q = q.eq("status_id", status_id);
-    if (priority) q = q.eq("priority", priority);
+    // O banco guarda a prioridade em português; o contrato do MCP usa low/medium/high/urgent.
+    if (priority) q = q.eq("priority", PRIORITY_DB[priority]);
     if (!include_archived) q = q.eq("archived", false);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("demands", data ?? []);
+    return page.close("demands", data ?? [], { map: (row) => project(row, view, DEMAND_SUMMARY), total: count });
   },
 });
 
 export const searchDemandsTool = defineTool({
   name: "search_demands",
   title: "Search demands",
-  description: "Search demands by title/description across accessible boards. Use to resolve names into IDs.",
-  inputSchema: {
-    query: z.string().trim().min(1).max(200),
-    team_id: zUuid.optional(),
-    board_id: zUuid.optional(),
-    limit: z.number().int().min(1).max(100).optional(),
-  },
+  description: "Search demands by title/description across accessible boards, newest first. Use to resolve names into IDs. Use view: 'summary' for compact rows. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: { query: z.string().trim().min(1).max(200), team_id: zUuid.optional(), board_id: zUuid.optional(), ...zPage(100), view: zView },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ query, team_id, board_id, limit }, ctx) => {
+  handler: async ({ query, team_id, board_id, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    let q = sb(ctx).from("demands").select(DEMAND_COLS)
-      .or(`title.ilike.%${query}%,description.ilike.%${query}%`)
-      .eq("archived", false)
-      .limit(limit ?? 25);
+    const opened = openPage({
+      tool: "search_demands", table: "demands", sort: { column: "created_at", ascending: false },
+      userId: ctx.getUserId(), filters: { query, team_id, board_id }, input: { limit, cursor, include_total }, defaultLimit: 25,
+    });
+    if ("error" in opened) return opened.error;
+    const { page } = opened;
+    let q = sb(ctx).from("demands").select(DEMAND_COLS, { count: page.countMode }).eq("archived", false);
+    // O texto buscado vai entre aspas: vírgula e parênteses não viram outro filtro.
+    const pattern = filterValue(`%${query}%`);
+    q = q.or(`title.ilike.${pattern},description.ilike.${pattern}`);
     if (team_id) q = q.eq("team_id", team_id);
     if (board_id) q = q.eq("board_id", board_id);
-    const { data, error } = await q;
+    const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return okList("demands", data ?? []);
+    return page.close("demands", data ?? [], { map: (row) => project(row, view, DEMAND_SUMMARY), total: count });
   },
 });
 
