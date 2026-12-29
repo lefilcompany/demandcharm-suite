@@ -33,7 +33,7 @@ export const createSubtaskTool = defineTool({
   title: "Create subtask",
   description: "Add a checklist item to a demand. Send `idempotency_key` so a retried call does not add the item twice.",
   inputSchema: { demand_id: zUuid, title: z.string().min(1).max(500), idempotency_key: zIdempotencyKey },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { demand_id, title, idempotency_key } = input;
@@ -57,7 +57,7 @@ export const toggleSubtaskTool = defineTool({
   title: "Toggle subtask",
   description: "Mark a subtask as completed or not completed.",
   inputSchema: { subtask_id: zUuid, completed: z.boolean() },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ subtask_id, completed }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("demand_subtasks").update({ completed }).eq("id", subtask_id).select().maybeSingle();
@@ -72,7 +72,7 @@ export const updateSubtaskTool = defineTool({
   title: "Update subtask",
   description: "Update the title of a subtask.",
   inputSchema: { subtask_id: zUuid, title: z.string().min(1).max(500) },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ subtask_id, title }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("demand_subtasks").update({ title }).eq("id", subtask_id).select().maybeSingle();

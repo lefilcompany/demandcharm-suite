@@ -65,7 +65,7 @@ export const createRecurringDemandTool = defineTool({
     end_date: zIsoDate.optional(),
     assignee_ids: z.array(zUuid).max(20).optional(),
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("recurring_demands")
@@ -98,7 +98,7 @@ export const updateRecurringDemandTool = defineTool({
     end_date: zIsoDate.nullable().optional(),
     assignee_ids: z.array(zUuid).max(20).optional(),
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ recurring_id, ...fields }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const patch = definedOnly(fields);
@@ -115,7 +115,7 @@ export const pauseRecurringTool = defineTool({
   title: "Pause recurring demand",
   description: "Pause a recurring demand (stops generating new demands).",
   inputSchema: { recurring_id: zUuid },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ recurring_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const r = await applyState(sb(ctx), {
@@ -132,7 +132,7 @@ export const resumeRecurringTool = defineTool({
   title: "Resume recurring demand",
   description: "Resume a paused recurring demand.",
   inputSchema: { recurring_id: zUuid },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ recurring_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const r = await applyState(sb(ctx), {

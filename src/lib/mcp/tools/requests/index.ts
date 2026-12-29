@@ -92,7 +92,7 @@ export const createDemandRequestTool = defineTool({
     priority: zPriority.optional(),
     idempotency_key: zIdempotencyKey,
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { idempotency_key, ...fields } = input;
@@ -129,7 +129,7 @@ export const respondToRequestTool = defineTool({
     responsible_user_id: zUuid.optional().describe("approve: primary responsible of the created demand. Required to approve."),
     follower_user_ids: z.array(zUuid).max(20).optional().describe("approve: other assignees (followers)."),
   },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   handler: async ({ request_id, action, reason, due_date, responsible_user_id, follower_user_ids }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const userId = ctx.getUserId() as string;

@@ -11,7 +11,7 @@ export const startDemandTimerTool = defineTool({
   title: "Start demand timer",
   description: "Start a timer on a demand for the current user. Any previously running timer for this user is auto-closed.",
   inputSchema: { demand_id: zUuid },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ demand_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const client = sb(ctx);
@@ -39,7 +39,7 @@ export const stopDemandTimerTool = defineTool({
   title: "Stop demand timer",
   description: "Stop the active timer for the current user (optionally scoped to a demand).",
   inputSchema: { demand_id: zUuid.optional() },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const client = sb(ctx);
@@ -109,7 +109,7 @@ export const logTimeEntryTool = defineTool({
     ended_at: zIsoDateTime,
     idempotency_key: zIdempotencyKey,
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { demand_id, started_at, ended_at, idempotency_key } = input;

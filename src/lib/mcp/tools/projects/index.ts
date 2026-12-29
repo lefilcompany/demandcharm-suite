@@ -51,7 +51,7 @@ export const createProjectTool = defineTool({
     name: z.string().min(1).max(200),
     color: z.string().max(20).optional(),
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("projects")
@@ -66,7 +66,7 @@ export const linkDemandToProjectTool = defineTool({
   title: "Link demand to project",
   description: "Add a demand to a project (folder).",
   inputSchema: { project_id: zUuid, demand_id: zUuid },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ project_id, demand_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("project_demands")

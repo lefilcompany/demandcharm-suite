@@ -45,6 +45,8 @@ export function fakeBackend(override?: (target: string, single: boolean) => Resu
           return (resolve: (v: Result) => void) => {
             const forced = override?.(target, single);
             if (forced) return resolve(forced);
+            // funções de conferência de papel (is_*, can_*, has_*) respondem verdadeiro ou falso
+            if (kind === "rpc" && /^rpc\/(is|can|has)_/.test(target)) return resolve({ data: true, error: null });
             const asList = kind === "table" ? !single : chained && !single;
             resolve(asList ? { data: [fakeRow()], error: null, count: 1 } : { data: fakeRow(), error: null, count: 1 });
           };
@@ -81,8 +83,19 @@ export function sampleArgs(shape: Record<string, any> | undefined): Record<strin
   const out: Record<string, unknown> = {};
   const candidates = [ID, "2099-03-02", "2099-03-02T10:00:00.000Z", "Texto fictício", "7d", true, 1, 30, [ID], ["Texto"], [1], {}, { title: "Texto fictício", board_id: ID }, [], "admin", "daily", "approve", "pt", null];
   for (const [key, schema] of Object.entries(shape ?? {})) {
-    if (schema.isOptional?.() && !/confirm/.test(key)) continue;
+    if (key === "confirmation_token" || (schema.isOptional?.() && !/confirm/.test(key))) continue;
     for (const c of candidates) if (schema.safeParse(c).success) { out[key] = schema.safeParse(c).data; break; }
   }
   return out;
+}
+
+/**
+ * MCP-20 — ação sensível em duas chamadas, como um cliente faz depois de a pessoa confirmar:
+ * a primeira devolve CONFIRMATION_REQUIRED com o código; a segunda repete os argumentos com ele.
+ */
+export async function callConfirmed(tool: { handler: (a: any, c: any) => Promise<any> }, args: Record<string, unknown>, ctx: unknown = fakeCtx) {
+  const first = await tool.handler(args, ctx);
+  const token = first?.structuredContent?.confirmation?.token;
+  if (first?.structuredContent?.domain_code !== "CONFIRMATION_REQUIRED" || !token) return first;
+  return tool.handler({ ...args, confirmation_token: token }, ctx);
 }

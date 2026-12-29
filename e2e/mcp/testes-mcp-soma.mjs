@@ -48,6 +48,15 @@
  * Adaptação MCP-14 (roteiro de E05): overdue_demands passou a ler o quadro pedido com as políticas
  * da conta antes de chamar a função de resumo, porque a função não recusava quadros de outra
  * equipe. O roteiro simulado ganhou essa leitura. A falha simulada e a asserção são as originais.
+ *
+ * Adaptação MCP-20 (roteiros do controle de prazo, de E08 e de E09): toda gravação com regra de papel
+ * passou a ler o alvo e a participação da conta no quadro antes do handler, e as ações sensíveis
+ * (delete_attachment) só rodam na segunda chamada, com o código de confirmação devolvido pela primeira.
+ * Os roteiros simulados ganharam essas leituras na frente; `run` repete a chamada com o código quando a
+ * resposta é CONFIRMATION_REQUIRED, como um cliente faz depois de a pessoa confirmar. Em E08 as duas
+ * asserções olham as mesmas chamadas de antes, que ficaram duas posições adiante. Valores esperados e
+ * mensagens são os originais. E01 e E02 não mudaram: sem linha visível, a recusa agora sai na leitura
+ * do alvo, com a mesma resposta.
  */
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -84,14 +93,16 @@ function setup(plan=[]) {
     return chain
   }
   const client={from:make,storage:{from:make},rpc:(name,args)=>make('rpc/'+name).rpc(args)}
-  const context = {process:{env:{SUPABASE_URL:'http://simulado.invalid',SUPABASE_ANON_KEY:'chave-simulada',SOMA_MCP_RELEASED_TOOLS:'all'}}, createClient:()=>client, defineMcp:x=>x,
+  const context = {crypto:globalThis.crypto,TextEncoder,btoa,process:{env:{SUPABASE_URL:'http://simulado.invalid',SUPABASE_ANON_KEY:'chave-simulada',SOMA_MCP_RELEASED_TOOLS:'all',SOMA_MCP_CONFIRMATION_SECRET:'chave-sintetica-local-com-mais-de-32-caracteres'}}, createClient:()=>client, defineMcp:x=>x,
     auth:{oauth:{issuer:x=>x}},defineTool:x=>x,z:schema}
   for(let n=2;n<=32;n++) {context['defineTool'+n]=context.defineTool;context['z'+n]=schema}
   const registry=vm.runInNewContext(body+'\nmcp_default.tools',context,{timeout:2000})
   const handlers = new Map(registry.map(t=>[t.name,t.handler]))
   return {handlers,calls,run:async(name,args)=>{
     assert.ok(handlers.has(name),'Ferramenta ausente '+name)
-    const out=await handlers.get(name)(args,profile)
+    let out=await handlers.get(name)(args,profile)
+    const token=out?.structuredContent?.confirmation?.token
+    if(out?.structuredContent?.domain_code==='CONFIRMATION_REQUIRED'&&token) out=await handlers.get(name)({...args,confirmation_token:token},profile)
     if (!out.isError) assert.equal(pending.length,0,'Fluxo mudou. Revise o roteiro de respostas simuladas.')
     return JSON.parse(JSON.stringify(out))
   }}
@@ -107,7 +118,7 @@ test('Controle | lista de demandas propaga falha da leitura principal',async()=>
   assert.ok(caught(r))
 })
 test('Controle | prazo renegociado usa a função de negócio com justificativa',async()=>{
-  const t=setup([['demands',ok({id:demand,due_date:'2027-01-20T23:59:59+00:00'})],['rpc/reschedule_demand',ok({id:demand})]])
+  const t=setup([['demands',ok({id:demand,title:'Teste',board_id:board,team_id:team,created_by:user,archived:false,status:{name:'Fazendo'}})],['board_members',ok({role:'admin'})],['demands',ok({id:demand,due_date:'2027-01-20T23:59:59+00:00'})],['rpc/reschedule_demand',ok({id:demand})]])
   await t.run('reschedule_demand',{demand_id:demand,new_due_date:'2027-02-03',reason:'Teste local'})
   assert.equal(t.calls.find(c=>c.table==='rpc/reschedule_demand').steps[0][1].p_reason,'Teste local')
 })
@@ -145,13 +156,13 @@ test('E07 | falha no cálculo de capacidade precisa aparecer',async()=>{
   assert.ok(visible(r),'Capacidade vazia sem aviso')
 })
 test('E08 | etapa padrão usa status_id do vínculo ativo',async()=>{
-  const t=setup([['boards',ok({id:board,team_id:team})],['board_statuses',ok({id:mockId(7),status_id:mockId(8)})],['board_members',ok({role:'admin'})],['rpc/create_demand_with_assignees',ok({demand:{id:demand,status_id:mockId(8)},assignees:[]})]])
+  const t=setup([['boards',ok({id:board,name:'Quadro',team_id:team})],['board_members',ok({role:'admin'})],['boards',ok({id:board,team_id:team})],['board_statuses',ok({id:mockId(7),status_id:mockId(8)})],['board_members',ok({role:'admin'})],['rpc/create_demand_with_assignees',ok({demand:{id:demand,status_id:mockId(8)},assignees:[]})]])
   await t.run('create_demand',{board_id:board,title:'Teste'})
-  assert.equal(t.calls[3].steps.find(s=>s[0]==='rpc')[1].p_demand.status_id,mockId(8),'A criação usou o ID do vínculo')
-  assert.ok(t.calls[1].steps.some(s=>s[0]==='eq'&&s[1]==='is_active'&&s[2]===true))
+  assert.equal(t.calls[5].steps.find(s=>s[0]==='rpc')[1].p_demand.status_id,mockId(8),'A criação usou o ID do vínculo')
+  assert.ok(t.calls[3].steps.some(s=>s[0]==='eq'&&s[1]==='is_active'&&s[2]===true))
 })
 test('E09 | falha no armazenamento não confirma exclusão completa',async()=>{
-  const t=setup([['demand_attachments',ok({id:mockId(9),file_path:'teste',uploaded_by:user})],['rpc/attachment_object_state',ok({object_exists:true,other_references:0})],['demand-attachments',failed]])
+  const t=setup([['demand_attachments',ok({id:mockId(9),file_name:'teste.txt',uploaded_by:user,demand_id:demand})],['demand_attachments',ok({id:mockId(9),file_name:'teste.txt',uploaded_by:user,demand_id:demand})],['demand_attachments',ok({id:mockId(9),file_path:'teste',uploaded_by:user})],['rpc/attachment_object_state',ok({object_exists:true,other_references:0})],['demand-attachments',failed]])
   const r=await t.run('delete_attachment',{attachment_id:mockId(9)})
   assert.ok(visible(r),'Falha de remoção do objeto omitida')
 })

@@ -56,7 +56,7 @@ export const createNoteTool = defineTool({
     tags: z.array(z.string()).max(20).optional(),
     parent_id: zUuid.optional(),
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("notes").insert({ ...input, created_by: ctx.getUserId() }).select().maybeSingle();
@@ -76,7 +76,7 @@ export const updateNoteTool = defineTool({
     icon: z.string().max(20).optional(),
     tags: z.array(z.string()).max(20).optional(),
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ note_id, ...fields }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const patch = definedOnly(fields);

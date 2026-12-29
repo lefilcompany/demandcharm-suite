@@ -1,5 +1,14 @@
 # Roadmap
 
+## MCP-20 — permissões por operação e contexto (29/12/2026)
+- [x] Conferir MCP-16/MCP-19 e referência; registrar as 101 ferramentas e revisar as 52 anotações de escrita.
+- [x] Conferir alvo/papel antes da escrita; confirmação assinada presa à conta, sessão, alvo e alcance; sem chave privada, ação sensível indisponível.
+- [x] Matriz isolada em dois sentidos, quatro papéis em cada equipe: 1.596 conferências, 0 falhas; 97 testes novos; relatórios em docs/mcp/MCP-20-*.
+- [x] Remover as equipes fictícias do banco único usadas por desvio; refazer evidência só no PostgreSQL local.
+- [ ] Aguardando responsável técnico a definir: chave privada de confirmação e autorização para teste externo/republicação.
+- [ ] Aguardando aprovação confiável no cliente: comprovar origem humana da confirmação; não declarar proteção integral contra instrução maliciosa em textos.
+- [ ] Aguardando ambiente integral isolado: homologar todas as 52 escritas, perfis de projeto, RPCs, gatilhos e armazenamento; avaliar INSERT de solicitação fora da equipe (MCP recusa; RLS preservada).
+
 
 
 

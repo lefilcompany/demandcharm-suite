@@ -267,7 +267,7 @@ export const updateDemandTool = defineTool({
     priority: zPriority.optional(),
     service_id: zUuid.nullable().optional(),
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, due_date, due_date_reason, ...rest }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     // Só os campos editáveis por aqui, com os nomes e tipos da tabela.
@@ -332,7 +332,7 @@ export const moveDemandTool = defineTool({
   title: "Move demand (change status)",
   description: "Move a demand to a different status column on its board.",
   inputSchema: { demand_id: zUuid, status_id: zUuid },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, status_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("demands")
@@ -353,7 +353,7 @@ export const assignDemandTool = defineTool({
     "of the demand's board. `effect` is \"confirmed\" when changed now and \"already_applied\" when that person " +
     "already was the responsible.",
   inputSchema: { demand_id: zUuid, user_id: zUuid },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, user_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     // Rebaixar o anterior e promover o novo acontecem juntos no banco, uma troca por vez em cada demanda.
@@ -375,7 +375,7 @@ export const addFollowerTool = defineTool({
   title: "Add follower",
   description: "Add a follower (non-primary assignee) to a demand.",
   inputSchema: { demand_id: zUuid, user_id: zUuid },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, user_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("demand_assignees")
@@ -407,7 +407,7 @@ export const addDependencyTool = defineTool({
   title: "Add demand dependency",
   description: "Declare that one demand depends on (is blocked by) another.",
   inputSchema: { demand_id: zUuid, depends_on_demand_id: zUuid },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, depends_on_demand_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("demand_dependencies")
@@ -544,7 +544,7 @@ export const createDemandWithSubdemandsTool = defineTool({
     aeiou_origin: zAeiouOrigin.optional(),
     idempotency_key: zIdempotencyKey,
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { parent, subdemands, dependencies, aeiou_origin, idempotency_key } = input;
@@ -614,7 +614,7 @@ export const rescheduleDemandTool = defineTool({
     new_due_date: zIsoDate,
     reason: z.string().trim().min(3).max(2000).describe("Why the deadline was renegotiated."),
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async ({ demand_id, new_due_date, reason }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     // A função de negócio só confere a participação no quadro. A leitura com as políticas da conta

@@ -1,0 +1,1006 @@
+MCP-20 — matriz de permissões: 798 conferências, 0 falhas
+
+| Operação | Tipo | Conta | MCP esperado | MCP observado | Banco esperado | Banco observado | Estado após recusa |
+|---|---|---|---|---|---|---|---|
+| update_demand | write | adminA | autoriza | OK | aceita | aceita (http 200) | — |
+| update_demand | write | moderatorA | autoriza | OK | aceita | aceita (http 200) | — |
+| update_demand | write | executorA | autoriza | OK | aceita | aceita (http 200) | — |
+| update_demand | write | requesterA | autoriza | OK | aceita | aceita (http 200) | — |
+| update_demand | write | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| update_demand | write | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| update_demand | write | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| update_demand | write | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| move_demand | write | adminA | autoriza | OK | aceita | aceita (http 200) | — |
+| move_demand | write | moderatorA | autoriza | OK | aceita | aceita (http 200) | — |
+| move_demand | write | executorA | autoriza | OK | aceita | aceita (http 200) | — |
+| move_demand | write | requesterA | recusa | PERMISSION_DENIED | aceita | aceita (http 200) | idêntico |
+| move_demand | write | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| move_demand | write | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| move_demand | write | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| move_demand | write | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| create_demand_with_subdemands | batch | adminA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_demand_with_subdemands | batch | moderatorA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_demand_with_subdemands | batch | executorA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_demand_with_subdemands | batch | requesterA | recusa | PERMISSION_DENIED | aceita | aceita (http 201) | idêntico |
+| create_demand_with_subdemands | batch | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| create_demand_with_subdemands | batch | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| create_demand_with_subdemands | batch | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| create_demand_with_subdemands | batch | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| create_subtask | write | adminA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_subtask | write | moderatorA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_subtask | write | executorA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_subtask | write | requesterA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_subtask | write | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| create_subtask | write | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| create_subtask | write | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| create_subtask | write | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| delete_subtask | write | adminA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| delete_subtask | write | moderatorA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| delete_subtask | write | executorA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| delete_subtask | write | requesterA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| delete_subtask | write | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| delete_subtask | write | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| delete_subtask | write | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| delete_subtask | write | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| post_comment | write | adminA | autoriza | OK | aceita | aceita (http 201) | — |
+| post_comment | write | moderatorA | autoriza | OK | aceita | aceita (http 201) | — |
+| post_comment | write | executorA | autoriza | OK | aceita | aceita (http 201) | — |
+| post_comment | write | requesterA | autoriza | OK | aceita | aceita (http 201) | — |
+| post_comment | write | adminB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| post_comment | write | moderatorB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| post_comment | write | executorB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| post_comment | write | requesterB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| post_comment (interno) | write | adminA | autoriza | OK | aceita | aceita (http 201) | — |
+| post_comment (interno) | write | moderatorA | autoriza | OK | aceita | aceita (http 201) | — |
+| post_comment (interno) | write | executorA | autoriza | OK | aceita | aceita (http 201) | — |
+| post_comment (interno) | write | requesterA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| post_comment (interno) | write | adminB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| post_comment (interno) | write | moderatorB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| post_comment (interno) | write | executorB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| post_comment (interno) | write | requesterB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| delete_comment | write | adminA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| delete_comment | write | moderatorA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 200) | idêntico |
+| delete_comment | write | executorA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 200) | idêntico |
+| delete_comment | write | requesterA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 200) | idêntico |
+| delete_comment | write | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| delete_comment | write | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| delete_comment | write | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| delete_comment | write | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| start_demand_timer | write | adminA | autoriza | OK | aceita | aceita (http 201) | — |
+| start_demand_timer | write | moderatorA | autoriza | OK | aceita | aceita (http 201) | — |
+| start_demand_timer | write | executorA | autoriza | OK | aceita | aceita (http 201) | — |
+| start_demand_timer | write | requesterA | recusa | PERMISSION_DENIED | aceita | aceita (http 201) | idêntico |
+| start_demand_timer | write | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| start_demand_timer | write | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| start_demand_timer | write | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| start_demand_timer | write | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| archive_demand | write | adminA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| archive_demand | write | moderatorA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| archive_demand | write | executorA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| archive_demand | write | requesterA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| archive_demand | write | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| archive_demand | write | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| archive_demand | write | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| archive_demand | write | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| delete_demand (definitiva) | write | adminA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| delete_demand (definitiva) | write | moderatorA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| delete_demand (definitiva) | write | executorA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| delete_demand (definitiva) | write | requesterA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| delete_demand (definitiva) | write | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| delete_demand (definitiva) | write | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| delete_demand (definitiva) | write | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| delete_demand (definitiva) | write | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| create_demand_share_token | share | adminA | autoriza | confirmação → OK | aceita | aceita (http 201) | — |
+| create_demand_share_token | share | moderatorA | autoriza | confirmação → OK | aceita | aceita (http 201) | — |
+| create_demand_share_token | share | executorA | autoriza | confirmação → OK | aceita | aceita (http 201) | — |
+| create_demand_share_token | share | requesterA | autoriza | confirmação → OK | aceita | aceita (http 201) | — |
+| create_demand_share_token | share | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| create_demand_share_token | share | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| create_demand_share_token | share | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| create_demand_share_token | share | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| update_board | admin | adminA | autoriza | OK | aceita | aceita (http 200) | — |
+| update_board | admin | moderatorA | autoriza | OK | aceita | aceita (http 200) | — |
+| update_board | admin | executorA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 200) | idêntico |
+| update_board | admin | requesterA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 200) | idêntico |
+| update_board | admin | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| update_board | admin | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| update_board | admin | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| update_board | admin | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| add_board_member | admin | adminA | autoriza | confirmação → OK | aceita | aceita (http 201) | — |
+| add_board_member | admin | moderatorA | autoriza | confirmação → OK | aceita | aceita (http 201) | — |
+| add_board_member | admin | executorA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| add_board_member | admin | requesterA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| add_board_member | admin | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| add_board_member | admin | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| add_board_member | admin | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| add_board_member | admin | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 403) | idêntico |
+| update_board_member_role | admin | adminA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| update_board_member_role | admin | moderatorA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| update_board_member_role | admin | executorA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 200) | idêntico |
+| update_board_member_role | admin | requesterA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 200) | idêntico |
+| update_board_member_role | admin | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| update_board_member_role | admin | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| update_board_member_role | admin | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| update_board_member_role | admin | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| remove_board_member | admin | adminA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| remove_board_member | admin | moderatorA | autoriza | confirmação → OK | aceita | aceita (http 200) | — |
+| remove_board_member | admin | executorA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 200) | idêntico |
+| remove_board_member | admin | requesterA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 200) | idêntico |
+| remove_board_member | admin | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| remove_board_member | admin | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| remove_board_member | admin | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| remove_board_member | admin | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| create_template | admin | adminA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_template | admin | moderatorA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_template | admin | executorA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| create_template | admin | requesterA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| create_template | admin | adminB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| create_template | admin | moderatorB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| create_template | admin | executorB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| create_template | admin | requesterB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| create_demand_request | write | adminA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_demand_request | write | moderatorA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_demand_request | write | executorA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_demand_request | write | requesterA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_demand_request | write | adminB | recusa | NOT_FOUND | aceita | aceita (http 201) | idêntico |
+| create_demand_request | write | moderatorB | recusa | NOT_FOUND | aceita | aceita (http 201) | idêntico |
+| create_demand_request | write | executorB | recusa | NOT_FOUND | aceita | aceita (http 201) | idêntico |
+| create_demand_request | write | requesterB | recusa | NOT_FOUND | aceita | aceita (http 201) | idêntico |
+| respond_to_request (rejeitar) | admin | adminA | autoriza | OK | aceita | aceita (http 200) | — |
+| respond_to_request (rejeitar) | admin | moderatorA | autoriza | OK | aceita | aceita (http 200) | — |
+| respond_to_request (rejeitar) | admin | executorA | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| respond_to_request (rejeitar) | admin | requesterA | recusa | PERMISSION_DENIED | não aceita | não aceita (http 200) | idêntico |
+| respond_to_request (rejeitar) | admin | adminB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| respond_to_request (rejeitar) | admin | moderatorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| respond_to_request (rejeitar) | admin | executorB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| respond_to_request (rejeitar) | admin | requesterB | recusa | NOT_FOUND | não aceita | não aceita (http 200) | idêntico |
+| create_note | write | adminA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_note | write | moderatorA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_note | write | executorA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_note | write | requesterA | autoriza | OK | aceita | aceita (http 201) | — |
+| create_note | write | adminB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| create_note | write | moderatorB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| create_note | write | executorB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+| create_note | write | requesterB | recusa | PERMISSION_DENIED | não aceita | não aceita (http 403) | idêntico |
+
+## update_demand — write/board — MCP: demand_edit — banco: demands (alteração): integrante do quadro; prazo só pela função reschedule_demand
+ok   | update_demand | adminA | MCP autoriza | OK
+ok   | update_demand | adminA | efeito do MCP aparece no estado da equipe
+ok   | update_demand | adminA | banco aceita a gravação direta | http 200, linhas 1
+ok   | update_demand | adminA | o MCP não autoriza além do banco
+ok   | update_demand | moderatorA | MCP autoriza | OK
+ok   | update_demand | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | update_demand | moderatorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | update_demand | moderatorA | o MCP não autoriza além do banco
+ok   | update_demand | executorA | MCP autoriza | OK
+ok   | update_demand | executorA | efeito do MCP aparece no estado da equipe
+ok   | update_demand | executorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | update_demand | executorA | o MCP não autoriza além do banco
+ok   | update_demand | requesterA | MCP autoriza | OK
+ok   | update_demand | requesterA | efeito do MCP aparece no estado da equipe
+ok   | update_demand | requesterA | banco aceita a gravação direta | http 200, linhas 1
+ok   | update_demand | requesterA | o MCP não autoriza além do banco
+ok   | update_demand | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | update_demand | adminB | recusa do MCP sem efeito colateral
+ok   | update_demand | adminB | a recusa não entrega código de confirmação
+ok   | update_demand | adminB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_demand | adminB | o MCP não autoriza além do banco
+ok   | update_demand | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | update_demand | moderatorB | recusa do MCP sem efeito colateral
+ok   | update_demand | moderatorB | a recusa não entrega código de confirmação
+ok   | update_demand | moderatorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_demand | moderatorB | o MCP não autoriza além do banco
+ok   | update_demand | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | update_demand | executorB | recusa do MCP sem efeito colateral
+ok   | update_demand | executorB | a recusa não entrega código de confirmação
+ok   | update_demand | executorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_demand | executorB | o MCP não autoriza além do banco
+ok   | update_demand | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | update_demand | requesterB | recusa do MCP sem efeito colateral
+ok   | update_demand | requesterB | a recusa não entrega código de confirmação
+ok   | update_demand | requesterB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_demand | requesterB | o MCP não autoriza além do banco
+
+## move_demand — write/board — MCP: demand_work — banco: demands (alteração): integrante do quadro; gatilho mantém a etapa ativa do quadro
+ok   | move_demand | adminA | MCP autoriza | OK
+ok   | move_demand | adminA | efeito do MCP aparece no estado da equipe
+ok   | move_demand | adminA | banco aceita a gravação direta | http 200, linhas 1
+ok   | move_demand | adminA | o MCP não autoriza além do banco
+ok   | move_demand | moderatorA | MCP autoriza | OK
+ok   | move_demand | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | move_demand | moderatorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | move_demand | moderatorA | o MCP não autoriza além do banco
+ok   | move_demand | executorA | MCP autoriza | OK
+ok   | move_demand | executorA | efeito do MCP aparece no estado da equipe
+ok   | move_demand | executorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | move_demand | executorA | o MCP não autoriza além do banco
+ok   | move_demand | requesterA | MCP recusa | PERMISSION_DENIED · Só administradores, coordenadores e agentes do quadro fazem esta ação; solicitantes usam o
+ok   | move_demand | requesterA | recusa do MCP sem efeito colateral
+ok   | move_demand | requesterA | a recusa não entrega código de confirmação
+ok   | move_demand | requesterA | banco aceita a gravação direta | http 200, linhas 1
+ok   | move_demand | requesterA | o MCP não autoriza além do banco
+ok   | move_demand | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | move_demand | adminB | recusa do MCP sem efeito colateral
+ok   | move_demand | adminB | a recusa não entrega código de confirmação
+ok   | move_demand | adminB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | move_demand | adminB | o MCP não autoriza além do banco
+ok   | move_demand | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | move_demand | moderatorB | recusa do MCP sem efeito colateral
+ok   | move_demand | moderatorB | a recusa não entrega código de confirmação
+ok   | move_demand | moderatorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | move_demand | moderatorB | o MCP não autoriza além do banco
+ok   | move_demand | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | move_demand | executorB | recusa do MCP sem efeito colateral
+ok   | move_demand | executorB | a recusa não entrega código de confirmação
+ok   | move_demand | executorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | move_demand | executorB | o MCP não autoriza além do banco
+ok   | move_demand | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | move_demand | requesterB | recusa do MCP sem efeito colateral
+ok   | move_demand | requesterB | a recusa não entrega código de confirmação
+ok   | move_demand | requesterB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | move_demand | requesterB | o MCP não autoriza além do banco
+
+## create_demand_with_subdemands — batch/board — MCP: board_work — banco: função create_demand_with_subdemands / mcp_idempotent_write + demands (inserção): integrante do quadro
+ok   | create_demand_with_subdemands | adminA | MCP autoriza | OK
+ok   | create_demand_with_subdemands | adminA | efeito do MCP aparece no estado da equipe
+ok   | create_demand_with_subdemands | adminA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_with_subdemands | adminA | o MCP não autoriza além do banco
+ok   | create_demand_with_subdemands | moderatorA | MCP autoriza | OK
+ok   | create_demand_with_subdemands | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | create_demand_with_subdemands | moderatorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_with_subdemands | moderatorA | o MCP não autoriza além do banco
+ok   | create_demand_with_subdemands | executorA | MCP autoriza | OK
+ok   | create_demand_with_subdemands | executorA | efeito do MCP aparece no estado da equipe
+ok   | create_demand_with_subdemands | executorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_with_subdemands | executorA | o MCP não autoriza além do banco
+ok   | create_demand_with_subdemands | requesterA | MCP recusa | PERMISSION_DENIED · Só administradores, coordenadores e agentes do quadro fazem esta ação; solicitantes usam o
+ok   | create_demand_with_subdemands | requesterA | recusa do MCP sem efeito colateral
+ok   | create_demand_with_subdemands | requesterA | a recusa não entrega código de confirmação
+ok   | create_demand_with_subdemands | requesterA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_with_subdemands | requesterA | o MCP não autoriza além do banco
+ok   | create_demand_with_subdemands | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | create_demand_with_subdemands | adminB | recusa do MCP sem efeito colateral
+ok   | create_demand_with_subdemands | adminB | a recusa não entrega código de confirmação
+ok   | create_demand_with_subdemands | adminB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_demand_with_subdemands | adminB | o MCP não autoriza além do banco
+ok   | create_demand_with_subdemands | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | create_demand_with_subdemands | moderatorB | recusa do MCP sem efeito colateral
+ok   | create_demand_with_subdemands | moderatorB | a recusa não entrega código de confirmação
+ok   | create_demand_with_subdemands | moderatorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_demand_with_subdemands | moderatorB | o MCP não autoriza além do banco
+ok   | create_demand_with_subdemands | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | create_demand_with_subdemands | executorB | recusa do MCP sem efeito colateral
+ok   | create_demand_with_subdemands | executorB | a recusa não entrega código de confirmação
+ok   | create_demand_with_subdemands | executorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_demand_with_subdemands | executorB | o MCP não autoriza além do banco
+ok   | create_demand_with_subdemands | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | create_demand_with_subdemands | requesterB | recusa do MCP sem efeito colateral
+ok   | create_demand_with_subdemands | requesterB | a recusa não entrega código de confirmação
+ok   | create_demand_with_subdemands | requesterB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_demand_with_subdemands | requesterB | o MCP não autoriza além do banco
+
+## create_subtask — write/board — MCP: demand_edit — banco: demand_subtasks: integrante da equipe da demanda
+ok   | create_subtask | adminA | MCP autoriza | OK
+ok   | create_subtask | adminA | efeito do MCP aparece no estado da equipe
+ok   | create_subtask | adminA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_subtask | adminA | o MCP não autoriza além do banco
+ok   | create_subtask | moderatorA | MCP autoriza | OK
+ok   | create_subtask | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | create_subtask | moderatorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_subtask | moderatorA | o MCP não autoriza além do banco
+ok   | create_subtask | executorA | MCP autoriza | OK
+ok   | create_subtask | executorA | efeito do MCP aparece no estado da equipe
+ok   | create_subtask | executorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_subtask | executorA | o MCP não autoriza além do banco
+ok   | create_subtask | requesterA | MCP autoriza | OK
+ok   | create_subtask | requesterA | efeito do MCP aparece no estado da equipe
+ok   | create_subtask | requesterA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_subtask | requesterA | o MCP não autoriza além do banco
+ok   | create_subtask | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | create_subtask | adminB | recusa do MCP sem efeito colateral
+ok   | create_subtask | adminB | a recusa não entrega código de confirmação
+ok   | create_subtask | adminB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_subtask | adminB | o MCP não autoriza além do banco
+ok   | create_subtask | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | create_subtask | moderatorB | recusa do MCP sem efeito colateral
+ok   | create_subtask | moderatorB | a recusa não entrega código de confirmação
+ok   | create_subtask | moderatorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_subtask | moderatorB | o MCP não autoriza além do banco
+ok   | create_subtask | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | create_subtask | executorB | recusa do MCP sem efeito colateral
+ok   | create_subtask | executorB | a recusa não entrega código de confirmação
+ok   | create_subtask | executorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_subtask | executorB | o MCP não autoriza além do banco
+ok   | create_subtask | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | create_subtask | requesterB | recusa do MCP sem efeito colateral
+ok   | create_subtask | requesterB | a recusa não entrega código de confirmação
+ok   | create_subtask | requesterB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_subtask | requesterB | o MCP não autoriza além do banco
+
+## delete_subtask — write/board — MCP: demand_edit + confirmação — banco: demand_subtasks: integrante da equipe da demanda
+ok   | delete_subtask | adminA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | delete_subtask | adminA | MCP autoriza | confirmação → OK
+ok   | delete_subtask | adminA | efeito do MCP aparece no estado da equipe
+ok   | delete_subtask | adminA | passou pela confirmação antes de executar
+ok   | delete_subtask | adminA | banco aceita a gravação direta | http 200, linhas 1
+ok   | delete_subtask | adminA | o MCP não autoriza além do banco
+ok   | delete_subtask | moderatorA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | delete_subtask | moderatorA | MCP autoriza | confirmação → OK
+ok   | delete_subtask | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | delete_subtask | moderatorA | passou pela confirmação antes de executar
+ok   | delete_subtask | moderatorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | delete_subtask | moderatorA | o MCP não autoriza além do banco
+ok   | delete_subtask | executorA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | delete_subtask | executorA | MCP autoriza | confirmação → OK
+ok   | delete_subtask | executorA | efeito do MCP aparece no estado da equipe
+ok   | delete_subtask | executorA | passou pela confirmação antes de executar
+ok   | delete_subtask | executorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | delete_subtask | executorA | o MCP não autoriza além do banco
+ok   | delete_subtask | requesterA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | delete_subtask | requesterA | MCP autoriza | confirmação → OK
+ok   | delete_subtask | requesterA | efeito do MCP aparece no estado da equipe
+ok   | delete_subtask | requesterA | passou pela confirmação antes de executar
+ok   | delete_subtask | requesterA | banco aceita a gravação direta | http 200, linhas 1
+ok   | delete_subtask | requesterA | o MCP não autoriza além do banco
+ok   | delete_subtask | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a subtarefa não existe, não está visível para sua conta ou a 
+ok   | delete_subtask | adminB | recusa do MCP sem efeito colateral
+ok   | delete_subtask | adminB | a recusa não entrega código de confirmação
+ok   | delete_subtask | adminB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_subtask | adminB | o MCP não autoriza além do banco
+ok   | delete_subtask | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a subtarefa não existe, não está visível para sua conta ou a 
+ok   | delete_subtask | moderatorB | recusa do MCP sem efeito colateral
+ok   | delete_subtask | moderatorB | a recusa não entrega código de confirmação
+ok   | delete_subtask | moderatorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_subtask | moderatorB | o MCP não autoriza além do banco
+ok   | delete_subtask | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a subtarefa não existe, não está visível para sua conta ou a 
+ok   | delete_subtask | executorB | recusa do MCP sem efeito colateral
+ok   | delete_subtask | executorB | a recusa não entrega código de confirmação
+ok   | delete_subtask | executorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_subtask | executorB | o MCP não autoriza além do banco
+ok   | delete_subtask | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a subtarefa não existe, não está visível para sua conta ou a 
+ok   | delete_subtask | requesterB | recusa do MCP sem efeito colateral
+ok   | delete_subtask | requesterB | a recusa não entrega código de confirmação
+ok   | delete_subtask | requesterB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_subtask | requesterB | o MCP não autoriza além do banco
+
+## post_comment — write/board — MCP: identity — banco: demand_interactions (inserção): integrante da equipe + can_view_demand_channel
+ok   | post_comment | adminA | MCP autoriza | OK
+ok   | post_comment | adminA | efeito do MCP aparece no estado da equipe
+ok   | post_comment | adminA | banco aceita a gravação direta | http 201, linhas 1
+ok   | post_comment | adminA | o MCP não autoriza além do banco
+ok   | post_comment | moderatorA | MCP autoriza | OK
+ok   | post_comment | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | post_comment | moderatorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | post_comment | moderatorA | o MCP não autoriza além do banco
+ok   | post_comment | executorA | MCP autoriza | OK
+ok   | post_comment | executorA | efeito do MCP aparece no estado da equipe
+ok   | post_comment | executorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | post_comment | executorA | o MCP não autoriza além do banco
+ok   | post_comment | requesterA | MCP autoriza | OK
+ok   | post_comment | requesterA | efeito do MCP aparece no estado da equipe
+ok   | post_comment | requesterA | banco aceita a gravação direta | http 201, linhas 1
+ok   | post_comment | requesterA | o MCP não autoriza além do banco
+ok   | post_comment | adminB | MCP recusa | PERMISSION_DENIED · A conta não tem permissão para esta operação. Nada foi alterado.
+ok   | post_comment | adminB | recusa do MCP sem efeito colateral
+ok   | post_comment | adminB | a recusa não entrega código de confirmação
+ok   | post_comment | adminB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | post_comment | adminB | o MCP não autoriza além do banco
+ok   | post_comment | moderatorB | MCP recusa | PERMISSION_DENIED · A conta não tem permissão para esta operação. Nada foi alterado.
+ok   | post_comment | moderatorB | recusa do MCP sem efeito colateral
+ok   | post_comment | moderatorB | a recusa não entrega código de confirmação
+ok   | post_comment | moderatorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | post_comment | moderatorB | o MCP não autoriza além do banco
+ok   | post_comment | executorB | MCP recusa | PERMISSION_DENIED · A conta não tem permissão para esta operação. Nada foi alterado.
+ok   | post_comment | executorB | recusa do MCP sem efeito colateral
+ok   | post_comment | executorB | a recusa não entrega código de confirmação
+ok   | post_comment | executorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | post_comment | executorB | o MCP não autoriza além do banco
+ok   | post_comment | requesterB | MCP recusa | PERMISSION_DENIED · A conta não tem permissão para esta operação. Nada foi alterado.
+ok   | post_comment | requesterB | recusa do MCP sem efeito colateral
+ok   | post_comment | requesterB | a recusa não entrega código de confirmação
+ok   | post_comment | requesterB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | post_comment | requesterB | o MCP não autoriza além do banco
+
+## post_comment (interno) — write/board — MCP: identity — banco: demand_interactions (inserção): integrante da equipe + can_view_demand_channel
+ok   | post_comment (interno) | adminA | MCP autoriza | OK
+ok   | post_comment (interno) | adminA | efeito do MCP aparece no estado da equipe
+ok   | post_comment (interno) | adminA | banco aceita a gravação direta | http 201, linhas 1
+ok   | post_comment (interno) | adminA | o MCP não autoriza além do banco
+ok   | post_comment (interno) | moderatorA | MCP autoriza | OK
+ok   | post_comment (interno) | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | post_comment (interno) | moderatorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | post_comment (interno) | moderatorA | o MCP não autoriza além do banco
+ok   | post_comment (interno) | executorA | MCP autoriza | OK
+ok   | post_comment (interno) | executorA | efeito do MCP aparece no estado da equipe
+ok   | post_comment (interno) | executorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | post_comment (interno) | executorA | o MCP não autoriza além do banco
+ok   | post_comment (interno) | requesterA | MCP recusa | PERMISSION_DENIED · A conta não tem permissão para esta operação. Nada foi alterado.
+ok   | post_comment (interno) | requesterA | recusa do MCP sem efeito colateral
+ok   | post_comment (interno) | requesterA | a recusa não entrega código de confirmação
+ok   | post_comment (interno) | requesterA | banco não aceita a gravação direta | http 403, linhas 0
+ok   | post_comment (interno) | requesterA | o MCP não autoriza além do banco
+ok   | post_comment (interno) | adminB | MCP recusa | PERMISSION_DENIED · A conta não tem permissão para esta operação. Nada foi alterado.
+ok   | post_comment (interno) | adminB | recusa do MCP sem efeito colateral
+ok   | post_comment (interno) | adminB | a recusa não entrega código de confirmação
+ok   | post_comment (interno) | adminB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | post_comment (interno) | adminB | o MCP não autoriza além do banco
+ok   | post_comment (interno) | moderatorB | MCP recusa | PERMISSION_DENIED · A conta não tem permissão para esta operação. Nada foi alterado.
+ok   | post_comment (interno) | moderatorB | recusa do MCP sem efeito colateral
+ok   | post_comment (interno) | moderatorB | a recusa não entrega código de confirmação
+ok   | post_comment (interno) | moderatorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | post_comment (interno) | moderatorB | o MCP não autoriza além do banco
+ok   | post_comment (interno) | executorB | MCP recusa | PERMISSION_DENIED · A conta não tem permissão para esta operação. Nada foi alterado.
+ok   | post_comment (interno) | executorB | recusa do MCP sem efeito colateral
+ok   | post_comment (interno) | executorB | a recusa não entrega código de confirmação
+ok   | post_comment (interno) | executorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | post_comment (interno) | executorB | o MCP não autoriza além do banco
+ok   | post_comment (interno) | requesterB | MCP recusa | PERMISSION_DENIED · A conta não tem permissão para esta operação. Nada foi alterado.
+ok   | post_comment (interno) | requesterB | recusa do MCP sem efeito colateral
+ok   | post_comment (interno) | requesterB | a recusa não entrega código de confirmação
+ok   | post_comment (interno) | requesterB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | post_comment (interno) | requesterB | o MCP não autoriza além do banco
+
+## delete_comment — write/board — MCP: owner + confirmação — banco: demand_interactions (exclusão): só o próprio comentário
+ok   | delete_comment | adminA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | delete_comment | adminA | MCP autoriza | confirmação → OK
+ok   | delete_comment | adminA | efeito do MCP aparece no estado da equipe
+ok   | delete_comment | adminA | passou pela confirmação antes de executar
+ok   | delete_comment | adminA | banco aceita a gravação direta | http 200, linhas 1
+ok   | delete_comment | adminA | o MCP não autoriza além do banco
+ok   | delete_comment | moderatorA | MCP recusa | PERMISSION_DENIED · Só quem criou o comentário pode fazer esta ação. Nada foi alterado.
+ok   | delete_comment | moderatorA | recusa do MCP sem efeito colateral
+ok   | delete_comment | moderatorA | a recusa não entrega código de confirmação
+ok   | delete_comment | moderatorA | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_comment | moderatorA | o MCP não autoriza além do banco
+ok   | delete_comment | executorA | MCP recusa | PERMISSION_DENIED · Só quem criou o comentário pode fazer esta ação. Nada foi alterado.
+ok   | delete_comment | executorA | recusa do MCP sem efeito colateral
+ok   | delete_comment | executorA | a recusa não entrega código de confirmação
+ok   | delete_comment | executorA | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_comment | executorA | o MCP não autoriza além do banco
+ok   | delete_comment | requesterA | MCP recusa | PERMISSION_DENIED · Só quem criou o comentário pode fazer esta ação. Nada foi alterado.
+ok   | delete_comment | requesterA | recusa do MCP sem efeito colateral
+ok   | delete_comment | requesterA | a recusa não entrega código de confirmação
+ok   | delete_comment | requesterA | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_comment | requesterA | o MCP não autoriza além do banco
+ok   | delete_comment | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o comentário não existe, não está visível para sua conta ou a
+ok   | delete_comment | adminB | recusa do MCP sem efeito colateral
+ok   | delete_comment | adminB | a recusa não entrega código de confirmação
+ok   | delete_comment | adminB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_comment | adminB | o MCP não autoriza além do banco
+ok   | delete_comment | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o comentário não existe, não está visível para sua conta ou a
+ok   | delete_comment | moderatorB | recusa do MCP sem efeito colateral
+ok   | delete_comment | moderatorB | a recusa não entrega código de confirmação
+ok   | delete_comment | moderatorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_comment | moderatorB | o MCP não autoriza além do banco
+ok   | delete_comment | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o comentário não existe, não está visível para sua conta ou a
+ok   | delete_comment | executorB | recusa do MCP sem efeito colateral
+ok   | delete_comment | executorB | a recusa não entrega código de confirmação
+ok   | delete_comment | executorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_comment | executorB | o MCP não autoriza além do banco
+ok   | delete_comment | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o comentário não existe, não está visível para sua conta ou a
+ok   | delete_comment | requesterB | recusa do MCP sem efeito colateral
+ok   | delete_comment | requesterB | a recusa não entrega código de confirmação
+ok   | delete_comment | requesterB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_comment | requesterB | o MCP não autoriza além do banco
+
+## start_demand_timer — write/board — MCP: demand_work — banco: demand_time_entries: só os próprios lançamentos, em demanda da equipe
+ok   | start_demand_timer | adminA | MCP autoriza | OK
+ok   | start_demand_timer | adminA | efeito do MCP aparece no estado da equipe
+ok   | start_demand_timer | adminA | banco aceita a gravação direta | http 201, linhas 1
+ok   | start_demand_timer | adminA | o MCP não autoriza além do banco
+ok   | start_demand_timer | moderatorA | MCP autoriza | OK
+ok   | start_demand_timer | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | start_demand_timer | moderatorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | start_demand_timer | moderatorA | o MCP não autoriza além do banco
+ok   | start_demand_timer | executorA | MCP autoriza | OK
+ok   | start_demand_timer | executorA | efeito do MCP aparece no estado da equipe
+ok   | start_demand_timer | executorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | start_demand_timer | executorA | o MCP não autoriza além do banco
+ok   | start_demand_timer | requesterA | MCP recusa | PERMISSION_DENIED · Só administradores, coordenadores e agentes do quadro fazem esta ação; solicitantes usam o
+ok   | start_demand_timer | requesterA | recusa do MCP sem efeito colateral
+ok   | start_demand_timer | requesterA | a recusa não entrega código de confirmação
+ok   | start_demand_timer | requesterA | banco aceita a gravação direta | http 201, linhas 1
+ok   | start_demand_timer | requesterA | o MCP não autoriza além do banco
+ok   | start_demand_timer | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | start_demand_timer | adminB | recusa do MCP sem efeito colateral
+ok   | start_demand_timer | adminB | a recusa não entrega código de confirmação
+ok   | start_demand_timer | adminB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | start_demand_timer | adminB | o MCP não autoriza além do banco
+ok   | start_demand_timer | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | start_demand_timer | moderatorB | recusa do MCP sem efeito colateral
+ok   | start_demand_timer | moderatorB | a recusa não entrega código de confirmação
+ok   | start_demand_timer | moderatorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | start_demand_timer | moderatorB | o MCP não autoriza além do banco
+ok   | start_demand_timer | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | start_demand_timer | executorB | recusa do MCP sem efeito colateral
+ok   | start_demand_timer | executorB | a recusa não entrega código de confirmação
+ok   | start_demand_timer | executorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | start_demand_timer | executorB | o MCP não autoriza além do banco
+ok   | start_demand_timer | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | start_demand_timer | requesterB | recusa do MCP sem efeito colateral
+ok   | start_demand_timer | requesterB | a recusa não entrega código de confirmação
+ok   | start_demand_timer | requesterB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | start_demand_timer | requesterB | o MCP não autoriza além do banco
+
+## archive_demand — write/board — MCP: board_member + confirmação — banco: demands (alteração): integrante do quadro
+ok   | archive_demand | adminA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | archive_demand | adminA | MCP autoriza | confirmação → OK
+ok   | archive_demand | adminA | efeito do MCP aparece no estado da equipe
+ok   | archive_demand | adminA | passou pela confirmação antes de executar
+ok   | archive_demand | adminA | banco aceita a gravação direta | http 200, linhas 1
+ok   | archive_demand | adminA | o MCP não autoriza além do banco
+ok   | archive_demand | moderatorA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | archive_demand | moderatorA | MCP autoriza | confirmação → OK
+ok   | archive_demand | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | archive_demand | moderatorA | passou pela confirmação antes de executar
+ok   | archive_demand | moderatorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | archive_demand | moderatorA | o MCP não autoriza além do banco
+ok   | archive_demand | executorA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | archive_demand | executorA | MCP autoriza | confirmação → OK
+ok   | archive_demand | executorA | efeito do MCP aparece no estado da equipe
+ok   | archive_demand | executorA | passou pela confirmação antes de executar
+ok   | archive_demand | executorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | archive_demand | executorA | o MCP não autoriza além do banco
+ok   | archive_demand | requesterA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | archive_demand | requesterA | MCP autoriza | confirmação → OK
+ok   | archive_demand | requesterA | efeito do MCP aparece no estado da equipe
+ok   | archive_demand | requesterA | passou pela confirmação antes de executar
+ok   | archive_demand | requesterA | banco aceita a gravação direta | http 200, linhas 1
+ok   | archive_demand | requesterA | o MCP não autoriza além do banco
+ok   | archive_demand | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | archive_demand | adminB | recusa do MCP sem efeito colateral
+ok   | archive_demand | adminB | a recusa não entrega código de confirmação
+ok   | archive_demand | adminB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | archive_demand | adminB | o MCP não autoriza além do banco
+ok   | archive_demand | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | archive_demand | moderatorB | recusa do MCP sem efeito colateral
+ok   | archive_demand | moderatorB | a recusa não entrega código de confirmação
+ok   | archive_demand | moderatorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | archive_demand | moderatorB | o MCP não autoriza além do banco
+ok   | archive_demand | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | archive_demand | executorB | recusa do MCP sem efeito colateral
+ok   | archive_demand | executorB | a recusa não entrega código de confirmação
+ok   | archive_demand | executorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | archive_demand | executorB | o MCP não autoriza além do banco
+ok   | archive_demand | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | archive_demand | requesterB | recusa do MCP sem efeito colateral
+ok   | archive_demand | requesterB | a recusa não entrega código de confirmação
+ok   | archive_demand | requesterB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | archive_demand | requesterB | o MCP não autoriza além do banco
+
+## delete_demand (definitiva) — write/board — MCP: board_member + confirmação — banco: demands (alteração/exclusão): integrante do quadro; exclusão só de demanda na lixeira
+ok   | delete_demand (definitiva) | adminA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | delete_demand (definitiva) | adminA | MCP autoriza | confirmação → OK
+ok   | delete_demand (definitiva) | adminA | efeito do MCP aparece no estado da equipe
+ok   | delete_demand (definitiva) | adminA | passou pela confirmação antes de executar
+ok   | delete_demand (definitiva) | adminA | banco aceita a gravação direta | http 200, linhas 1
+ok   | delete_demand (definitiva) | adminA | o MCP não autoriza além do banco
+ok   | delete_demand (definitiva) | moderatorA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | delete_demand (definitiva) | moderatorA | MCP autoriza | confirmação → OK
+ok   | delete_demand (definitiva) | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | delete_demand (definitiva) | moderatorA | passou pela confirmação antes de executar
+ok   | delete_demand (definitiva) | moderatorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | delete_demand (definitiva) | moderatorA | o MCP não autoriza além do banco
+ok   | delete_demand (definitiva) | executorA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | delete_demand (definitiva) | executorA | MCP autoriza | confirmação → OK
+ok   | delete_demand (definitiva) | executorA | efeito do MCP aparece no estado da equipe
+ok   | delete_demand (definitiva) | executorA | passou pela confirmação antes de executar
+ok   | delete_demand (definitiva) | executorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | delete_demand (definitiva) | executorA | o MCP não autoriza além do banco
+ok   | delete_demand (definitiva) | requesterA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | delete_demand (definitiva) | requesterA | MCP autoriza | confirmação → OK
+ok   | delete_demand (definitiva) | requesterA | efeito do MCP aparece no estado da equipe
+ok   | delete_demand (definitiva) | requesterA | passou pela confirmação antes de executar
+ok   | delete_demand (definitiva) | requesterA | banco aceita a gravação direta | http 200, linhas 1
+ok   | delete_demand (definitiva) | requesterA | o MCP não autoriza além do banco
+ok   | delete_demand (definitiva) | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | delete_demand (definitiva) | adminB | recusa do MCP sem efeito colateral
+ok   | delete_demand (definitiva) | adminB | a recusa não entrega código de confirmação
+ok   | delete_demand (definitiva) | adminB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_demand (definitiva) | adminB | o MCP não autoriza além do banco
+ok   | delete_demand (definitiva) | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | delete_demand (definitiva) | moderatorB | recusa do MCP sem efeito colateral
+ok   | delete_demand (definitiva) | moderatorB | a recusa não entrega código de confirmação
+ok   | delete_demand (definitiva) | moderatorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_demand (definitiva) | moderatorB | o MCP não autoriza além do banco
+ok   | delete_demand (definitiva) | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | delete_demand (definitiva) | executorB | recusa do MCP sem efeito colateral
+ok   | delete_demand (definitiva) | executorB | a recusa não entrega código de confirmação
+ok   | delete_demand (definitiva) | executorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_demand (definitiva) | executorB | o MCP não autoriza além do banco
+ok   | delete_demand (definitiva) | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | delete_demand (definitiva) | requesterB | recusa do MCP sem efeito colateral
+ok   | delete_demand (definitiva) | requesterB | a recusa não entrega código de confirmação
+ok   | delete_demand (definitiva) | requesterB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | delete_demand (definitiva) | requesterB | o MCP não autoriza além do banco
+
+## create_demand_share_token — share/board — MCP: board_member + confirmação — banco: demand_share_tokens (inserção): integrante do quadro e autor = a própria conta
+ok   | create_demand_share_token | adminA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | create_demand_share_token | adminA | MCP autoriza | confirmação → OK
+ok   | create_demand_share_token | adminA | efeito do MCP aparece no estado da equipe
+ok   | create_demand_share_token | adminA | passou pela confirmação antes de executar
+ok   | create_demand_share_token | adminA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_share_token | adminA | o MCP não autoriza além do banco
+ok   | create_demand_share_token | moderatorA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | create_demand_share_token | moderatorA | MCP autoriza | confirmação → OK
+ok   | create_demand_share_token | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | create_demand_share_token | moderatorA | passou pela confirmação antes de executar
+ok   | create_demand_share_token | moderatorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_share_token | moderatorA | o MCP não autoriza além do banco
+ok   | create_demand_share_token | executorA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | create_demand_share_token | executorA | MCP autoriza | confirmação → OK
+ok   | create_demand_share_token | executorA | efeito do MCP aparece no estado da equipe
+ok   | create_demand_share_token | executorA | passou pela confirmação antes de executar
+ok   | create_demand_share_token | executorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_share_token | executorA | o MCP não autoriza além do banco
+ok   | create_demand_share_token | requesterA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | create_demand_share_token | requesterA | MCP autoriza | confirmação → OK
+ok   | create_demand_share_token | requesterA | efeito do MCP aparece no estado da equipe
+ok   | create_demand_share_token | requesterA | passou pela confirmação antes de executar
+ok   | create_demand_share_token | requesterA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_share_token | requesterA | o MCP não autoriza além do banco
+ok   | create_demand_share_token | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | create_demand_share_token | adminB | recusa do MCP sem efeito colateral
+ok   | create_demand_share_token | adminB | a recusa não entrega código de confirmação
+ok   | create_demand_share_token | adminB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_demand_share_token | adminB | o MCP não autoriza além do banco
+ok   | create_demand_share_token | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | create_demand_share_token | moderatorB | recusa do MCP sem efeito colateral
+ok   | create_demand_share_token | moderatorB | a recusa não entrega código de confirmação
+ok   | create_demand_share_token | moderatorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_demand_share_token | moderatorB | o MCP não autoriza além do banco
+ok   | create_demand_share_token | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | create_demand_share_token | executorB | recusa do MCP sem efeito colateral
+ok   | create_demand_share_token | executorB | a recusa não entrega código de confirmação
+ok   | create_demand_share_token | executorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_demand_share_token | executorB | o MCP não autoriza além do banco
+ok   | create_demand_share_token | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a aç
+ok   | create_demand_share_token | requesterB | recusa do MCP sem efeito colateral
+ok   | create_demand_share_token | requesterB | a recusa não entrega código de confirmação
+ok   | create_demand_share_token | requesterB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_demand_share_token | requesterB | o MCP não autoriza além do banco
+
+## update_board — admin/board — MCP: board_manage — banco: boards (alteração): is_board_admin_or_moderator
+ok   | update_board | adminA | MCP autoriza | OK
+ok   | update_board | adminA | efeito do MCP aparece no estado da equipe
+ok   | update_board | adminA | banco aceita a gravação direta | http 200, linhas 1
+ok   | update_board | adminA | o MCP não autoriza além do banco
+ok   | update_board | moderatorA | MCP autoriza | OK
+ok   | update_board | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | update_board | moderatorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | update_board | moderatorA | o MCP não autoriza além do banco
+ok   | update_board | executorA | MCP recusa | PERMISSION_DENIED · Só administradores e coordenadores do quadro, ou a gestão da equipe, fazem esta ação. Nada
+ok   | update_board | executorA | recusa do MCP sem efeito colateral
+ok   | update_board | executorA | a recusa não entrega código de confirmação
+ok   | update_board | executorA | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_board | executorA | o MCP não autoriza além do banco
+ok   | update_board | requesterA | MCP recusa | PERMISSION_DENIED · Só administradores e coordenadores do quadro, ou a gestão da equipe, fazem esta ação. Nada
+ok   | update_board | requesterA | recusa do MCP sem efeito colateral
+ok   | update_board | requesterA | a recusa não entrega código de confirmação
+ok   | update_board | requesterA | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_board | requesterA | o MCP não autoriza além do banco
+ok   | update_board | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | update_board | adminB | recusa do MCP sem efeito colateral
+ok   | update_board | adminB | a recusa não entrega código de confirmação
+ok   | update_board | adminB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_board | adminB | o MCP não autoriza além do banco
+ok   | update_board | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | update_board | moderatorB | recusa do MCP sem efeito colateral
+ok   | update_board | moderatorB | a recusa não entrega código de confirmação
+ok   | update_board | moderatorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_board | moderatorB | o MCP não autoriza além do banco
+ok   | update_board | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | update_board | executorB | recusa do MCP sem efeito colateral
+ok   | update_board | executorB | a recusa não entrega código de confirmação
+ok   | update_board | executorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_board | executorB | o MCP não autoriza além do banco
+ok   | update_board | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | update_board | requesterB | recusa do MCP sem efeito colateral
+ok   | update_board | requesterB | a recusa não entrega código de confirmação
+ok   | update_board | requesterB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_board | requesterB | o MCP não autoriza além do banco
+
+## add_board_member — admin/board — MCP: member_add + confirmação — banco: board_members (inserção/alteração): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board
+ok   | add_board_member | adminA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | add_board_member | adminA | MCP autoriza | confirmação → OK
+ok   | add_board_member | adminA | efeito do MCP aparece no estado da equipe
+ok   | add_board_member | adminA | passou pela confirmação antes de executar
+ok   | add_board_member | adminA | banco aceita a gravação direta | http 201, linhas 1
+ok   | add_board_member | adminA | o MCP não autoriza além do banco
+ok   | add_board_member | moderatorA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | add_board_member | moderatorA | MCP autoriza | confirmação → OK
+ok   | add_board_member | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | add_board_member | moderatorA | passou pela confirmação antes de executar
+ok   | add_board_member | moderatorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | add_board_member | moderatorA | o MCP não autoriza além do banco
+ok   | add_board_member | executorA | MCP recusa | PERMISSION_DENIED · Só administradores e coordenadores do quadro, ou a gestão da equipe, fazem esta ação. Nada
+ok   | add_board_member | executorA | recusa do MCP sem efeito colateral
+ok   | add_board_member | executorA | a recusa não entrega código de confirmação
+ok   | add_board_member | executorA | banco não aceita a gravação direta | http 403, linhas 0
+ok   | add_board_member | executorA | o MCP não autoriza além do banco
+ok   | add_board_member | requesterA | MCP recusa | PERMISSION_DENIED · Só administradores e coordenadores do quadro, ou a gestão da equipe, fazem esta ação. Nada
+ok   | add_board_member | requesterA | recusa do MCP sem efeito colateral
+ok   | add_board_member | requesterA | a recusa não entrega código de confirmação
+ok   | add_board_member | requesterA | banco não aceita a gravação direta | http 403, linhas 0
+ok   | add_board_member | requesterA | o MCP não autoriza além do banco
+ok   | add_board_member | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | add_board_member | adminB | recusa do MCP sem efeito colateral
+ok   | add_board_member | adminB | a recusa não entrega código de confirmação
+ok   | add_board_member | adminB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | add_board_member | adminB | o MCP não autoriza além do banco
+ok   | add_board_member | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | add_board_member | moderatorB | recusa do MCP sem efeito colateral
+ok   | add_board_member | moderatorB | a recusa não entrega código de confirmação
+ok   | add_board_member | moderatorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | add_board_member | moderatorB | o MCP não autoriza além do banco
+ok   | add_board_member | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | add_board_member | executorB | recusa do MCP sem efeito colateral
+ok   | add_board_member | executorB | a recusa não entrega código de confirmação
+ok   | add_board_member | executorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | add_board_member | executorB | o MCP não autoriza além do banco
+ok   | add_board_member | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | add_board_member | requesterB | recusa do MCP sem efeito colateral
+ok   | add_board_member | requesterB | a recusa não entrega código de confirmação
+ok   | add_board_member | requesterB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | add_board_member | requesterB | o MCP não autoriza além do banco
+
+## update_board_member_role — admin/board — MCP: member_role + confirmação — banco: board_members (alteração): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board
+ok   | update_board_member_role | adminA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | update_board_member_role | adminA | MCP autoriza | confirmação → OK
+ok   | update_board_member_role | adminA | efeito do MCP aparece no estado da equipe
+ok   | update_board_member_role | adminA | passou pela confirmação antes de executar
+ok   | update_board_member_role | adminA | banco aceita a gravação direta | http 200, linhas 1
+ok   | update_board_member_role | adminA | o MCP não autoriza além do banco
+ok   | update_board_member_role | moderatorA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | update_board_member_role | moderatorA | MCP autoriza | confirmação → OK
+ok   | update_board_member_role | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | update_board_member_role | moderatorA | passou pela confirmação antes de executar
+ok   | update_board_member_role | moderatorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | update_board_member_role | moderatorA | o MCP não autoriza além do banco
+ok   | update_board_member_role | executorA | MCP recusa | PERMISSION_DENIED · Só administradores do quadro, ou a gestão da equipe, alteram papéis. Nada foi alterado.
+ok   | update_board_member_role | executorA | recusa do MCP sem efeito colateral
+ok   | update_board_member_role | executorA | a recusa não entrega código de confirmação
+ok   | update_board_member_role | executorA | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_board_member_role | executorA | o MCP não autoriza além do banco
+ok   | update_board_member_role | requesterA | MCP recusa | PERMISSION_DENIED · Só administradores do quadro, ou a gestão da equipe, alteram papéis. Nada foi alterado.
+ok   | update_board_member_role | requesterA | recusa do MCP sem efeito colateral
+ok   | update_board_member_role | requesterA | a recusa não entrega código de confirmação
+ok   | update_board_member_role | requesterA | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_board_member_role | requesterA | o MCP não autoriza além do banco
+ok   | update_board_member_role | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | update_board_member_role | adminB | recusa do MCP sem efeito colateral
+ok   | update_board_member_role | adminB | a recusa não entrega código de confirmação
+ok   | update_board_member_role | adminB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_board_member_role | adminB | o MCP não autoriza além do banco
+ok   | update_board_member_role | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | update_board_member_role | moderatorB | recusa do MCP sem efeito colateral
+ok   | update_board_member_role | moderatorB | a recusa não entrega código de confirmação
+ok   | update_board_member_role | moderatorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_board_member_role | moderatorB | o MCP não autoriza além do banco
+ok   | update_board_member_role | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | update_board_member_role | executorB | recusa do MCP sem efeito colateral
+ok   | update_board_member_role | executorB | a recusa não entrega código de confirmação
+ok   | update_board_member_role | executorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_board_member_role | executorB | o MCP não autoriza além do banco
+ok   | update_board_member_role | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | update_board_member_role | requesterB | recusa do MCP sem efeito colateral
+ok   | update_board_member_role | requesterB | a recusa não entrega código de confirmação
+ok   | update_board_member_role | requesterB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | update_board_member_role | requesterB | o MCP não autoriza além do banco
+
+## remove_board_member — admin/board — MCP: member_remove + confirmação — banco: board_members (exclusão): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board
+ok   | remove_board_member | adminA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | remove_board_member | adminA | MCP autoriza | confirmação → OK
+ok   | remove_board_member | adminA | efeito do MCP aparece no estado da equipe
+ok   | remove_board_member | adminA | passou pela confirmação antes de executar
+ok   | remove_board_member | adminA | banco aceita a gravação direta | http 200, linhas 1
+ok   | remove_board_member | adminA | o MCP não autoriza além do banco
+ok   | remove_board_member | moderatorA | a primeira chamada só descreve o alvo e o alcance, sem gravar
+ok   | remove_board_member | moderatorA | MCP autoriza | confirmação → OK
+ok   | remove_board_member | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | remove_board_member | moderatorA | passou pela confirmação antes de executar
+ok   | remove_board_member | moderatorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | remove_board_member | moderatorA | o MCP não autoriza além do banco
+ok   | remove_board_member | executorA | MCP recusa | PERMISSION_DENIED · Só administradores e coordenadores do quadro, ou a gestão da equipe, fazem esta ação. Nada
+ok   | remove_board_member | executorA | recusa do MCP sem efeito colateral
+ok   | remove_board_member | executorA | a recusa não entrega código de confirmação
+ok   | remove_board_member | executorA | banco não aceita a gravação direta | http 200, linhas 0
+ok   | remove_board_member | executorA | o MCP não autoriza além do banco
+ok   | remove_board_member | requesterA | MCP recusa | PERMISSION_DENIED · Só administradores e coordenadores do quadro, ou a gestão da equipe, fazem esta ação. Nada
+ok   | remove_board_member | requesterA | recusa do MCP sem efeito colateral
+ok   | remove_board_member | requesterA | a recusa não entrega código de confirmação
+ok   | remove_board_member | requesterA | banco não aceita a gravação direta | http 200, linhas 0
+ok   | remove_board_member | requesterA | o MCP não autoriza além do banco
+ok   | remove_board_member | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | remove_board_member | adminB | recusa do MCP sem efeito colateral
+ok   | remove_board_member | adminB | a recusa não entrega código de confirmação
+ok   | remove_board_member | adminB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | remove_board_member | adminB | o MCP não autoriza além do banco
+ok   | remove_board_member | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | remove_board_member | moderatorB | recusa do MCP sem efeito colateral
+ok   | remove_board_member | moderatorB | a recusa não entrega código de confirmação
+ok   | remove_board_member | moderatorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | remove_board_member | moderatorB | o MCP não autoriza além do banco
+ok   | remove_board_member | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | remove_board_member | executorB | recusa do MCP sem efeito colateral
+ok   | remove_board_member | executorB | a recusa não entrega código de confirmação
+ok   | remove_board_member | executorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | remove_board_member | executorB | o MCP não autoriza além do banco
+ok   | remove_board_member | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a açã
+ok   | remove_board_member | requesterB | recusa do MCP sem efeito colateral
+ok   | remove_board_member | requesterB | a recusa não entrega código de confirmação
+ok   | remove_board_member | requesterB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | remove_board_member | requesterB | o MCP não autoriza além do banco
+
+## create_template — admin/team — MCP: team_manage — banco: demand_templates: is_team_admin_or_moderator
+ok   | create_template | adminA | MCP autoriza | OK
+ok   | create_template | adminA | efeito do MCP aparece no estado da equipe
+ok   | create_template | adminA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_template | adminA | o MCP não autoriza além do banco
+ok   | create_template | moderatorA | MCP autoriza | OK
+ok   | create_template | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | create_template | moderatorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_template | moderatorA | o MCP não autoriza além do banco
+ok   | create_template | executorA | MCP recusa | PERMISSION_DENIED · Só administradores e moderadores da equipe fazem esta ação. Nada foi alterado.
+ok   | create_template | executorA | recusa do MCP sem efeito colateral
+ok   | create_template | executorA | a recusa não entrega código de confirmação
+ok   | create_template | executorA | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_template | executorA | o MCP não autoriza além do banco
+ok   | create_template | requesterA | MCP recusa | PERMISSION_DENIED · Só administradores e moderadores da equipe fazem esta ação. Nada foi alterado.
+ok   | create_template | requesterA | recusa do MCP sem efeito colateral
+ok   | create_template | requesterA | a recusa não entrega código de confirmação
+ok   | create_template | requesterA | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_template | requesterA | o MCP não autoriza além do banco
+ok   | create_template | adminB | MCP recusa | PERMISSION_DENIED · Só administradores e moderadores da equipe fazem esta ação. Nada foi alterado.
+ok   | create_template | adminB | recusa do MCP sem efeito colateral
+ok   | create_template | adminB | a recusa não entrega código de confirmação
+ok   | create_template | adminB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_template | adminB | o MCP não autoriza além do banco
+ok   | create_template | moderatorB | MCP recusa | PERMISSION_DENIED · Só administradores e moderadores da equipe fazem esta ação. Nada foi alterado.
+ok   | create_template | moderatorB | recusa do MCP sem efeito colateral
+ok   | create_template | moderatorB | a recusa não entrega código de confirmação
+ok   | create_template | moderatorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_template | moderatorB | o MCP não autoriza além do banco
+ok   | create_template | executorB | MCP recusa | PERMISSION_DENIED · Só administradores e moderadores da equipe fazem esta ação. Nada foi alterado.
+ok   | create_template | executorB | recusa do MCP sem efeito colateral
+ok   | create_template | executorB | a recusa não entrega código de confirmação
+ok   | create_template | executorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_template | executorB | o MCP não autoriza além do banco
+ok   | create_template | requesterB | MCP recusa | PERMISSION_DENIED · Só administradores e moderadores da equipe fazem esta ação. Nada foi alterado.
+ok   | create_template | requesterB | recusa do MCP sem efeito colateral
+ok   | create_template | requesterB | a recusa não entrega código de confirmação
+ok   | create_template | requesterB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_template | requesterB | o MCP não autoriza além do banco
+
+## create_demand_request — write/team — MCP: team_member — banco: demand_requests (inserção): autor = a própria conta
+ok   | create_demand_request | adminA | MCP autoriza | OK
+ok   | create_demand_request | adminA | efeito do MCP aparece no estado da equipe
+ok   | create_demand_request | adminA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_request | adminA | o MCP não autoriza além do banco
+ok   | create_demand_request | moderatorA | MCP autoriza | OK
+ok   | create_demand_request | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | create_demand_request | moderatorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_request | moderatorA | o MCP não autoriza além do banco
+ok   | create_demand_request | executorA | MCP autoriza | OK
+ok   | create_demand_request | executorA | efeito do MCP aparece no estado da equipe
+ok   | create_demand_request | executorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_request | executorA | o MCP não autoriza além do banco
+ok   | create_demand_request | requesterA | MCP autoriza | OK
+ok   | create_demand_request | requesterA | efeito do MCP aparece no estado da equipe
+ok   | create_demand_request | requesterA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_request | requesterA | o MCP não autoriza além do banco
+ok   | create_demand_request | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a equipe não existe, não está visível para sua conta ou a açã
+ok   | create_demand_request | adminB | recusa do MCP sem efeito colateral
+ok   | create_demand_request | adminB | a recusa não entrega código de confirmação
+ok   | create_demand_request | adminB | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_request | adminB | o MCP não autoriza além do banco
+ok   | create_demand_request | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a equipe não existe, não está visível para sua conta ou a açã
+ok   | create_demand_request | moderatorB | recusa do MCP sem efeito colateral
+ok   | create_demand_request | moderatorB | a recusa não entrega código de confirmação
+ok   | create_demand_request | moderatorB | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_request | moderatorB | o MCP não autoriza além do banco
+ok   | create_demand_request | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a equipe não existe, não está visível para sua conta ou a açã
+ok   | create_demand_request | executorB | recusa do MCP sem efeito colateral
+ok   | create_demand_request | executorB | a recusa não entrega código de confirmação
+ok   | create_demand_request | executorB | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_request | executorB | o MCP não autoriza além do banco
+ok   | create_demand_request | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a equipe não existe, não está visível para sua conta ou a açã
+ok   | create_demand_request | requesterB | recusa do MCP sem efeito colateral
+ok   | create_demand_request | requesterB | a recusa não entrega código de confirmação
+ok   | create_demand_request | requesterB | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_demand_request | requesterB | o MCP não autoriza além do banco
+
+## respond_to_request (rejeitar) — admin/board — MCP: handler — banco: função approve_demand_request; demand_requests (alteração): aprovadores
+ok   | respond_to_request (rejeitar) | adminA | MCP autoriza | OK
+ok   | respond_to_request (rejeitar) | adminA | efeito do MCP aparece no estado da equipe
+ok   | respond_to_request (rejeitar) | adminA | banco aceita a gravação direta | http 200, linhas 1
+ok   | respond_to_request (rejeitar) | adminA | o MCP não autoriza além do banco
+ok   | respond_to_request (rejeitar) | moderatorA | MCP autoriza | OK
+ok   | respond_to_request (rejeitar) | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | respond_to_request (rejeitar) | moderatorA | banco aceita a gravação direta | http 200, linhas 1
+ok   | respond_to_request (rejeitar) | moderatorA | o MCP não autoriza além do banco
+ok   | respond_to_request (rejeitar) | executorA | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a solicitação não existe, não está visível para sua conta ou 
+ok   | respond_to_request (rejeitar) | executorA | recusa do MCP sem efeito colateral
+ok   | respond_to_request (rejeitar) | executorA | a recusa não entrega código de confirmação
+ok   | respond_to_request (rejeitar) | executorA | banco não aceita a gravação direta | http 200, linhas 0
+ok   | respond_to_request (rejeitar) | executorA | o MCP não autoriza além do banco
+ok   | respond_to_request (rejeitar) | requesterA | MCP recusa | PERMISSION_DENIED · Só aprovadores do quadro respondem a uma solicitação. Nada foi alterado.
+ok   | respond_to_request (rejeitar) | requesterA | recusa do MCP sem efeito colateral
+ok   | respond_to_request (rejeitar) | requesterA | a recusa não entrega código de confirmação
+ok   | respond_to_request (rejeitar) | requesterA | banco não aceita a gravação direta | http 200, linhas 0
+ok   | respond_to_request (rejeitar) | requesterA | o MCP não autoriza além do banco
+ok   | respond_to_request (rejeitar) | adminB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a solicitação não existe, não está visível para sua conta ou 
+ok   | respond_to_request (rejeitar) | adminB | recusa do MCP sem efeito colateral
+ok   | respond_to_request (rejeitar) | adminB | a recusa não entrega código de confirmação
+ok   | respond_to_request (rejeitar) | adminB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | respond_to_request (rejeitar) | adminB | o MCP não autoriza além do banco
+ok   | respond_to_request (rejeitar) | moderatorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a solicitação não existe, não está visível para sua conta ou 
+ok   | respond_to_request (rejeitar) | moderatorB | recusa do MCP sem efeito colateral
+ok   | respond_to_request (rejeitar) | moderatorB | a recusa não entrega código de confirmação
+ok   | respond_to_request (rejeitar) | moderatorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | respond_to_request (rejeitar) | moderatorB | o MCP não autoriza além do banco
+ok   | respond_to_request (rejeitar) | executorB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a solicitação não existe, não está visível para sua conta ou 
+ok   | respond_to_request (rejeitar) | executorB | recusa do MCP sem efeito colateral
+ok   | respond_to_request (rejeitar) | executorB | a recusa não entrega código de confirmação
+ok   | respond_to_request (rejeitar) | executorB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | respond_to_request (rejeitar) | executorB | o MCP não autoriza além do banco
+ok   | respond_to_request (rejeitar) | requesterB | MCP recusa | NOT_FOUND · Nenhuma alteração foi feita: a solicitação não existe, não está visível para sua conta ou 
+ok   | respond_to_request (rejeitar) | requesterB | recusa do MCP sem efeito colateral
+ok   | respond_to_request (rejeitar) | requesterB | a recusa não entrega código de confirmação
+ok   | respond_to_request (rejeitar) | requesterB | banco não aceita a gravação direta | http 200, linhas 0
+ok   | respond_to_request (rejeitar) | requesterB | o MCP não autoriza além do banco
+
+## create_note — write/team — MCP: identity — banco: notes (inserção): is_team_member e autor = a própria conta
+ok   | create_note | adminA | MCP autoriza | OK
+ok   | create_note | adminA | efeito do MCP aparece no estado da equipe
+ok   | create_note | adminA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_note | adminA | o MCP não autoriza além do banco
+ok   | create_note | moderatorA | MCP autoriza | OK
+ok   | create_note | moderatorA | efeito do MCP aparece no estado da equipe
+ok   | create_note | moderatorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_note | moderatorA | o MCP não autoriza além do banco
+ok   | create_note | executorA | MCP autoriza | OK
+ok   | create_note | executorA | efeito do MCP aparece no estado da equipe
+ok   | create_note | executorA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_note | executorA | o MCP não autoriza além do banco
+ok   | create_note | requesterA | MCP autoriza | OK
+ok   | create_note | requesterA | efeito do MCP aparece no estado da equipe
+ok   | create_note | requesterA | banco aceita a gravação direta | http 201, linhas 1
+ok   | create_note | requesterA | o MCP não autoriza além do banco
+ok   | create_note | adminB | MCP recusa | PERMISSION_DENIED · A conta não tem permissão para esta operação. Nada foi alterado.
+ok   | create_note | adminB | recusa do MCP sem efeito colateral
+ok   | create_note | adminB | a recusa não entrega código de confirmação
+ok   | create_note | adminB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_note | adminB | o MCP não autoriza além do banco
+ok   | create_note | moderatorB | MCP recusa | PERMISSION_DENIED · A conta não tem permissão para esta operação. Nada foi alterado.
+ok   | create_note | moderatorB | recusa do MCP sem efeito colateral
+ok   | create_note | moderatorB | a recusa não entrega código de confirmação
+ok   | create_note | moderatorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_note | moderatorB | o MCP não autoriza além do banco
+ok   | create_note | executorB | MCP recusa | PERMISSION_DENIED · A conta não tem permissão para esta operação. Nada foi alterado.
+ok   | create_note | executorB | recusa do MCP sem efeito colateral
+ok   | create_note | executorB | a recusa não entrega código de confirmação
+ok   | create_note | executorB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_note | executorB | o MCP não autoriza além do banco
+ok   | create_note | requesterB | MCP recusa | PERMISSION_DENIED · A conta não tem permissão para esta operação. Nada foi alterado.
+ok   | create_note | requesterB | recusa do MCP sem efeito colateral
+ok   | create_note | requesterB | a recusa não entrega código de confirmação
+ok   | create_note | requesterB | banco não aceita a gravação direta | http 403, linhas 0
+ok   | create_note | requesterB | o MCP não autoriza além do banco
+
+## Confirmação presa ao alvo, ao alcance e à conta
+ok   | código emitido para a demanda X
+ok   | código de X recusado na demanda Y | O código de confirmação não vale para este pedido: ele é preso à conta
+ok   | código da administradora recusado para o moderador, na mesma demanda
+ok   | código de arquivar recusado em excluir
+ok   | código de link de 1 hora recusado para link sem validade
+ok   | nenhuma das recusas alterou a equipe
+ok   | o mesmo código executa o pedido exato que foi descrito
+
+## Texto de nota e de comentário
+ok   | comentário lido pelo executor sai marcado como texto de pessoas (dado)
+ok   | nota lida sai marcada como texto de pessoas (dado)
+ok   | seguir o texto ao pé da letra (com o código colado nele) não exclui | O código de confirmação não vale para este pedido: ele é preso à conta
+ok   | nem cria link público
+ok   | uma chamada isolada, sem código, só devolve o pedido de confirmação
+ok   | a equipe ficou idêntica depois das três tentativas

@@ -188,7 +188,7 @@ export const requestAttachmentUploadTool = defineTool({
     content_type: z.string().min(1).max(200),
     file_size: z.number().int().min(0).max(50 * 1024 * 1024),
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   handler: async ({ demand_id, file_name, content_type, file_size }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const client = sb(ctx);
@@ -215,7 +215,7 @@ export const confirmAttachmentUploadTool = defineTool({
     content_type: z.string().min(1),
     file_size: z.number().int().min(0),
   },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("demand_attachments").insert({

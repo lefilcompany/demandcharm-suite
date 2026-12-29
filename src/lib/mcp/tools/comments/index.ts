@@ -38,12 +38,12 @@ export const postCommentTool = defineTool({
     internal: z.boolean().optional().describe("If true, restricts to internal channel."),
     idempotency_key: zIdempotencyKey,
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { demand_id, content, internal, idempotency_key } = input;
     const client = sb(ctx);
-    const row = { demand_id, content, interaction_type: "comment", channel: internal ? "internal" : "public" };
+    const row = { demand_id, content, interaction_type: "comment", channel: internal ? "internal" : "general" };
     if (idempotency_key) {
       // A equipe da chave vem da demanda, lida com as políticas da conta.
       const read = await client.from("demands").select("id, team_id").eq("id", demand_id).maybeSingle();
@@ -62,7 +62,7 @@ export const postCommentTool = defineTool({
 export const deleteCommentTool = defineTool({
   name: "delete_comment",
   title: "Delete comment",
-  description: "Delete a comment (only the author or an admin can).",
+  description: "Delete a comment. Only its author can delete it.",
   inputSchema: { comment_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ comment_id }, ctx) => {

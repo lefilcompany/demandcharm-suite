@@ -1,0 +1,27 @@
+✔ Controle | manifesto e registro têm os mesmos nomes (17.645113ms)
+✔ Controle | lista de demandas propaga falha da leitura principal (20.34864ms)
+✔ Controle | prazo renegociado usa a função de negócio com justificativa (7.461415ms)
+✔ E01 | exclusão sem linha afetada não confirma exclusão (8.082294ms)
+✔ E02 | atualização sem linha não retorna sucesso (6.977766ms)
+✖ E03 | falha no encerramento de timer precisa aparecer (7.196531ms)
+✖ E04 | falha nas duas consultas de produtividade não vira zero (5.690122ms)
+✔ E05 | histórico indisponível não equivale a zero reagendamentos (29.239658ms)
+✖ E06 | falha ao buscar responsáveis precisa aparecer (6.775243ms)
+✔ E07 | falha no cálculo de capacidade precisa aparecer (12.312105ms)
+✔ E08 | etapa padrão usa status_id do vínculo ativo (6.43476ms)
+✔ E09 | falha no armazenamento não confirma exclusão completa (17.816735ms)
+✔ E10 | escopo ausente devolve o contrato de validação da ferramenta (6.517383ms)
+ℹ tests 13
+ℹ pass 10
+ℹ fail 3
+✖ E03 | falha no encerramento de timer precisa aparecer (7.196531ms)
+✖ E04 | falha nas duas consultas de produtividade não vira zero (5.690122ms)
+✖ E06 | falha ao buscar responsáveis precisa aparecer (6.775243ms)
+
+Trava: 14/14 (repetida após preservar a pré-validação dos argumentos).
+MCP: 475/475; 97 novos; 29 testes HTTP da MCP-19 preservados.
+Matriz: A 798/0, B 798/0; 1.596 conferências.
+Build automático: build OK. Extração oficial: 101 ferramentas.
+Limpeza do banco único: 0 equipes, quadros, demandas, solicitações, comentários e notas da rodada.
+Banco local encerrado; sessões temporárias removidas.
+Projeto completo final: 132 arquivos, 1.167/1.167 testes, exit 0.

@@ -48,7 +48,7 @@ export const updateProfileTool = defineTool({
     job_title: z.string().max(200).optional(),
     avatar_url: z.string().url().optional(),
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const patch = definedOnly(input);

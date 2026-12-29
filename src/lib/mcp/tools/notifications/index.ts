@@ -33,7 +33,7 @@ export const markNotificationReadTool = defineTool({
   title: "Mark notification as read",
   description: "Mark a single notification as read.",
   inputSchema: { notification_id: zUuid },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ notification_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const r = await applyState(sb(ctx), {
@@ -50,7 +50,7 @@ export const markAllReadTool = defineTool({
   title: "Mark all notifications as read",
   description: "Mark every unread notification for the user as read.",
   inputSchema: {},
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async (_i, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { error, count } = await sb(ctx).from("notifications").update({ read: true }, { count: "exact" })
@@ -85,7 +85,7 @@ export const updateNotificationPreferencesTool = defineTool({
   inputSchema: {
     preferences: z.record(z.string().max(80), z.any()).describe("Map of preference_key -> value. Keys: notifications, deadline_reminders, email_notifications, push_notifications."),
   },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ preferences }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const client = sb(ctx);

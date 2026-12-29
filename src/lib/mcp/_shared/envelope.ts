@@ -62,6 +62,7 @@ export type ErrorCode =
   | "PARTIAL_RESULT"
   | "UNSUPPORTED"
   | "CONFLICT"
+  | "CONFIRMATION_REQUIRED"
   | "INTERNAL_ERROR";
 
 const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
@@ -75,6 +76,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PARTIAL_RESULT: "Parte das ações foi concluída.",
   UNSUPPORTED: "Esta operação ainda não está disponível pelo MCP.",
   CONFLICT: "O pedido conflita com uma gravação anterior.",
+  CONFIRMATION_REQUIRED: "Esta ação precisa da confirmação da pessoa antes de ser executada.",
   INTERNAL_ERROR: "O SoMA+ encontrou uma falha inesperada ao montar a resposta.",
 };
 
@@ -89,6 +91,7 @@ const DEFAULT_RECOVERY: Record<ErrorCode, string[]> = {
   PARTIAL_RESULT: ["Retomar apenas as ações que falharam"],
   UNSUPPORTED: ["Usar a interface do SoMA+"],
   CONFLICT: ["Usar uma idempotency_key nova para uma ação diferente"],
+  CONFIRMATION_REQUIRED: ["Mostrar à pessoa o alvo e o alcance e pedir a confirmação dela"],
   INTERNAL_ERROR: ["Consultar o estado atual antes de repetir", "Informar o request_id ao suporte do SoMA+"],
 };
 

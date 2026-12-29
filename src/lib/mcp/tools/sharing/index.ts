@@ -55,7 +55,7 @@ export const createDemandShareTokenTool = defineTool({
     auto_join_board: z.boolean().optional().describe("Default false. Lets team members who open the link join the board."),
     confirm_auto_join: z.boolean().optional().describe("Must be true to turn auto_join_board on."),
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   handler: async ({ demand_id, confirm_public_access, expires_in, expires_at, auto_join_board, confirm_auto_join }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const NOTHING = "Nenhum link foi criado.";

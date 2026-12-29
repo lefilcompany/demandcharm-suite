@@ -7,7 +7,7 @@ import { z } from "zod";
 import mcp from "./index";
 import { ENVELOPE_SHAPE, ERROR_KEYS, ERROR_SHAPE, OUTPUT_CONTRACTS } from "./contracts";
 import { sb } from "./_shared/supabase";
-import { fakeBackend, fakeCtx, ID, sampleArgs } from "./test-support/fake-backend";
+import { callConfirmed, fakeBackend, fakeCtx, ID, sampleArgs } from "./test-support/fake-backend";
 
 vi.mock("./_shared/supabase", () => ({ sb: vi.fn() }));
 
@@ -96,12 +96,14 @@ describe("MCP-16 — handlers reais atrás do contrato (banco fictício)", () =>
   it("toda resposta, de qualquer ferramenta, é um sucesso dentro do contrato ou um erro de negócio completo", async () => {
     const reached: string[] = []; const refused: Record<string, string> = {}; const violations: string[] = [];
     process.env.SOMA_MCP_RELEASED_TOOLS = "all";
+    process.env.SOMA_MCP_CONFIRMATION_SECRET = "chave-sintetica-local-com-mais-de-32-caracteres";
     try {
       for (const tool of tools) {
         // create_demand_share_token só emite se a demanda ainda não tiver link ativo
         const noActiveLink = (target: string, single: boolean) => target === "demand_share_tokens" && !single ? { data: [], error: null } : undefined;
         vi.mocked(sb).mockReturnValue(fakeBackend(tool.name === "create_demand_share_token" ? noActiveLink : undefined).client);
-        const out = await tool.handler(argsFor(tool), fakeCtx);
+        // ações sensíveis (MCP-20): a pessoa confirma e a chamada é repetida com o código
+        const out = await callConfirmed(tool, argsFor(tool), fakeCtx);
         if (out.isError) {
           const e = errorSchema.parse(out.structuredContent);
           if (e.domain_code === "INTERNAL_ERROR") violations.push(`${tool.name}: ${e.detail}`);
@@ -113,7 +115,7 @@ describe("MCP-16 — handlers reais atrás do contrato (banco fictício)", () =>
           reached.push(tool.name);
         }
       }
-    } finally { delete process.env.SOMA_MCP_RELEASED_TOOLS; }
+    } finally { delete process.env.SOMA_MCP_RELEASED_TOOLS; delete process.env.SOMA_MCP_CONFIRMATION_SECRET; }
     expect(violations).toEqual([]);
     if (process.env.MCP16_RUNTIME) writeFileSync(process.env.MCP16_RUNTIME, JSON.stringify({ reached, refused }, null, 1));
     // toda ferramenta que pode ter sucesso chega a ele e passa pelo próprio contrato; as indisponíveis respondem UNSUPPORTED

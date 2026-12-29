@@ -80,7 +80,7 @@ export const updateBoardTool = defineTool({
     name: z.string().trim().min(1).max(200).optional(),
     description: z.string().max(2000).optional(),
   },
-  annotations: { readOnlyHint: false, idempotentHint: false, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, ...fields }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const patch = definedOnly(fields);
@@ -182,7 +182,7 @@ export const addBoardMemberTool = defineTool({
   title: "Add board member",
   description: "Add a team user to a board with a specific role.",
   inputSchema: { board_id: zUuid, user_id: zUuid, role: zBoardRole },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, user_id, role }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("board_members")
@@ -198,7 +198,7 @@ export const updateBoardMemberRoleTool = defineTool({
   title: "Update board member role",
   description: "Change a board member's role.",
   inputSchema: { board_id: zUuid, user_id: zUuid, role: zBoardRole },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, user_id, role }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("board_members")
@@ -331,7 +331,7 @@ export const attachServiceToBoardTool = defineTool({
   title: "Attach service to board",
   description: "Authorize a service on a board, optionally with a monthly limit.",
   inputSchema: { board_id: zUuid, service_id: zUuid, monthly_limit: z.number().int().min(0).nullable().optional() },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, service_id, monthly_limit }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).from("board_services")

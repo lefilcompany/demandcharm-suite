@@ -81,3 +81,7 @@ One rule per decision, with the reason.
 ## Project manager = operational owner
 
 - `project_manager` profile (all projects) counts in `is_team_admin`/`useTeamRole` as owner; finance and access profiles use `is_team_admin_strict` (API keys open: dev account) — so managers never reach financial data.
+
+## MCP operation authorization
+
+- MCP tools are classified in `src/lib/mcp/permissions.ts` and wrapped by `withPermission` before handlers; sensitive actions require a server-private-key confirmation bound to caller, session, target and reach, never a boolean or a caller-known signing key — annotations guide clients but do not authorize writes, and RLS still decides database effects.

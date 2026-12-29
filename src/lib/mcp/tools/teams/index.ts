@@ -111,7 +111,7 @@ export const joinTeamWithCodeTool = defineTool({
   title: "Join team with access code",
   description: "Join a team using its 20-char access code. User becomes a 'member'.",
   inputSchema: { access_code: z.string().min(6).max(40) },
-  annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ access_code }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { data, error } = await sb(ctx).rpc("join_team_with_code", { p_code: access_code });
