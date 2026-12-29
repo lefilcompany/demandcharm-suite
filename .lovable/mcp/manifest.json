@@ -412,7 +412,7 @@
       {
         "name": "update_profile",
         "title": "Update my profile",
-        "description": "Update the signed-in user's own profile fields.",
+        "description": "Update the signed-in user's own profile (name, job title, avatar). Always acts on the connected account: there is no user id argument. Returns only the edited fields; `effect` is `already_applied` when nothing needed to change.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -433,7 +433,8 @@
             },
             "avatar_url": {
               "type": "string",
-              "format": "uri"
+              "format": "uri",
+              "maxLength": 2000
             }
           },
           "additionalProperties": false,
@@ -1033,7 +1034,7 @@
       {
         "name": "list_team_members",
         "title": "List team members",
-        "description": "List members of a team with profile and role, oldest membership first. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+        "description": "List members of a team you belong to (name, job title, avatar, team role), oldest membership first. E-mail addresses are not returned by default: send `include_email: true`, which only team admins and moderators are allowed (`emails` tells what happened; `viewer_role` is your own role). Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1045,6 +1046,10 @@
             "team_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "include_email": {
+              "type": "boolean",
+              "description": "Ask for members' e-mail addresses. Honoured only for team admins and moderators; default false."
             },
             "limit": {
               "type": "integer",
@@ -1153,6 +1158,19 @@
             "total_count": {
               "type": "integer",
               "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "viewer_role": {
+              "type": "string",
+              "description": "Presente no sucesso."
+            },
+            "emails": {
+              "type": "string",
+              "enum": [
+                "hidden",
+                "included",
+                "not_allowed_for_role"
+              ],
               "description": "Presente no sucesso."
             },
             "success": {
@@ -1529,7 +1547,7 @@
       {
         "name": "join_team_with_code",
         "title": "Join team with access code",
-        "description": "Join a team using its 20-char access code. User becomes a 'member'.",
+        "description": "Join a team using its access code. The role is decided by the server (new members enter with the lowest team role) and returned in `role`. Calling it again for a team you already belong to changes nothing: `effect` is `already_applied`, `already_member` is true and `role` is your current role.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -1604,6 +1622,52 @@
                 false
               ],
               "description": "Sucesso e erro."
+            },
+            "effect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "confirmed",
+                    "already_applied"
+                  ]
+                },
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "partial",
+                        "unverified"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "description": "Sucesso e erro."
+            },
+            "already_member": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "team_id": {
+              "$ref": "#/properties/generated_at",
+              "description": "Presente no sucesso."
+            },
+            "role": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "joined_at": {
+              "$ref": "#/properties/open_url",
+              "description": "Presente no sucesso."
             },
             "result": {
               "description": "Presente no sucesso."
@@ -1687,15 +1751,6 @@
               "minLength": 1,
               "description": "Presente no erro de negócio (isError: true)."
             },
-            "effect": {
-              "type": "string",
-              "enum": [
-                "none",
-                "partial",
-                "unverified"
-              ],
-              "description": "Presente no erro de negócio (isError: true)."
-            },
             "attachment_id": {
               "$ref": "#/properties/generated_at",
               "description": "Presente no erro de negócio (isError: true)."
@@ -1731,7 +1786,7 @@
       {
         "name": "get_plan_limits",
         "title": "Get plan limits",
-        "description": "Fetch the current plan limits for a team (max boards, demands, members, services, notes).",
+        "description": "Plan situation and limits of a team you can see. `state`: `active` or `trial` (a subscription is in force), `trial_expired` or `inactive` (the team had a subscription that no longer applies; it is returned in `subscription` as history) or `no_subscription`. `limits` are the limits the database enforces right now (from the subscription in force, otherwise the default plan — see `limits_source`); -1 means unlimited. `max_team_members` is kept as an alias of `max_members`.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1797,6 +1852,21 @@
               "const": true,
               "description": "Presente no sucesso."
             },
+            "state": {
+              "type": "string",
+              "enum": [
+                "active",
+                "trial",
+                "trial_expired",
+                "inactive",
+                "no_subscription"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "in_force": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
             "subscription": {
               "anyOf": [
                 {
@@ -1807,6 +1877,26 @@
                 {
                   "type": "null"
                 }
+              ],
+              "description": "Presente no sucesso."
+            },
+            "limits": {
+              "anyOf": [
+                {
+                  "$ref": "#/properties/subscription/anyOf/0"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Presente no sucesso."
+            },
+            "limits_source": {
+              "type": "string",
+              "enum": [
+                "subscription",
+                "default_plan",
+                "none"
               ],
               "description": "Presente no sucesso."
             },

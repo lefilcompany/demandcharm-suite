@@ -9,10 +9,10 @@
 | update_profile | write/self | identity | a própria conta | profiles: só o próprio perfil | não | sim/sim/não |
 | list_my_teams | read/self | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
 | get_team | read/team | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
-| list_team_members | read/team | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
+| list_team_members | read/team | handler | integrante da equipe; e-mails só para administrador ou moderador da equipe, a pedido | políticas de leitura da conta | não | leitura/indisponível |
 | list_team_positions | read/team | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
-| join_team_with_code | admin/self | identity | a própria conta, com um código válido | função join_team_with_code (entra sempre como integrante comum) | não | não/sim/não |
-| get_plan_limits | read/team | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
+| join_team_with_code | admin/self | identity | a própria conta, com um código válido | função join_team_with_code (papel imposto pelo banco; vínculo único por equipe e conta) | não | não/sim/não |
+| get_plan_limits | read/team | handler | quem enxerga a equipe | políticas de leitura da conta | não | leitura/indisponível |
 | list_boards | read/team | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
 | get_board | read/board | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
 | create_board | admin/team | identity | quem criou a equipe | boards (inserção): is_team_owner | não | não/não/não |

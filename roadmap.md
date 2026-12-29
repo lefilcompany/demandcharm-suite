@@ -1,5 +1,12 @@
 # Roadmap
 
+## MCP-21 — perfis, ingresso e limites do plano (29/12/2026)
+- [x] Conferir dependências e referência: `max_members` (MCP-15) e `p_code` (MCP-02) já estavam corrigidos; demonstrado por teste.
+- [x] get_plan_limits com situação da assinatura e limites aplicados pelo banco; ingresso repetido como estado já aplicado com papel efetivo; retorno do perfil limitado; integrantes sem e-mail por padrão, com e-mail só para dono/moderador.
+- [x] Banco local isolado: 58 conferências, 0 falhas (docs/mcp/MCP-21-log-local.txt); 23 testes novos; paginação 103/0.
+- [ ] Aguardando publicação autorizada: as quatro ferramentas no servidor publicado com conta de teste (não exercitado).
+- [ ] Decisão do Kelven: tornar a função join_team_with_code idempotente no banco (hoje a repetição é resolvida no MCP; a tela segue mostrando "já é membro").
+
 ## MCP-20 — permissões por operação e contexto (29/12/2026)
 - [x] Conferir MCP-16/MCP-19 e referência; registrar as 101 ferramentas e revisar as 52 anotações de escrita.
 - [x] Conferir alvo/papel antes da escrita; confirmação assinada presa à conta, sessão, alvo e alcance; sem chave privada, ação sensível indisponível.
@@ -412,5 +419,5 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] MCP-19 (código) — validação do token explícita e mais estrita na camada HTTP, conferência de identidade em todas as ferramentas, cliente de dados só com token verificado. Ambiente isolado: 29 testes (credencial adequada 200, inválida/expirada 401, escopo insuficiente 403 com configuração de teste). Evidências em docs/mcp/MCP-19-identidade-e-limites-do-token.md.
 - [x] MCP-19 conferências com token real (29/12/2026) — conta de teste, fluxo de autorização completo, servidor publicado e código atual: 23 conferências, 0 falhas; token traz role authenticated, client_id e escopos de identidade. Roteiros locais repetidos: paginação 103/0, idempotência 61/0. Falta: token real expirado, tela de consentimento no site publicado, lista de clientes na função publicada, homologação por jornada. O servidor publicado já estava na revisão 407f7bdd.
 - [ ] MCP-19 configuração externa (responsável técnico a definir) — destinatário próprio do MCP e escopo próprio do MCP dependem do emissor; lista de clientes permitidos (SOMA_MCP_ALLOWED_CLIENTS) desligada, falta alguém informar os IDs.
-- [ ] MCP-20 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [ ] MCP-22 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

@@ -124,6 +124,8 @@ export type Page = {
   /** Monta a resposta: corta a linha extra, calcula `has_more` e o próximo cursor. */
   close<R extends object, O>(key: string, rows: R[], opts?: {
     map?: (row: R) => O; extras?: EnvelopeExtras; total?: number | null; reverse?: boolean;
+    /** Chaves de primeiro nível a mais na resposta (precisam estar no contrato da ferramenta). */
+    payload?: Record<string, unknown>;
   }): ReturnType<typeof ok>;
   /** Cursor para continuar depois de uma linha (para listas que montam a própria resposta). */
   cursorAfter(row: object): string;
@@ -194,6 +196,7 @@ export function openPageOn(spec: {
       // Quem ainda não envia cursor continua recebendo a primeira página, agora com o aviso de que há mais.
       if (has_more && input.cursor === undefined) warnings.push(`Há mais itens além destes ${kept.length}: continue com cursor = next_cursor, mantendo os mesmos filtros.`);
       return okPage(key, items, {
+        ...(opts.payload ?? {}),
         limit: size, has_more, next_cursor,
         // Total só quando foi contado nesta leitura, sem o corte da continuação.
         ...(page.countMode && typeof opts.total === "number" ? { total_count: opts.total } : {}),

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getTeamTool, joinTeamWithCodeTool, listMyTeamsTool } from "./index";
 import { sb } from "../../_shared/supabase";
+import { fakeBackend } from "../../test-support/fake-backend";
 
 vi.mock("../../_shared/supabase", () => ({ sb: vi.fn() }));
 
@@ -128,10 +129,13 @@ describe("MCP-02 — consultas de equipe sem código de ingresso", () => {
   });
 
   it("o ingresso legítimo usa a RPC própria sem devolver o código", async () => {
-    const client = mockClient();
+    const backend = fakeBackend((target, single) =>
+      target === "rpc/join_team_with_code" ? { data: TEAM_A_ID, error: null }
+        : target === "team_members" && single ? { data: { role: "requester", joined_at: "2026-12-28T10:00:00.000Z" }, error: null } : undefined);
+    vi.mocked(sb).mockReturnValue(backend.client);
     const result = await (joinTeamWithCodeTool as any).handler({ access_code: SYNTHETIC_CODE }, ctx);
 
-    expect(client.rpc).toHaveBeenCalledWith("join_team_with_code", { p_code: SYNTHETIC_CODE });
+    expect(backend.calls).toContainEqual(["rpc:join_team_with_code", { p_code: SYNTHETIC_CODE }]);
     expect(result.structuredContent.success).toBe(true);
     expectNoForbiddenResponse(result);
   });

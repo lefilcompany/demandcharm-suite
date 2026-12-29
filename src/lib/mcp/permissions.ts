@@ -75,10 +75,10 @@ export const PERMISSIONS: Readonly<Record<string, Permission>> = {
   // ── equipes ──
   list_my_teams: read("self"),
   get_team: read("team"),
-  list_team_members: read("team"),
+  list_team_members: read("team", { roles: "integrante da equipe; e-mails só para administrador ou moderador da equipe, a pedido", mcp: "handler" }),
   list_team_positions: read("team"),
-  join_team_with_code: { kind: "admin", scope: "self", roles: "a própria conta, com um código válido", mcp: "identity", db: "função join_team_with_code (entra sempre como integrante comum)", hints: h(false, true) },
-  get_plan_limits: read("team"),
+  join_team_with_code: { kind: "admin", scope: "self", roles: "a própria conta, com um código válido", mcp: "identity", db: "função join_team_with_code (papel imposto pelo banco; vínculo único por equipe e conta)", hints: h(false, true) },
+  get_plan_limits: read("team", { roles: "quem enxerga a equipe", mcp: "handler" }),
 
   // ── quadros ──
   list_boards: read("team"),

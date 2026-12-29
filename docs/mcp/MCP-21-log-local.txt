@@ -1,0 +1,68 @@
+MCP-21 — perfis, ingresso e plano no banco local isolado · 2026-12-29T12:21:45.554Z
+conferências: 58 · falhas: 0
+
+## 1. Plano: assinatura em vigor, histórico e equipe sem assinatura
+ok   | assinatura ativa: state active, em vigor true, origem dos limites subscription | OK · state active · in_force true · origem subscription · assinatura active
+ok   | assinatura ativa: os limites devolvidos são os que o banco aplica (get_team_active_plan) | MCP pro|-1 · banco pro|-1
+ok   | assinatura ativa: nenhum identificador de cobrança nem preço na resposta
+ok   | período de teste em vigor: state trial, em vigor true, origem dos limites subscription | OK · state trial · in_force true · origem subscription · assinatura trialing
+ok   | período de teste em vigor: os limites devolvidos são os que o banco aplica (get_team_active_plan) | MCP mini|2 · banco mini|2
+ok   | período de teste em vigor: nenhum identificador de cobrança nem preço na resposta
+ok   | histórico: teste vencido: state trial_expired, em vigor false, origem dos limites default_plan | OK · state trial_expired · in_force false · origem default_plan · assinatura trialing
+ok   | histórico: teste vencido: os limites devolvidos são os que o banco aplica (get_team_active_plan) | MCP starter|3 · banco starter|3
+ok   | histórico: teste vencido: nenhum identificador de cobrança nem preço na resposta
+ok   | histórico: assinatura cancelada: state inactive, em vigor false, origem dos limites default_plan | OK · state inactive · in_force false · origem default_plan · assinatura canceled
+ok   | histórico: assinatura cancelada: os limites devolvidos são os que o banco aplica (get_team_active_plan) | MCP starter|3 · banco starter|3
+ok   | histórico: assinatura cancelada: nenhum identificador de cobrança nem preço na resposta
+ok   | equipe sem assinatura: state no_subscription, em vigor false, origem dos limites default_plan | OK · state no_subscription · in_force false · origem default_plan · assinatura nenhuma
+ok   | equipe sem assinatura: os limites devolvidos são os que o banco aplica (get_team_active_plan) | MCP starter|3 · banco starter|3
+ok   | equipe sem assinatura: nenhum identificador de cobrança nem preço na resposta
+ok   | os cinco retornos são distintos entre si (situação, vigência, presença do registro) | active|true|false  trial|true|false  trial_expired|false|false  inactive|false|false  no_subscription|false|true
+ok   | histórico traz o plano anterior no registro e os limites do plano padrão em vigor | anterior pro · em vigor starter
+ok   | solicitante da equipe lê o mesmo plano que o administrador; ilimitado sai como -1
+ok   | conta de outra equipe, conta sem equipe e equipe inexistente recebem a mesma recusa | NOT_FOUND/NOT_FOUND/NOT_FOUND
+ok   | sem plano padrão ativo e sem assinatura: limites nulos, origem "none" (o banco não aplica limite) | limits null · none
+
+## 2. Ingresso por código: vínculo único e papel efetivo
+ok   | primeiro ingresso (código em minúsculas e com espaços): vínculo criado, papel informado é o do banco | OK · effect confirmed · papel requester · linhas 1
+ok   | ingressar de novo: nenhum vínculo a mais, resposta de sucesso dizendo que já participava | OK · effect already_applied · papel requester · linhas 1
+ok   | depois de promovida, a repetição informa o papel efetivo (executor) e não rebaixa | papel executor
+ok   | dono da equipe usando o próprio código: nada muda, papel efetivo admin
+ok   | 8 ingressos simultâneos da mesma conta: um vínculo, uma só resposta "criado agora", as demais "já participava" | OK 8/8 · criado agora 1 · linhas 1
+ok   | código inválido: recusa sem vínculo e sem repetir o código | NOT_FOUND · Código de acesso inválido. Nenhum vínculo foi criado.
+ok   | equipe no limite de integrantes do plano: PLAN_LIMIT, nenhum vínculo | PLAN_LIMIT · PLAN_LIMIT_MEMBERS: O plano Mini fictício permite até 2 membro(s) por equipe. Faça upgrade para adicionar mais.
+ok   | pelo caminho do aplicativo a repetição é recusada pelo banco (vínculo único) — o MCP traduz essa recusa | banco: 23505
+ok   | nenhuma resposta traz código de ingresso
+ok   | nenhum registro do servidor traz código de ingresso | 5 linha(s) registradas
+ok   | o código só aparece em endereço de consulta na repetição (leitura da própria equipe, só o ID) | 10 consulta(s)
+
+## 3. Edição de perfil: só a conta conectada, retorno limitado
+ok   | edição grava na própria conta e confirma o efeito | OK · effect confirmed
+ok   | nenhum outro perfil mudou
+ok   | retorno limitado aos campos editáveis | avatar_url,full_name,id,job_title,updated_at
+ok   | repetir a mesma edição não grava de novo | effect already_applied
+ok   | argumento com ID de outra pessoa não é aceito pelo esquema; chamado direto, o handler ignora e altera só a própria conta
+ok   | endereço de avatar que não é https e edição vazia são recusados
+ok   | efeito permitido pelo banco: a mesma conta, pelo caminho do aplicativo, não altera o perfil de outra pessoa | linhas afetadas 0
+ok   | a edição aparece na leitura da própria conta
+
+## 4. Integrantes: projeção por papel e percurso completo
+ok   | administrador | sem pedir e-mail: percorre os 456 integrantes na ordem do banco, sem perda nem repetição, sem e-mail | 456/456 em 5 página(s) · emails hidden
+ok   | administrador | pedindo e-mail: todos os integrantes vêm com e-mail; percurso completo | 456/456 · emails included · linhas com e-mail 456
+ok   | administrador | nenhuma linha traz telefone, WhatsApp ou outro dado da conta
+ok   | moderador | sem pedir e-mail: percorre os 456 integrantes na ordem do banco, sem perda nem repetição, sem e-mail | 456/456 em 5 página(s) · emails hidden
+ok   | moderador | pedindo e-mail: todos os integrantes vêm com e-mail; percurso completo | 456/456 · emails included · linhas com e-mail 456
+ok   | moderador | nenhuma linha traz telefone, WhatsApp ou outro dado da conta
+ok   | executor | sem pedir e-mail: percorre os 456 integrantes na ordem do banco, sem perda nem repetição, sem e-mail | 456/456 em 5 página(s) · emails hidden
+ok   | executor | pedindo e-mail: nenhum e-mail sai, com aviso do motivo; percurso completo | 456/456 · emails not_allowed_for_role · linhas com e-mail 0
+ok   | executor | nenhuma linha traz telefone, WhatsApp ou outro dado da conta
+ok   | solicitante | sem pedir e-mail: percorre os 456 integrantes na ordem do banco, sem perda nem repetição, sem e-mail | 456/456 em 5 página(s) · emails hidden
+ok   | solicitante | pedindo e-mail: nenhum e-mail sai, com aviso do motivo; percurso completo | 456/456 · emails not_allowed_for_role · linhas com e-mail 0
+ok   | solicitante | nenhuma linha traz telefone, WhatsApp ou outro dado da conta
+ok   | tamanho de página padrão (200) também percorre tudo | 3 página(s)
+ok   | página de 37 (não divide o total nem os blocos de empate) percorre tudo | 13 página(s)
+ok   | total só quando pedido e igual ao do banco
+ok   | cursor de uma página com e-mail não continua sem o pedido nem serve para outra conta | VALIDATION/VALIDATION
+ok   | administrador de outra equipe, conta sem equipe e equipe inexistente: mesma recusa, nenhuma linha | NOT_FOUND/NOT_FOUND/NOT_FOUND
+ok   | efeito permitido pelo banco: pelo caminho do aplicativo o solicitante lê e-mail de colegas — a restrição por papel é do MCP | registrado como diferença entre MCP e banco
+ok   | efeito permitido pelo banco: outra equipe não lê integrante nenhum

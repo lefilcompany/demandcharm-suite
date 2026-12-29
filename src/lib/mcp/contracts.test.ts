@@ -101,7 +101,9 @@ describe("MCP-16 — handlers reais atrás do contrato (banco fictício)", () =>
       for (const tool of tools) {
         // create_demand_share_token só emite se a demanda ainda não tiver link ativo
         const noActiveLink = (target: string, single: boolean) => target === "demand_share_tokens" && !single ? { data: [], error: null } : undefined;
-        vi.mocked(sb).mockReturnValue(fakeBackend(tool.name === "create_demand_share_token" ? noActiveLink : undefined).client);
+        // join_team_with_code: a função do banco devolve o ID da equipe (texto), não um registro
+        const joinedTeam = (target: string) => target === "rpc/join_team_with_code" ? { data: ID, error: null } : undefined;
+        vi.mocked(sb).mockReturnValue(fakeBackend(tool.name === "create_demand_share_token" ? noActiveLink : tool.name === "join_team_with_code" ? joinedTeam : undefined).client);
         // ações sensíveis (MCP-20): a pessoa confirma e a chamada é repetida com o código
         const out = await callConfirmed(tool, argsFor(tool), fakeCtx);
         if (out.isError) {

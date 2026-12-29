@@ -17,10 +17,10 @@
 | update_profile | ação | success, effect, profile | 1 |
 | list_my_teams | lista | teams, count | 1 |
 | get_team | leitura | team | 1 |
-| list_team_members | lista | members, count | 1 |
+| list_team_members | página | members, count, returned_count, limit, has_more, next_cursor, total_count, viewer_role, emails | 1 |
 | list_team_positions | lista | performances, count | 1 |
-| join_team_with_code | ação | success, result | 1 |
-| get_plan_limits | leitura | subscription | 1 |
+| join_team_with_code | ação | success, effect, already_member, team_id, role, joined_at, result | 1 |
+| get_plan_limits | leitura | state, in_force, subscription, limits, limits_source | 1 |
 | list_boards | lista | boards, count | 1 |
 | get_board | leitura | board | 1 |
 | create_board | criação | success, operation, board | 1 |

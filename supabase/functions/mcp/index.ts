@@ -313,25 +313,35 @@ var getProfileTool = defineTool({
     return ok({ profile: data }, { open_url: urls.profile(user_id) });
   }
 });
+function toOwnProfile(p) {
+  return { id: p.id, full_name: p.full_name, job_title: p.job_title, avatar_url: p.avatar_url, updated_at: p.updated_at };
+}
 var updateProfileTool = defineTool({
   name: "update_profile",
   title: "Update my profile",
-  description: "Update the signed-in user's own profile fields.",
+  description: "Update the signed-in user's own profile (name, job title, avatar). Always acts on the connected account: there is no user id argument. Returns only the edited fields; `effect` is `already_applied` when nothing needed to change.",
   inputSchema: {
     full_name: z2.string().trim().min(1).max(200).optional(),
-    job_title: z2.string().max(200).optional(),
-    avatar_url: z2.string().url().optional()
+    job_title: z2.string().trim().max(200).optional(),
+    avatar_url: z2.string().url().max(2e3).refine((u) => /^https:\/\//i.test(u), "avatar_url must be an https:// address").optional()
   },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const patch = definedOnly(input);
-    if (Object.keys(patch).length === 0) return err("VALIDATION", "No fields to update");
-    const { data, error } = await sb(ctx).from("profiles").update(patch).eq("id", ctx.getUserId()).select().maybeSingle();
-    if (error) return fromPgError(error);
-    if (!data) return noEffect("o perfil");
-    return ok({ success: true, effect: "confirmed", profile: data });
+    const patch = definedOnly({ full_name: input.full_name, job_title: input.job_title, avatar_url: input.avatar_url });
+    const fields = Object.keys(patch);
+    if (fields.length === 0) return err("VALIDATION", "No fields to update");
+    const r = await applyState(sb(ctx), {
+      table: "profiles",
+      match: { id: ctx.getUserId() },
+      patch,
+      isApplied: (row2) => fields.every((f) => row2[f] === patch[f]),
+      resource: "o perfil",
+      select: "id, full_name, job_title, avatar_url, updated_at"
+    });
+    if ("response" in r) return r.response;
+    return ok({ success: true, effect: r.effect, profile: toOwnProfile(r.row) }, { open_url: urls.profile(ctx.getUserId()) });
   }
 });
 
@@ -447,6 +457,7 @@ function openPageOn(spec) {
       const warnings = [...opts.extras?.warnings ?? []];
       if (has_more && input.cursor === void 0) warnings.push(`H\xE1 mais itens al\xE9m destes ${kept.length}: continue com cursor = next_cursor, mantendo os mesmos filtros.`);
       return okPage(key, items, {
+        ...opts.payload ?? {},
         limit: size,
         has_more,
         next_cursor,
@@ -512,29 +523,56 @@ var getTeamTool = defineTool2({
     return ok({ team: toTeamOperational(data) }, { open_url: urls.team(team_id) });
   }
 });
+var EMAIL_ROLES = ["admin", "moderator"];
+var TEAM_NOT_VISIBLE = "A equipe n\xE3o existe ou sua conta n\xE3o participa dela. Nada foi lido.";
+function toMember(m, withEmail) {
+  const p = m.profiles;
+  return {
+    id: m.id,
+    user_id: m.user_id,
+    role: m.role,
+    joined_at: m.joined_at,
+    profiles: p ? { id: p.id, full_name: p.full_name, avatar_url: p.avatar_url, job_title: p.job_title, ...withEmail ? { email: p.email ?? null } : {} } : null
+  };
+}
 var listTeamMembersTool = defineTool2({
   name: "list_team_members",
   title: "List team members",
-  description: "List members of a team with profile and role, oldest membership first. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
-  inputSchema: { team_id: zUuid, ...zPage() },
+  description: "List members of a team you belong to (name, job title, avatar, team role), oldest membership first. E-mail addresses are not returned by default: send `include_email: true`, which only team admins and moderators are allowed (`emails` tells what happened; `viewer_role` is your own role). Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: {
+    team_id: zUuid,
+    include_email: z4.boolean().optional().describe("Ask for members' e-mail addresses. Honoured only for team admins and moderators; default false."),
+    ...zPage()
+  },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ team_id, limit, cursor, include_total }, ctx) => {
+  handler: async ({ team_id, include_email, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
+    const client = sb(ctx);
+    const me = await client.from("team_members").select("role").eq("team_id", team_id).eq("user_id", ctx.getUserId()).maybeSingle();
+    if (me.error) return fromPgError(me.error);
+    if (!me.data) return err("NOT_FOUND", TEAM_NOT_VISIBLE);
+    const withEmail = include_email === true && EMAIL_ROLES.includes(me.data.role);
+    const emails = withEmail ? "included" : include_email === true ? "not_allowed_for_role" : "hidden";
     const opened = openPage({
       tool: "list_team_members",
       table: "team_members",
       sort: { column: "joined_at", ascending: true },
       userId: ctx.getUserId(),
-      filters: { team_id },
+      filters: { team_id, with_email: withEmail },
       input: { limit, cursor, include_total }
     });
     if ("error" in opened) return opened.error;
     const { page } = opened;
-    let q = sb(ctx).from("team_members").select("id, user_id, role, joined_at, profiles(id, full_name, avatar_url, email, job_title)", { count: page.countMode }).eq("team_id", team_id);
-    const { data, error, count } = await page.apply(q);
+    const members = client.from("team_members");
+    const { data, error, count } = withEmail ? await page.apply(members.select("id, user_id, role, joined_at, profiles(id, full_name, avatar_url, job_title, email)", { count: page.countMode }).eq("team_id", team_id)) : await page.apply(members.select("id, user_id, role, joined_at, profiles(id, full_name, avatar_url, job_title)", { count: page.countMode }).eq("team_id", team_id));
     if (error) return fromPgError(error);
-    return page.close("members", data ?? [], { total: count });
+    return page.close("members", data ?? [], {
+      total: count,
+      map: (m) => toMember(m, withEmail),
+      payload: { viewer_role: me.data.role, emails },
+      extras: emails === "not_allowed_for_role" ? { warnings: ["E-mails omitidos: s\xF3 administradores e moderadores da equipe podem consult\xE1-los."] } : {}
+    });
   }
 });
 var listTeamPositionsTool = defineTool2({
@@ -562,32 +600,107 @@ var listTeamPositionsTool = defineTool2({
     return page.close("performances", data ?? [], { total: count });
   }
 });
+function withoutCode(e, code) {
+  const strip = (t) => t ? t.split(code).join("[c\xF3digo]").split(code.toLowerCase()).join("[c\xF3digo]") : t;
+  return { code: e.code, message: strip(e.message) };
+}
 var joinTeamWithCodeTool = defineTool2({
   name: "join_team_with_code",
   title: "Join team with access code",
-  description: "Join a team using its 20-char access code. User becomes a 'member'.",
-  inputSchema: { access_code: z4.string().min(6).max(40) },
+  description: "Join a team using its access code. The role is decided by the server (new members enter with the lowest team role) and returned in `role`. Calling it again for a team you already belong to changes nothing: `effect` is `already_applied`, `already_member` is true and `role` is your current role.",
+  inputSchema: { access_code: z4.string().trim().min(6).max(40) },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ access_code }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).rpc("join_team_with_code", { p_code: access_code });
-    if (error) return fromPgError(error);
-    return ok({ success: true, result: data });
+    const client = sb(ctx);
+    const userId = ctx.getUserId();
+    const code = access_code.trim().toUpperCase();
+    const joined = await client.rpc("join_team_with_code", { p_code: code });
+    let teamId = joined.data ?? null;
+    let effect2 = "confirmed";
+    if (joined.error) {
+      if (/invalid access code/i.test(joined.error.message ?? "")) {
+        return err("NOT_FOUND", "C\xF3digo de acesso inv\xE1lido. Nenhum v\xEDnculo foi criado.", { recovery: ["Conferir o c\xF3digo com quem administra a equipe"] });
+      }
+      if (joined.error.code !== "23505") return fromPgError(withoutCode(joined.error, code));
+      const team = await client.from("teams").select("id").eq("access_code", code).maybeSingle();
+      if (team.error) return fromPgError(withoutCode(team.error, code));
+      if (!team.data) return fromPgError(withoutCode(joined.error, code));
+      teamId = team.data.id;
+      effect2 = "already_applied";
+    }
+    if (!teamId) return err("DB_ERROR", "O ingresso n\xE3o devolveu a equipe. Consulte list_my_teams antes de repetir.");
+    const mine = await client.from("team_members").select("role, joined_at").eq("team_id", teamId).eq("user_id", userId).maybeSingle();
+    if (effect2 === "already_applied" && !mine.data) return fromPgError(withoutCode(joined.error ?? {}, code));
+    const warnings = mine.data ? [] : ["O ingresso foi feito, mas o papel n\xE3o p\xF4de ser lido agora: consulte list_my_teams."];
+    return ok({
+      success: true,
+      effect: effect2,
+      already_member: effect2 === "already_applied",
+      team_id: teamId,
+      role: mine.data?.role ?? null,
+      joined_at: mine.data?.joined_at ?? null,
+      result: teamId
+      // nome anterior do retorno, mantido
+    }, { open_url: urls.team(teamId), warnings });
   }
 });
+function subscriptionState(sub, now = /* @__PURE__ */ new Date()) {
+  if (!sub) return "no_subscription";
+  if (sub.status === "active") return "active";
+  if (sub.status === "trialing") return !sub.trial_ends_at || new Date(sub.trial_ends_at).getTime() > now.getTime() ? "trial" : "trial_expired";
+  return "inactive";
+}
+function toLimits(p) {
+  const members = p.max_members ?? p.max_team_members ?? null;
+  return {
+    plan_id: p.id,
+    plan_name: p.name,
+    plan_slug: p.slug ?? null,
+    max_boards: p.max_boards,
+    max_demands_per_month: p.max_demands_per_month,
+    max_members: members,
+    max_team_members: members,
+    max_services: p.max_services,
+    max_notes: p.max_notes
+  };
+}
 var getPlanLimitsTool = defineTool2({
   name: "get_plan_limits",
   title: "Get plan limits",
-  description: "Fetch the current plan limits for a team (max boards, demands, members, services, notes).",
+  description: "Plan situation and limits of a team you can see. `state`: `active` or `trial` (a subscription is in force), `trial_expired` or `inactive` (the team had a subscription that no longer applies; it is returned in `subscription` as history) or `no_subscription`. `limits` are the limits the database enforces right now (from the subscription in force, otherwise the default plan \u2014 see `limits_source`); -1 means unlimited. `max_team_members` is kept as an alias of `max_members`.",
   inputSchema: { team_id: zUuid },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ team_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data: sub, error } = await sb(ctx).from("subscriptions").select("plan_id, status, plans(id, name, max_boards, max_demands_per_month, max_team_members:max_members, max_services, max_notes)").eq("team_id", team_id).maybeSingle();
+    const client = sb(ctx);
+    const team = await client.from("teams").select("id").eq("id", team_id).maybeSingle();
+    if (team.error) return fromPgError(team.error);
+    if (!team.data) return err("NOT_FOUND", "Team not found");
+    const { data: sub, error } = await client.from("subscriptions").select("plan_id, status, current_period_start, current_period_end, trial_ends_at, cancel_at_period_end, plans(id, name, slug, max_boards, max_demands_per_month, max_team_members:max_members, max_services, max_notes)").eq("team_id", team_id).maybeSingle();
     if (error) return fromPgError(error);
-    return ok({ subscription: sub });
+    const state = subscriptionState(sub);
+    const inForce = state === "active" || state === "trial";
+    const active = await client.rpc("get_team_active_plan", { _team_id: team_id });
+    if (active.error) return fromPgError(active.error);
+    const plan = active.data && active.data.id ? active.data : null;
+    return ok({
+      state,
+      in_force: inForce,
+      subscription: sub ? {
+        plan_id: sub.plan_id,
+        status: sub.status,
+        current_period_start: sub.current_period_start,
+        current_period_end: sub.current_period_end,
+        trial_ends_at: sub.trial_ends_at,
+        cancel_at_period_end: sub.cancel_at_period_end,
+        plans: sub.plans ? toLimits(sub.plans) : null
+      } : null,
+      limits: plan ? toLimits(plan) : null,
+      limits_source: !plan ? "none" : inForce ? "subscription" : "default_plan"
+    }, { open_url: urls.team(team_id) });
   }
 });
 
@@ -4162,10 +4275,26 @@ var OUTPUT_CONTRACTS = {
   // ---- equipes
   list_my_teams: listOf("teams"),
   get_team: read({ team: record }),
-  list_team_members: pageOf("members"),
+  list_team_members: pageOf("members", {
+    viewer_role: str.describe("Your own role in this team."),
+    emails: z21.enum(["hidden", "included", "not_allowed_for_role"]).describe("hidden: not requested. included: requested and allowed. not_allowed_for_role: requested, but only team admins and moderators may read e-mails.")
+  }),
   list_team_positions: pageOf("performances"),
-  join_team_with_code: action({ result: json }),
-  get_plan_limits: read({ subscription: row }),
+  join_team_with_code: action({
+    effect,
+    already_member: bool.describe("true when the account already belonged to the team; nothing was written."),
+    team_id: str,
+    role: nstr.describe("Effective team role of the account after the call."),
+    joined_at: nstr,
+    result: json.describe("Team id (earlier name of team_id, kept).")
+  }),
+  get_plan_limits: read({
+    state: z21.enum(["active", "trial", "trial_expired", "inactive", "no_subscription"]),
+    in_force: bool.describe("true when the subscription returned is the one being applied."),
+    subscription: row.describe("The team's subscription record; history when in_force is false; null when the team never had one."),
+    limits: row.describe("Limits enforced now; -1 means unlimited."),
+    limits_source: z21.enum(["subscription", "default_plan", "none"])
+  }),
   // ---- quadros
   list_boards: pageOf("boards"),
   get_board: read({ board: record }),
@@ -4435,10 +4564,10 @@ var PERMISSIONS = {
   // ── equipes ──
   list_my_teams: read2("self"),
   get_team: read2("team"),
-  list_team_members: read2("team"),
+  list_team_members: read2("team", { roles: "integrante da equipe; e-mails s\xF3 para administrador ou moderador da equipe, a pedido", mcp: "handler" }),
   list_team_positions: read2("team"),
-  join_team_with_code: { kind: "admin", scope: "self", roles: "a pr\xF3pria conta, com um c\xF3digo v\xE1lido", mcp: "identity", db: "fun\xE7\xE3o join_team_with_code (entra sempre como integrante comum)", hints: h(false, true) },
-  get_plan_limits: read2("team"),
+  join_team_with_code: { kind: "admin", scope: "self", roles: "a pr\xF3pria conta, com um c\xF3digo v\xE1lido", mcp: "identity", db: "fun\xE7\xE3o join_team_with_code (papel imposto pelo banco; v\xEDnculo \xFAnico por equipe e conta)", hints: h(false, true) },
+  get_plan_limits: read2("team", { roles: "quem enxerga a equipe", mcp: "handler" }),
   // ── quadros ──
   list_boards: read2("team"),
   get_board: read2("board"),

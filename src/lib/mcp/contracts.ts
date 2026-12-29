@@ -136,10 +136,23 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   // ---- equipes
   list_my_teams: listOf("teams"),
   get_team: read({ team: record }),
-  list_team_members: pageOf("members"),
+  list_team_members: pageOf("members", {
+    viewer_role: str.describe("Your own role in this team."),
+    emails: z.enum(["hidden", "included", "not_allowed_for_role"]).describe("hidden: not requested. included: requested and allowed. not_allowed_for_role: requested, but only team admins and moderators may read e-mails."),
+  }),
   list_team_positions: pageOf("performances"),
-  join_team_with_code: action({ result: json }),
-  get_plan_limits: read({ subscription: row }),
+  join_team_with_code: action({
+    effect, already_member: bool.describe("true when the account already belonged to the team; nothing was written."),
+    team_id: str, role: nstr.describe("Effective team role of the account after the call."), joined_at: nstr,
+    result: json.describe("Team id (earlier name of team_id, kept)."),
+  }),
+  get_plan_limits: read({
+    state: z.enum(["active", "trial", "trial_expired", "inactive", "no_subscription"]),
+    in_force: bool.describe("true when the subscription returned is the one being applied."),
+    subscription: row.describe("The team's subscription record; history when in_force is false; null when the team never had one."),
+    limits: row.describe("Limits enforced now; -1 means unlimited."),
+    limits_source: z.enum(["subscription", "default_plan", "none"]),
+  }),
 
   // ---- quadros
   list_boards: pageOf("boards"),

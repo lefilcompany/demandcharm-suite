@@ -71,6 +71,8 @@ insert into demands (id, board_id, team_id, title, archived, created_at) values 
 insert into demand_time_entries (id, demand_id, user_id, started_at, duration_seconds, created_at) select ${uid("t")}, '${DEMAND}', (array['${USER}','${U(2)}']::uuid[])[1 + i % 2], ${ts(25)}, 60, now() from generate_series(1, 620) i;
 insert into demand_templates (id, team_id, board_id, name, description_template, created_at, updated_at) select ${uid("m")}, '${TEAM}', case when i % 2 = 0 then '${BOARD}'::uuid end, ${NAMES}, repeat('Texto. ', 60), now(), now() from generate_series(1, 130) i;
 insert into team_members (id, team_id, user_id, role, joined_at) select ${uid("tm")}, '${TEAM}', ${uid("p")}, 'member', ${ts(6)} from generate_series(1, 130) i;
+-- MCP-21: quem consulta precisa participar da equipe (a lista confere o próprio vínculo)
+insert into team_members (id, team_id, user_id, role, joined_at) values ('${U(9001)}', '${TEAM}', '${USER}', 'member', '2026-01-01T00:00:00+00:00');
 insert into team_performances (id, team_id, name, color, created_at) select ${uid("tp")}, '${TEAM}', ${NAMES}, '#000000', now() from generate_series(1, 130) i;
 insert into team_performance_members (performance_id, team_member_id) select ${uid("tp")}, ${uid("tm")} from generate_series(1, 130) i;
 insert into demand_subtasks (id, demand_id, title, sort_order, completed, created_at, updated_at) select ${uid("s")}, '${DEMAND}', 'Item ' || i, i % 5, false, now(), now() from generate_series(1, 130) i;

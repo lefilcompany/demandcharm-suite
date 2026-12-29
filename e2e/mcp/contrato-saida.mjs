@@ -97,6 +97,11 @@ for (const sf of program.getSourceFiles()) {
       const keys = new Set(PAGE_KEYS);
       const t = checker.getTypeAtLocation(node.arguments[0]);
       if (t.isStringLiteral()) keys.add(t.value); else tool.open.push(line);
+      // MCP-21: `payload` acrescenta chaves de primeiro nível à página; entram no inventário como as demais.
+      const opts = node.arguments[2];
+      const payload = opts && ts.isObjectLiteralExpression(opts) ? opts.properties.find((p) => p.name?.getText() === "payload") : undefined;
+      if (payload) { const extra = keysOf(payload.initializer); extra.keys.forEach((k) => keys.add(k)); if (extra.open) tool.open.push(line); }
+      else if (opts && !ts.isObjectLiteralExpression(opts)) tool.open.push(line);
       tool.successes.push({ fn: "page.close", line, keys: [...keys] });
     }
     if (tool && ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text in ADDED) {

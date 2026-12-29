@@ -49,9 +49,9 @@ describe("MCP-15 — consultas presas ao esquema", () => {
   });
 
   it("get_plan_limits: lê a coluna que existe (max_members) e mantém o nome do contrato", async () => {
-    const calls = recorder({ data: null, error: null });
+    const calls = recorder({ data: { id: ID }, error: null });
     await getPlanLimitsTool.handler({ team_id: ID } as any, ctx);
-    const projection = String(calls.find(([n]) => n === "select")?.[1]);
+    const projection = String(calls.find(([n, p]) => n === "select" && String(p).includes("plans("))?.[1]);
     expect(projection).toContain("max_team_members:max_members");
     expect(projection).not.toMatch(/[ (,]max_team_members[,)]/);
   });
