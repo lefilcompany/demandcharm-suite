@@ -1163,6 +1163,20 @@
       "when": 1798549887430,
       "tag": "0165_mcp22_create_board_once",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1798551411782,
+      "tag": "0166_mcp23_last_board_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1798551427653,
+      "tag": "0167_mcp14_board_summary_isolation",
+      "breakpoints": true
     }
   ]
 }

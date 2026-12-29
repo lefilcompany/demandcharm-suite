@@ -108,3 +108,16 @@ Equipes, quadros, demandas, solicitações, anexo e arquivo removidos pelas pró
 - Jornada de criação e duas atribuições simultâneas (MCP-09).
 - Os quatro papéis na equipe B (só administrador e solicitante).
 - Reunião com agenda conectada na aprovação.
+
+## Atualização de 29/12/2026 — correção do resumo instalada
+
+A pedido do Kelven, `docs/mcp/sql/MCP-14-isolamento-do-resumo.sql` foi instalada no banco do SoMA+ como
+`drizzle/migrations/0167_mcp14_board_summary_isolation.sql` (arquivo idêntico). Antes de instalar, a função em uso foi
+comparada com o arquivo: a única diferença era a condição retirada. Conferido no catálogo depois: `board_demand_facts`
+não contém mais `current_user`; permissões de execução inalteradas.
+
+Quem continua lendo: participante do quadro, administrador, moderador ou gestor de projetos da equipe do quadro e
+chamadas de serviço (a indexação da busca por significado usa a chave de serviço; o assistente do quadro usa a conta
+da pessoa). **Não exercitado** no banco do app com contas de duas equipes — a recusa foi provada só no banco local.
+
+Reversão: recolocar `OR (current_user IN ('postgres', 'supabase_admin'))` (não recomendado).

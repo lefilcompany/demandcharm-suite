@@ -89,3 +89,15 @@ Depois de retirar agenteA do Quadro X: saiu `X:agenteA:executor`, nada entrou; `
 - O banco aceita incluir pessoa de outra equipe pela API de dados (só o MCP e a lista da tela impedem).
 - A tela avisa a pessoa incluída, alterada ou retirada (notificação, e-mail); o MCP não avisa.
 - Homologação por jornada e servidor publicado: não repetidos.
+
+## Atualização de 29/12/2026 — função instalada
+
+A pedido do Kelven, `docs/mcp/sql/MCP-23-ultimo-administrador-do-quadro.sql` foi instalada no banco do SoMA+ como
+`drizzle/migrations/0166_mcp23_last_board_admin.sql` (arquivo idêntico). Conferido no catálogo: `mcp_change_board_member`
+existe, sem SECURITY DEFINER; `anon` não executa, `authenticated` e `service_role` executam.
+
+Com isso, rebaixar ou retirar um administrador pelo MCP deixa de responder `UNSUPPORTED` e passa pela conferência do
+último administrador. **Ainda não exercitado** no servidor publicado nem com contas reais: o critério de concorrência
+segue provado só no banco local. A tela continua gravando direto, sem essa regra.
+
+Reversão: `DROP FUNCTION public.mcp_change_board_member(uuid, uuid, public.team_role, public.team_role);`

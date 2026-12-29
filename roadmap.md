@@ -21,7 +21,7 @@
 - [x] update_board_member_role e remove_board_member gravam com a condição do papel lido; retirada nomeia quadro e pessoa e repetir responde NOT_FOUND.
 - [x] Regra nova no MCP: o quadro mantém ao menos um administrador; rebaixar/retirar administrador vai pela função mcp_change_board_member (fila por quadro).
 - [x] Banco local isolado: 50 conferências, 0 falhas (docs/mcp/MCP-23-log-local.txt), com disputas simultâneas; 21 testes novos; matriz MCP-20 798/0.
-- [ ] Decisão do Kelven: instalar docs/mcp/sql/MCP-23-ultimo-administrador-do-quadro.sql; até lá, rebaixar ou retirar um administrador pelo MCP responde UNSUPPORTED.
+- [x] Função da MCP-23 instalada em 29/12/2026 a pedido do Kelven (drizzle/migrations/0166_mcp23_last_board_admin.sql, idêntica a docs/mcp/sql/MCP-23-ultimo-administrador-do-quadro.sql); conferida no catálogo (sem SECURITY DEFINER, anon não executa). Rebaixar/retirar administrador pelo MCP ainda não exercitado no servidor publicado.
 - [ ] Decisão do Kelven: a tela não tem a regra do último administrador nem impede incluir pessoa de outra equipe pela API; levar as duas regras ao banco (gatilho) vale para todos os clientes e fica fora desta issue.
 - [ ] Aguardando publicação autorizada: as três ferramentas no servidor publicado com conta de teste (não exercitado); a tela avisa a pessoa ao incluir/alterar/retirar e o MCP ainda não.
 
@@ -31,7 +31,7 @@
 - [x] Banco local isolado: 44 conferências, 0 falhas (docs/mcp/MCP-22-log-local.txt); 25 testes novos; matriz MCP-20 798/0; repetição 61/0.
 - [x] Migração da MCP-22 instalada em 29/12/2026 a pedido do Kelven (drizzle/migrations/0165_mcp22_create_board_once.sql, idêntica a docs/mcp/sql/MCP-22-criacao-unica-de-quadro.sql); conferido no catálogo. Criação com chave e fila por nome ainda não exercitadas no servidor publicado.
 - [ ] Aguardando publicação autorizada: as três ferramentas no servidor publicado com conta de teste (não exercitado).
-- [ ] Pendência herdada: migração da MCP-14 (função de resumo aceita qualquer quadro quando chamada fora do MCP) segue não instalada.
+- [x] Pendência herdada resolvida: migração da MCP-14 instalada em 29/12/2026 (drizzle/migrations/0167_mcp14_board_summary_isolation.sql).
 
 ## MCP-21 — perfis, ingresso e limites do plano (29/12/2026)
 - [x] Conferir dependências e referência: `max_members` (MCP-15) e `p_code` (MCP-02) já estavam corrigidos; demonstrado por teste.
@@ -432,7 +432,7 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] MCP-13 com armazenamento real — excluir um anexo fictício com conta de teste pela API do armazenamento; não exercitado.
 - [ ] MCP-13 no servidor publicado — após publicação autorizada, repetir exclusão, falha e retomada com OAuth de teste; não exercitado nesta issue.
 - [x] MCP-14 — homologação por jornada com duas equipes fictícias e seis contas de teste: 144 conferências, 0 falhas; suíte da revisão com 3 controles e 7 casos passando; suspensão por rota (SOMA_MCP_SUSPENDED_TOOLS); MCP passou a recusar resumo de quadro de outra equipe. Evidências em docs/mcp/MCP-14-homologacao-do-primeiro-conjunto.md.
-- [ ] MCP-14 (banco) — aguarda o Kelven autorizar: instalar docs/mcp/sql/MCP-14-isolamento-do-resumo.sql. Até lá, uma conta conectada que conheça o ID de um quadro de outra equipe lê o resumo dele chamando a função do banco direto (fora do MCP).
+- [x] MCP-14 (banco) — instalada em 29/12/2026 a pedido do Kelven (drizzle/migrations/0167_mcp14_board_summary_isolation.sql, idêntica a docs/mcp/sql/MCP-14-isolamento-do-resumo.sql); conferido no catálogo que a condição current_user saiu da função. Recusa entre equipes com contas reais não exercitada no banco do app (provada só no banco local).
 - [ ] MCP-14 no servidor publicado — republicar, repetir as jornadas com OAuth de teste e gravar/retirar o segredo de suspensão em uma rota; não exercitado.
 - [ ] Jornada de criação — depende da migração da MCP-09; create_demand e assign_demand fora do piloto.
 - [x] MCP-15 — cliente do MCP preso aos tipos gerados do banco (0 diferenças na geração); exemplo controlado acusa 13 erros de contrato; 115 projeções conferidas no banco; corrigidas get_plan_limits, create_recurring_demand e list_services, que falhavam por coluna, campo obrigatório e filtro. 7 testes novos, 933 no total. Sem migração. Evidências em docs/mcp/MCP-15-cliente-vinculado-ao-esquema.md.

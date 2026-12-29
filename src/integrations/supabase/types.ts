@@ -7796,6 +7796,15 @@ export type Database = {
           title: string
         }[]
       }
+      mcp_change_board_member: {
+        Args: {
+          p_board_id: string
+          p_expected_role: Database["public"]["Enums"]["team_role"]
+          p_new_role?: Database["public"]["Enums"]["team_role"]
+          p_user_id: string
+        }
+        Returns: Json
+      }
       mcp_idempotent_write: {
         Args: {
           p_args: Json
