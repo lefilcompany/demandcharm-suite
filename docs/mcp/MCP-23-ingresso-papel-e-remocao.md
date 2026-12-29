@@ -50,7 +50,7 @@ Contratos em uso preservados: `member` e `deleted_id` (ID da pessoa) continuam; 
 | Projeções conferidas com o esquema | 151, nenhuma recusada |
 | Suíte da revisão | 10 de 13 (E03, E04 e E06 seguem em outras issues) |
 | Trava | 14 de 14 |
-| Build e manifesto | OK; 101 ferramentas |
+| Verificação de tipos, build e manifesto | sem erros; 101 ferramentas |
 
 O banco local copia do SoMA+ as políticas e o gatilho de `board_members`; as conferências de gestão da equipe são as versões simplificadas já usadas na MCP-22 (sem perfis de acesso).
 

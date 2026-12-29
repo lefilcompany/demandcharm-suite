@@ -20,7 +20,8 @@ export const MEMBERSHIP_TOOLS: readonly string[] = ["add_board_member", "update_
 export const MEMBER_FIELDS = "id, board_id, user_id, role, added_by, joined_at";
 export const MEMBERSHIP_RESOURCE = "o integrante do quadro";
 type Member = Pick<Row<"board_members">, "id" | "board_id" | "user_id" | "role" | "added_by" | "joined_at">;
-type Result = { content?: unknown; structuredContent?: Record<string, unknown>; isError?: boolean };
+/** Só respostas montadas pelo envelope: sucesso (`okCreated`/`okUpdated`) ou erro de negócio. */
+type Result = ReturnType<typeof err> | ReturnType<typeof okCreated>;
 
 export type MembershipState = {
   board: { id: string; name: string; team_id: string };
