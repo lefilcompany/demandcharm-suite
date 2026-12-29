@@ -1,5 +1,12 @@
 # Roadmap
 
+## MCP-24 — catálogo de serviços e limite do vínculo (29/12/2026)
+- [x] list_services resumida por padrão (view: full disponível), escopos todos / raiz / filhos declarados na resposta; união das páginas conferida por conta.
+- [x] attach_service_to_board sem incluir-ou-atualizar: omitido preserva, número altera, null remove, 0 não apaga limite existente; só serviço da equipe do quadro.
+- [x] Banco local isolado: 46 conferências, 0 falhas (docs/mcp/MCP-24-log-local.txt); 180 serviços: 161.978 → 38.250 caracteres (−76%); 19 testes novos; paginação MCP-17 103/0.
+- [ ] Aguardando publicação autorizada: as duas ferramentas no servidor publicado com conta de teste e o tamanho com o catálogo real (não exercitado).
+- [ ] Decisão do Kelven: remover o limite sem confirmação em duas chamadas (hoje basta ser administrador ou coordenador do quadro e enviar null).
+
 ## MCP-23 — ingresso, mudança de papel e remoção em quadros (29/12/2026)
 - [x] add_board_member só inclui (sem upsert): mesmo papel = já aplicado; outro papel = CONFLICT, papel preservado; só pessoas da equipe do quadro.
 - [x] update_board_member_role e remove_board_member gravam com a condição do papel lido; retirada nomeia quadro e pessoa e repetir responde NOT_FOUND.
@@ -426,7 +433,7 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] MCP-16 com conector real — após publicação autorizada, repetir sucesso, erro de negócio e erro de protocolo por um conector com OAuth de teste e registrar o que ele exibe; não exercitado.
 - [x] MCP-17 — paginação por cursor em 21 listas (limit, cursor, next_cursor, has_more, returned_count; total_count só quando confiável), ordem por campo de negócio + ID, projeção resumida em 9 listas (52% a 77% menor) e cliente antigo preservado. Banco local isolado: 103 conferências, 0 falhas, com 1.250 demandas, empates e página final exata. 41 testes novos. Sem migração. Evidências em docs/mcp/MCP-17-paginacao-estavel-e-respostas-compactas.md.
 - [ ] MCP-17 com sessão real e no servidor publicado — repetir um percurso com contas de teste (políticas por linha, ordenação de nomes acentuados) e, após publicação autorizada, com OAuth de teste, inclusive tools/list; não exercitado.
-- [ ] Projeção padrão das listas — hoje `full` (compatível); trocar para `summary` aguarda decisão do Kelven.
+- [ ] Projeção padrão das listas — `list_services` passou a `summary` na MCP-24; as outras oito seguem `full` (compatível) e a troca aguarda decisão do Kelven.
 - [x] MCP-18 (código) — idempotency_key por equipe, conta e operação em seis comandos (criar demanda, criar com subdemandas, solicitação, comentário, tempo, subtarefa), com efeito e registro na mesma transação, conflito para conteúdo diferente e retenção de 7 dias; origem AEIOU também nas criações compostas. Banco local isolado: 61 conferências, 0 falhas. Evidências em docs/mcp/MCP-18-escritas-sem-duplicidade.md.
 - [x] MCP-18 (banco) — instalada em 29/12/2026 (drizzle/migrations/0164_mcp18_idempotent_writes.sql, idêntica a docs/mcp/sql/MCP-18-*.sql). Conferida em operação desfeita: repetição devolve o mesmo ID com uma linha só, conteúdo diferente dá conflito, conta de outra equipe e visitante são recusados; nada ficou gravado.
 - [x] MCP-18 sem chave — confirmado pelo Kelven em 29/12/2026: gravar e avisar.
@@ -436,5 +443,5 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] MCP-19 (código) — validação do token explícita e mais estrita na camada HTTP, conferência de identidade em todas as ferramentas, cliente de dados só com token verificado. Ambiente isolado: 29 testes (credencial adequada 200, inválida/expirada 401, escopo insuficiente 403 com configuração de teste). Evidências em docs/mcp/MCP-19-identidade-e-limites-do-token.md.
 - [x] MCP-19 conferências com token real (29/12/2026) — conta de teste, fluxo de autorização completo, servidor publicado e código atual: 23 conferências, 0 falhas; token traz role authenticated, client_id e escopos de identidade. Roteiros locais repetidos: paginação 103/0, idempotência 61/0. Falta: token real expirado, tela de consentimento no site publicado, lista de clientes na função publicada, homologação por jornada. O servidor publicado já estava na revisão 407f7bdd.
 - [ ] MCP-19 configuração externa (responsável técnico a definir) — destinatário próprio do MCP e escopo próprio do MCP dependem do emissor; lista de clientes permitidos (SOMA_MCP_ALLOWED_CLIENTS) desligada, falta alguém informar os IDs.
-- [ ] MCP-24 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [ ] MCP-25 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 
