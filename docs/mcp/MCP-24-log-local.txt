@@ -1,0 +1,94 @@
+MCP-24 — serviços e limite do vínculo no banco local isolado · 2026-12-29T13:07:08.517Z
+conferências: 46 · falhas: 0
+obs  | equipe A: 180 serviços (12 pastas na raiz + 168 em pastas); equipe B: 20. Tamanho médio da linha no banco local: 938 caracteres (no SoMA+: 678).
+
+## 1. Tamanho do retorno com 180 serviços (caracteres do JSON da resposta)
+chamada | serviços | caracteres | em relação à referência
+referência (consulta antiga: todas as colunas, sem página) | 180 | 161.978 | —
+list_services view: "full" | 180 | 162.240 | 0% menor
+list_services (padrão agora) | 180 | 38.250 | 76% menor
+list_services limit: 50 (uma página) | 50 | 10.715 | 93% menor
+list_services parent_id: null (raiz) | 12 | 2.405 | 99% menor
+list_services parent_id: <pasta> | 14 | 3.281 | 98% menor
+ok   | a consulta de referência passa de 100 mil caracteres (o caso relatado) | 161.978
+ok   | o retorno padrão traz os 180 serviços com menos de 30% do tamanho | 161.978 → 38.250
+ok   | o padrão declara a projeção e só traz os oito campos curtos
+ok   | view: full continua disponível, com todas as colunas
+ok   | os IDs do padrão são os mesmos da referência, na mesma ordem de nome
+
+## 2. Todos, raiz e pasta
+ok   | sem parent_id: todos os serviços da equipe | 180
+ok   | parent_id: null: só a raiz (as 12 pastas), nenhum filho | 12
+ok   | cada uma das 12 pastas devolve exatamente os seus 14 filhos
+ok   | raiz + filhos de todas as pastas = todos os serviços, cada um uma vez
+obs  | comparação — o filtro da revisão de referência para pasta (IS com um ID): erro do banco (PGRST100). O filtro atual usa igualdade.
+ok   | comparação: o filtro antigo de pasta falhava
+ok   | serviço sem filhos, pasta de outra equipe e pasta inexistente: lista vazia, respostas iguais
+
+## 3. União das páginas = mesmos IDs autorizados
+conta | escopo | tamanho da página | páginas | IDs | maior página (caracteres)
+agenteA | todos | 7 | 26 | 180 | 1.907
+ok   | todos, páginas de 7: mesmos IDs, mesma ordem, nenhum repetido
+agenteA | todos | 25 | 8 | 180 | 5.762
+ok   | todos, páginas de 25: mesmos IDs, mesma ordem, nenhum repetido
+agenteA | todos | 50 | 4 | 180 | 11.092
+ok   | todos, páginas de 50: mesmos IDs, mesma ordem, nenhum repetido
+agenteA | raiz | 7 | 2 | 12 | 1.732
+ok   | raiz, páginas de 7: mesmos IDs, mesma ordem, nenhum repetido
+agenteA | raiz | 25 | 1 | 12 | 2.404
+ok   | raiz, páginas de 25: mesmos IDs, mesma ordem, nenhum repetido
+agenteA | raiz | 50 | 1 | 12 | 2.404
+ok   | raiz, páginas de 50: mesmos IDs, mesma ordem, nenhum repetido
+agenteA | pasta 03 | 7 | 2 | 14 | 1.998
+ok   | pasta 03, páginas de 7: mesmos IDs, mesma ordem, nenhum repetido
+agenteA | pasta 03 | 25 | 1 | 14 | 3.280
+ok   | pasta 03, páginas de 25: mesmos IDs, mesma ordem, nenhum repetido
+agenteA | pasta 03 | 50 | 1 | 14 | 3.280
+ok   | pasta 03, páginas de 50: mesmos IDs, mesma ordem, nenhum repetido
+conta | papel | serviços da equipe A (união das páginas de 25) | serviços da equipe B
+adminA | administrador do quadro | 180 | 0
+ok   | adminA: a união das páginas é exatamente o que as políticas da conta autorizam
+solicitanteA | solicitante | 180 | 0
+ok   | solicitanteA: a união das páginas é exatamente o que as políticas da conta autorizam
+foraA | da equipe, fora do quadro | 180 | 0
+ok   | foraA: a união das páginas é exatamente o que as políticas da conta autorizam
+moderadorEquipeA | moderador da equipe | 180 | 0
+ok   | moderadorEquipeA: a união das páginas é exatamente o que as políticas da conta autorizam
+adminB | administrador de outra equipe | 0 | 20
+ok   | adminB: a união das páginas é exatamente o que as políticas da conta autorizam
+agenteB | agente de outra equipe | 0 | 20
+ok   | agenteB: a união das páginas é exatamente o que as políticas da conta autorizam
+ok   | cursor da raiz usado na lista completa é recusado
+
+## 4. attach_service_to_board: omissão, alteração e remoção explícita do limite
+obs  | estado inicial: S13=12 (S13 com limite de 12 por mês)
+obs  | comparação — gravação antiga ao reassociar sem monthly_limit (limite nulo): o banco recusa (23502): a chamada falhava. Limite depois: 12.
+obs  | comparação — a mesma gravação com o valor "vazio" que o banco aceita (0): limite passou a 0 — é assim que um campo omitido zera o limite.
+ok   | comparação: incluir-ou-atualizar com valor vazio apaga o limite em silêncio
+ok   | teste 1 — reassociar SEM monthly_limit preserva o valor anterior | S13=12 → S13=12
+ok   | teste 2 — um valor informado altera o limite | → S13=20
+ok   | 0 não apaga um limite existente: recusa com orientação
+ok   | teste 3 — só a remoção explícita (null) limpa o limite | → S13=0
+ok   | repetir a remoção: estado já aplicado, sem gravação
+ok   | vínculo novo sem monthly_limit: criado sem limite (padrão do banco); os outros vínculos não mudam | S13=0 → S13=0, S14=0
+ok   | vínculo novo com valor: criado com o valor; a resposta nomeia quadro e serviço
+ok   | primeiro vínculo de um quadro avisa a restrição que passa a valer
+conta que pede | papel no quadro X | remover o limite (null) | alterar (20) | limite depois
+adminA | administrador do quadro | OK | OK | 0 / 20
+ok   | adminA: OK
+coordA | coordenador do quadro | OK | OK | 0 / 20
+ok   | coordA: OK
+agenteA | agente | PERMISSION_DENIED | PERMISSION_DENIED | 12 / 12
+ok   | agenteA: PERMISSION_DENIED
+solicitanteA | solicitante | PERMISSION_DENIED | PERMISSION_DENIED | 12 / 12
+ok   | solicitanteA: PERMISSION_DENIED
+moderadorEquipeA | fora do quadro; moderador da equipe | NOT_FOUND | NOT_FOUND | 12 / 12
+ok   | moderadorEquipeA: NOT_FOUND
+foraA | da equipe, fora do quadro | NOT_FOUND | NOT_FOUND | 12 / 12
+ok   | foraA: NOT_FOUND
+adminB | administrador de outra equipe | NOT_FOUND | NOT_FOUND | 12 / 12
+ok   | adminB: NOT_FOUND
+obs  | O moderador da equipe passa pela regra do MCP, mas as políticas de board_services só deixam gravar administrador ou coordenador do quadro: nenhuma linha é afetada e a resposta é a mesma de vínculo inexistente.
+ok   | serviço de outra equipe não é vinculado; mesma recusa de serviço inexistente
+ok   | 20 vínculos simultâneos do mesmo serviço: sempre um vínculo só, com o valor da resposta que confirmou por último | 20/20
+ok   | 20 disputas alterar × remover a partir do mesmo valor: uma grava, a outra recebe conflito sem sobrescrever | {"CONFLICT+OK":20}

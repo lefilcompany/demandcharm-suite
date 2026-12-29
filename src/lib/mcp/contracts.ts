@@ -184,7 +184,13 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   }),
   list_board_statuses: listOf("statuses"),
   list_board_services: pageOf("services"),
-  attach_service_to_board: created({ attachment: row }),
+  attach_service_to_board: created({
+    attachment: record, effect, already_attached: bool,
+    limit_change: z.enum(["created", "kept", "changed", "removed"]).describe("What happened to the monthly limit in this call."),
+    previous_monthly_limit: num.int().nullable().describe("Limit before this call; null when the link was created now."),
+    unlimited: bool.describe("true when the link has no monthly limit (stored as 0)."),
+    board: record, service: record,
+  }),
 
   // ---- demandas
   list_demands: pageOf("demands"),
@@ -234,7 +240,7 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   log_time_entry: created({ entry: row, idempotency }),
 
   // ---- serviços
-  list_services: pageOf("services"),
+  list_services: pageOf("services", { view: z.enum(["summary", "full"]), scope: z.enum(["all", "root", "children"]).describe("all = every service; root = parent_id null; children = direct children of the given folder.") }),
   get_service: read({ service: record }),
   create_service: unavailable(),
   update_service: unavailable(),

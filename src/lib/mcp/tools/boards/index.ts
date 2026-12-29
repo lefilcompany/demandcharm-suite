@@ -1,7 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { openPage, zPage } from "../../_shared/pagination";
 import { z } from "zod";
-import { sb, type Db, type Enum } from "../../_shared/supabase";
+import { sb, type Db, type Enum, type Insert } from "../../_shared/supabase";
 import { NO_KEY_WARNING, idempotentWrite, unprotected, zIdempotencyKey } from "../../_shared/idempotency";
 import { jsonObject } from "../../_shared/json";
 import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
@@ -471,18 +471,83 @@ export const listBoardServicesTool = defineTool({
   },
 });
 
+const LINK_FIELDS = "id, board_id, service_id, monthly_limit, created_at";
+const refused = (out: ReturnType<typeof err>) => ({ ...out, structuredContent: { ...out.structuredContent, effect: "none" as const } });
+/** No SoMA+ o limite mensal 0 significa "sem limite". */
+const describeLimit = (n: number) => (n > 0 ? `${n} por mês` : "sem limite");
+
 export const attachServiceToBoardTool = defineTool({
   name: "attach_service_to_board",
   title: "Attach service to board",
-  description: "Authorize a service on a board, optionally with a monthly limit.",
-  inputSchema: { board_id: zUuid, service_id: zUuid, monthly_limit: z.number().int().min(0).nullable().optional() },
+  description: "Authorize a service of the board's team on a board, or change the monthly limit of a service already attached. `monthly_limit`: OMIT it to leave the limit untouched (a new link starts without limit; an existing link keeps its value); send a positive integer to set or change it; send null to explicitly REMOVE the limit (unlimited). 0 is stored as 'no limit' in SoMA+, so 0 is refused when it would erase an existing limit — send null for that. The answer returns `limit_change` (created | kept | changed | removed) and `previous_monthly_limit`. Note: once a board has at least one attached service, only attached services can be used in new demands of that board.",
+  inputSchema: {
+    board_id: zUuid, service_id: zUuid,
+    monthly_limit: z.number().int().min(0).max(100000).nullable().optional()
+      .describe("Omit = keep the current limit (or no limit on a new link); positive integer = demands per month; null = explicitly remove the limit."),
+  },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, service_id, monthly_limit }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("board_services")
-      .upsert({ board_id, service_id, monthly_limit: monthly_limit ?? null }, { onConflict: "board_id,service_id" })
-      .select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okCreated({ attachment: data });
+    const client = sb(ctx);
+    const board = await client.from("boards").select("id, name, team_id").eq("id", board_id).maybeSingle();
+    if (board.error) return fromPgError(board.error);
+    if (!board.data) return noEffect("o quadro");
+    // Serviço de outra equipe e serviço inexistente recebem a mesma recusa.
+    const service = await client.from("services").select("id, name, is_folder, is_active").eq("id", service_id).eq("team_id", board.data.team_id).maybeSingle();
+    if (service.error) return fromPgError(service.error);
+    if (!service.data) return noEffect("o serviço, no catálogo da equipe deste quadro,");
+
+    const describe = { board: { id: board.data.id, name: board.data.name }, service: { id: service.data.id, name: service.data.name } };
+    const open_url = urls.board(board_id);
+    // Omitido = não mexer; null = remoção explícita; número = valor pedido.
+    const intent: "omitted" | "remove" | "set" = monthly_limit === undefined ? "omitted" : monthly_limit === null ? "remove" : "set";
+    const wanted = intent === "set" ? (monthly_limit as number) : 0;
+    const answer = (attachment: { monthly_limit: number }, previous: number | null, change: "created" | "kept" | "changed" | "removed", effect: "confirmed" | "already_applied", warnings: string[] = []) =>
+      okCreated({ attachment, effect, already_attached: previous !== null, limit_change: change, previous_monthly_limit: previous, unlimited: attachment.monthly_limit === 0, ...describe }, { open_url, warnings });
+
+    const readLinks = () => client.from("board_services").select(LINK_FIELDS).eq("board_id", board_id);
+    const links = await readLinks();
+    if (links.error) return fromPgError(links.error);
+    let current = (links.data ?? []).find((l) => l.service_id === service_id) ?? null;
+
+    if (!current) {
+      const first = (links.data ?? []).length === 0;
+      // Vínculo novo: sem valor informado, a coluna fica com o padrão do banco (sem limite).
+      const row: Insert<"board_services"> = intent === "set" ? { board_id, service_id, monthly_limit: wanted } : { board_id, service_id };
+      const created = await client.from("board_services").insert(row).select(LINK_FIELDS).maybeSingle();
+      if (!created.error) {
+        if (!created.data) return noEffect("o vínculo do serviço com o quadro");
+        return answer(created.data, null, "created", "confirmed", first
+          ? ["Este é o primeiro serviço vinculado ao quadro: a partir de agora só serviços vinculados podem ser usados em novas demandas dele."] : []);
+      }
+      if (created.error.code !== "23505") return fromPgError(created.error);
+      // Outra chamada vinculou antes: segue como vínculo existente, sem sobrescrever.
+      const again = await readLinks();
+      if (again.error) return fromPgError(again.error);
+      current = (again.data ?? []).find((l) => l.service_id === service_id) ?? null;
+      if (!current) return noEffect("o vínculo do serviço com o quadro");
+    }
+
+    const previous = current.monthly_limit;
+    if (intent === "omitted") return answer(current, previous, "kept", "already_applied");
+    if (wanted === previous) return answer(current, previous, "kept", "already_applied");
+    if (intent === "set" && wanted === 0) {
+      return refused(err("VALIDATION", `Este serviço tem limite de ${describeLimit(previous)} neste quadro e 0 significa "sem limite". Nada foi alterado.`, {
+        recovery: ["Para remover o limite, enviar monthly_limit: null", "Para manter o limite, omitir monthly_limit"],
+      }));
+    }
+    // Só grava se o limite ainda for o lido: uma alteração que chegou antes não é sobrescrita.
+    const changed = await client.from("board_services").update({ monthly_limit: wanted })
+      .eq("id", current.id).eq("monthly_limit", previous).select(LINK_FIELDS).maybeSingle();
+    if (changed.error) return fromPgError(changed.error);
+    if (!changed.data) {
+      const now = await client.from("board_services").select("monthly_limit").eq("id", current.id).maybeSingle();
+      if (now.error) return fromPgError(now.error);
+      if (now.data?.monthly_limit === previous) return noEffect("o vínculo do serviço com o quadro");
+      return refused(err("CONFLICT", "O limite deste serviço no quadro mudou depois da leitura (outra alteração chegou antes). Nada foi alterado.", {
+        recovery: ["Consultar list_board_services e decidir de novo com o valor atual"],
+      }));
+    }
+    return answer(changed.data, previous, intent === "remove" ? "removed" : "changed", "confirmed");
   },
 });

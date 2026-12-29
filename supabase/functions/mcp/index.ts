@@ -983,7 +983,7 @@ var createBoardTool = defineTool3({
     const warnings = [];
     let boardId = null;
     let idempotency2 = unprotected();
-    let refused = null;
+    let refused2 = null;
     const w = await idempotentWrite(client, { teamId: team_id, operation: "create_board", args: { name, description: description ?? null }, key: idempotency_key, input });
     if (!("error" in w)) {
       const created2 = jsonObject(w.result.board);
@@ -991,25 +991,25 @@ var createBoardTool = defineTool3({
       idempotency2 = w.idempotency;
       if (!idempotency_key) warnings.push(NO_KEY_WARNING);
     } else if (isDuplicateName(w.pg)) {
-      refused = w.pg ?? null;
+      refused2 = w.pg ?? null;
     } else if (sc(w.error).domain_code !== "UNSUPPORTED" || idempotency_key) {
       return w.error;
     } else {
       const r = await client.rpc("create_board_with_services", { p_team_id: team_id, p_name: name, ...description ? { p_description: description } : {} });
       if (r.error) {
         if (!isDuplicateName(r.error)) return fromPgError(r.error);
-        refused = r.error;
+        refused2 = r.error;
       } else {
         boardId = r.data?.id ?? null;
         warnings.push(NO_KEY_WARNING, SERIAL_ONLY_WARNING);
       }
     }
     let existed = false;
-    if (refused) {
+    if (refused2) {
       const boards = await client.from("boards").select("id, name").eq("team_id", team_id).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1e3);
       if (boards.error) return fromPgError(boards.error);
       const found = (boards.data ?? []).find((b) => sameName(b.name, name));
-      if (!found) return fromPgError(refused);
+      if (!found) return fromPgError(refused2);
       boardId = found.id;
       existed = true;
       warnings.push("J\xE1 existia um quadro com este nome nesta equipe: nada foi criado e o quadro existente foi devolvido sem altera\xE7\xE3o.");
@@ -1282,18 +1282,71 @@ var listBoardServicesTool = defineTool3({
     return page.close("services", data ?? [], { total: count });
   }
 });
+var LINK_FIELDS = "id, board_id, service_id, monthly_limit, created_at";
+var refused = (out) => ({ ...out, structuredContent: { ...out.structuredContent, effect: "none" } });
+var describeLimit = (n) => n > 0 ? `${n} por m\xEAs` : "sem limite";
 var attachServiceToBoardTool = defineTool3({
   name: "attach_service_to_board",
   title: "Attach service to board",
-  description: "Authorize a service on a board, optionally with a monthly limit.",
-  inputSchema: { board_id: zUuid, service_id: zUuid, monthly_limit: z6.number().int().min(0).nullable().optional() },
+  description: "Authorize a service of the board's team on a board, or change the monthly limit of a service already attached. `monthly_limit`: OMIT it to leave the limit untouched (a new link starts without limit; an existing link keeps its value); send a positive integer to set or change it; send null to explicitly REMOVE the limit (unlimited). 0 is stored as 'no limit' in SoMA+, so 0 is refused when it would erase an existing limit \u2014 send null for that. The answer returns `limit_change` (created | kept | changed | removed) and `previous_monthly_limit`. Note: once a board has at least one attached service, only attached services can be used in new demands of that board.",
+  inputSchema: {
+    board_id: zUuid,
+    service_id: zUuid,
+    monthly_limit: z6.number().int().min(0).max(1e5).nullable().optional().describe("Omit = keep the current limit (or no limit on a new link); positive integer = demands per month; null = explicitly remove the limit.")
+  },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, service_id, monthly_limit }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("board_services").upsert({ board_id, service_id, monthly_limit: monthly_limit ?? null }, { onConflict: "board_id,service_id" }).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okCreated({ attachment: data });
+    const client = sb(ctx);
+    const board = await client.from("boards").select("id, name, team_id").eq("id", board_id).maybeSingle();
+    if (board.error) return fromPgError(board.error);
+    if (!board.data) return noEffect("o quadro");
+    const service = await client.from("services").select("id, name, is_folder, is_active").eq("id", service_id).eq("team_id", board.data.team_id).maybeSingle();
+    if (service.error) return fromPgError(service.error);
+    if (!service.data) return noEffect("o servi\xE7o, no cat\xE1logo da equipe deste quadro,");
+    const describe = { board: { id: board.data.id, name: board.data.name }, service: { id: service.data.id, name: service.data.name } };
+    const open_url = urls.board(board_id);
+    const intent = monthly_limit === void 0 ? "omitted" : monthly_limit === null ? "remove" : "set";
+    const wanted = intent === "set" ? monthly_limit : 0;
+    const answer = (attachment, previous2, change, effect2, warnings = []) => okCreated({ attachment, effect: effect2, already_attached: previous2 !== null, limit_change: change, previous_monthly_limit: previous2, unlimited: attachment.monthly_limit === 0, ...describe }, { open_url, warnings });
+    const readLinks = () => client.from("board_services").select(LINK_FIELDS).eq("board_id", board_id);
+    const links = await readLinks();
+    if (links.error) return fromPgError(links.error);
+    let current = (links.data ?? []).find((l) => l.service_id === service_id) ?? null;
+    if (!current) {
+      const first = (links.data ?? []).length === 0;
+      const row2 = intent === "set" ? { board_id, service_id, monthly_limit: wanted } : { board_id, service_id };
+      const created2 = await client.from("board_services").insert(row2).select(LINK_FIELDS).maybeSingle();
+      if (!created2.error) {
+        if (!created2.data) return noEffect("o v\xEDnculo do servi\xE7o com o quadro");
+        return answer(created2.data, null, "created", "confirmed", first ? ["Este \xE9 o primeiro servi\xE7o vinculado ao quadro: a partir de agora s\xF3 servi\xE7os vinculados podem ser usados em novas demandas dele."] : []);
+      }
+      if (created2.error.code !== "23505") return fromPgError(created2.error);
+      const again = await readLinks();
+      if (again.error) return fromPgError(again.error);
+      current = (again.data ?? []).find((l) => l.service_id === service_id) ?? null;
+      if (!current) return noEffect("o v\xEDnculo do servi\xE7o com o quadro");
+    }
+    const previous = current.monthly_limit;
+    if (intent === "omitted") return answer(current, previous, "kept", "already_applied");
+    if (wanted === previous) return answer(current, previous, "kept", "already_applied");
+    if (intent === "set" && wanted === 0) {
+      return refused(err("VALIDATION", `Este servi\xE7o tem limite de ${describeLimit(previous)} neste quadro e 0 significa "sem limite". Nada foi alterado.`, {
+        recovery: ["Para remover o limite, enviar monthly_limit: null", "Para manter o limite, omitir monthly_limit"]
+      }));
+    }
+    const changed = await client.from("board_services").update({ monthly_limit: wanted }).eq("id", current.id).eq("monthly_limit", previous).select(LINK_FIELDS).maybeSingle();
+    if (changed.error) return fromPgError(changed.error);
+    if (!changed.data) {
+      const now = await client.from("board_services").select("monthly_limit").eq("id", current.id).maybeSingle();
+      if (now.error) return fromPgError(now.error);
+      if (now.data?.monthly_limit === previous) return noEffect("o v\xEDnculo do servi\xE7o com o quadro");
+      return refused(err("CONFLICT", "O limite deste servi\xE7o no quadro mudou depois da leitura (outra altera\xE7\xE3o chegou antes). Nada foi alterado.", {
+        recovery: ["Consultar list_board_services e decidir de novo com o valor atual"]
+      }));
+    }
+    return answer(changed.data, previous, intent === "remove" ? "removed" : "changed", "confirmed");
   }
 });
 
@@ -2439,11 +2492,17 @@ var logTimeEntryTool = defineTool8({
 // src/lib/mcp/tools/services/index.ts
 import { defineTool as defineTool9 } from "npm:@lovable.dev/mcp-js@0.22.2";
 import { z as z11 } from "npm:zod@^3.25.76";
+var SERVICE_SUMMARY_FIELDS = "id, name, parent_id, is_folder, is_active, estimated_hours, price_cents, sort_order";
 var listServicesTool = defineTool9({
   name: "list_services",
   title: "List services",
-  description: "List services registered by a team (catalog of deliverables), by name. Use view: 'summary' for compact rows and get_service for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
-  inputSchema: { team_id: zUuid, parent_id: zUuid.nullable().optional(), ...zPage(), view: zView },
+  description: "List the services of a team (catalog of deliverables), by name. Three scopes: omit `parent_id` for every service; `parent_id: null` for the root level only (folders and services without a parent); `parent_id: <folder id>` for the direct children of that folder. Rows are compact by default (id, name, parent_id, is_folder, is_active, estimated_hours, price_cents, sort_order); send view: 'full' for every column or use get_service for one service. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: {
+    team_id: zUuid,
+    parent_id: zUuid.nullable().optional().describe("Omit = all services; null = root level only; folder id = direct children of that folder."),
+    ...zPage(),
+    view: z11.enum(["summary", "full"]).optional().describe("summary (default for this list) = compact rows; full = every column.")
+  },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ team_id, parent_id, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx);
@@ -2458,11 +2517,16 @@ var listServicesTool = defineTool9({
     });
     if ("error" in opened) return opened.error;
     const { page } = opened;
-    let q = sb(ctx).from("services").select("*", { count: page.countMode }).eq("team_id", team_id);
-    if (parent_id !== void 0) q = parent_id === null ? q.is("parent_id", null) : q.eq("parent_id", parent_id);
+    const full = view === "full";
+    const scope = parent_id === void 0 ? "all" : parent_id === null ? "root" : "children";
+    const client = sb(ctx);
+    const base2 = full ? client.from("services").select("*", { count: page.countMode }) : client.from("services").select(SERVICE_SUMMARY_FIELDS, { count: page.countMode });
+    let q = base2.eq("team_id", team_id);
+    if (scope === "root") q = q.is("parent_id", null);
+    if (scope === "children") q = q.eq("parent_id", parent_id);
     const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return page.close("services", data ?? [], { map: (row2) => project(row2, view, ["id", "name", "parent_id", "is_folder", "is_active", "estimated_hours", "price_cents", "sort_order"]), total: count });
+    return page.close("services", data ?? [], { total: count, payload: { view: full ? "full" : "summary", scope } });
   }
 });
 var getServiceTool = defineTool9({
@@ -4585,7 +4649,16 @@ var OUTPUT_CONTRACTS = {
   }),
   list_board_statuses: listOf("statuses"),
   list_board_services: pageOf("services"),
-  attach_service_to_board: created({ attachment: row }),
+  attach_service_to_board: created({
+    attachment: record,
+    effect,
+    already_attached: bool,
+    limit_change: z21.enum(["created", "kept", "changed", "removed"]).describe("What happened to the monthly limit in this call."),
+    previous_monthly_limit: num2.int().nullable().describe("Limit before this call; null when the link was created now."),
+    unlimited: bool.describe("true when the link has no monthly limit (stored as 0)."),
+    board: record,
+    service: record
+  }),
   // ---- demandas
   list_demands: pageOf("demands"),
   search_demands: pageOf("demands"),
@@ -4638,7 +4711,7 @@ var OUTPUT_CONTRACTS = {
   list_time_entries: pageOf("entries"),
   log_time_entry: created({ entry: row, idempotency }),
   // ---- serviços
-  list_services: pageOf("services"),
+  list_services: pageOf("services", { view: z21.enum(["summary", "full"]), scope: z21.enum(["all", "root", "children"]).describe("all = every service; root = parent_id null; children = direct children of the given folder.") }),
   get_service: read({ service: record }),
   create_service: unavailable(),
   update_service: unavailable(),
@@ -4858,7 +4931,7 @@ var PERMISSIONS = {
   remove_board_member: { kind: "admin", scope: "board", roles: `${MANAGERS}; retirar um administrador exige administrador do quadro ou gest\xE3o da equipe; nunca a si mesmo; o quadro mant\xE9m ao menos um administrador`, mcp: "member_remove", locate: "board_member", db: "board_members (exclus\xE3o): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board; retirar administrador s\xF3 pela fun\xE7\xE3o mcp_change_board_member", confirm: true, hints: h(true, true) },
   list_board_statuses: read2("board"),
   list_board_services: read2("board"),
-  attach_service_to_board: { kind: "admin", scope: "board", roles: MANAGERS, mcp: "board_manage", locate: "board", db: "board_services: is_board_admin_or_moderator", hints: h(true, true) },
+  attach_service_to_board: { kind: "admin", scope: "board", roles: MANAGERS, mcp: "board_manage", locate: "board", db: "board_services (inser\xE7\xE3o/altera\xE7\xE3o): is_board_admin_or_moderator; limite 0 = sem limite; gest\xE3o da equipe fora do quadro n\xE3o grava", hints: h(true, true) },
   // ── demandas ──
   list_demands: read2("board", { userContent: true }),
   search_demands: read2("team", { userContent: true }),

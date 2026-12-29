@@ -4803,7 +4803,7 @@
       {
         "name": "attach_service_to_board",
         "title": "Attach service to board",
-        "description": "Authorize a service on a board, optionally with a monthly limit.",
+        "description": "Authorize a service of the board's team on a board, or change the monthly limit of a service already attached. `monthly_limit`: OMIT it to leave the limit untouched (a new link starts without limit; an existing link keeps its value); send a positive integer to set or change it; send null to explicitly REMOVE the limit (unlimited). 0 is stored as 'no limit' in SoMA+, so 0 is refused when it would erase an existing limit — send null for that. The answer returns `limit_change` (created | kept | changed | removed) and `previous_monthly_limit`. Note: once a board has at least one attached service, only attached services can be used in new demands of that board.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -4824,12 +4824,14 @@
               "anyOf": [
                 {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "maximum": 100000
                 },
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Omit = keep the current limit (or no limit on a new link); positive integer = demands per month; null = explicitly remove the limit."
             }
           },
           "required": [
@@ -4899,16 +4901,73 @@
               "description": "Presente no sucesso."
             },
             "attachment": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Presente no sucesso."
+            },
+            "effect": {
               "anyOf": [
                 {
-                  "type": "object",
-                  "properties": {},
-                  "additionalProperties": true
+                  "type": "string",
+                  "enum": [
+                    "confirmed",
+                    "already_applied"
+                  ]
+                },
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "partial",
+                        "unverified"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "description": "Sucesso e erro."
+            },
+            "already_attached": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "limit_change": {
+              "type": "string",
+              "enum": [
+                "created",
+                "kept",
+                "changed",
+                "removed"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "previous_monthly_limit": {
+              "anyOf": [
+                {
+                  "type": "integer"
                 },
                 {
                   "type": "null"
                 }
               ],
+              "description": "Presente no sucesso."
+            },
+            "unlimited": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "board": {
+              "$ref": "#/properties/attachment",
+              "description": "Presente no sucesso."
+            },
+            "service": {
+              "$ref": "#/properties/attachment",
               "description": "Presente no sucesso."
             },
             "error_code": {
@@ -4982,21 +5041,12 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "retryable": {
-              "type": "boolean",
+              "$ref": "#/properties/already_attached",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "request_id": {
               "type": "string",
               "minLength": 1,
-              "description": "Presente no erro de negócio (isError: true)."
-            },
-            "effect": {
-              "type": "string",
-              "enum": [
-                "none",
-                "partial",
-                "unverified"
-              ],
               "description": "Presente no erro de negócio (isError: true)."
             },
             "attachment_id": {
@@ -5008,15 +5058,15 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "steps": {
-              "$ref": "#/properties/attachment/anyOf/0",
+              "$ref": "#/properties/attachment",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "resume": {
-              "$ref": "#/properties/attachment/anyOf/0",
+              "$ref": "#/properties/attachment",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "confirmation": {
-              "$ref": "#/properties/attachment/anyOf/0",
+              "$ref": "#/properties/attachment",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "board_access": {
@@ -13274,7 +13324,7 @@
       {
         "name": "list_services",
         "title": "List services",
-        "description": "List services registered by a team (catalog of deliverables), by name. Use view: 'summary' for compact rows and get_service for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+        "description": "List the services of a team (catalog of deliverables), by name. Three scopes: omit `parent_id` for every service; `parent_id: null` for the root level only (folders and services without a parent); `parent_id: <folder id>` for the direct children of that folder. Rows are compact by default (id, name, parent_id, is_folder, is_active, estimated_hours, price_cents, sort_order); send view: 'full' for every column or use get_service for one service. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -13295,7 +13345,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "Omit = all services; null = root level only; folder id = direct children of that folder."
             },
             "limit": {
               "type": "integer",
@@ -13319,7 +13370,7 @@
                 "summary",
                 "full"
               ],
-              "description": "summary = compact rows (ids, names, dates, state); full = every column, as before. Default: full during the transition."
+              "description": "summary (default for this list) = compact rows; full = every column."
             }
           },
           "required": [
@@ -13412,6 +13463,23 @@
             "total_count": {
               "type": "integer",
               "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "view": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "scope": {
+              "type": "string",
+              "enum": [
+                "all",
+                "root",
+                "children"
+              ],
               "description": "Presente no sucesso."
             },
             "success": {

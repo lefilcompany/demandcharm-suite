@@ -1,16 +1,25 @@
 import { defineTool } from "@lovable.dev/mcp-js";
-import { openPage, project, zPage, zView } from "../../_shared/pagination";
+import { openPage, zPage } from "../../_shared/pagination";
 import { z } from "zod";
 import { sb } from "../../_shared/supabase";
 import { ok, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { urls } from "../../_shared/urls";
 import { zUuid } from "../../_shared/zod-common";
 
+/** Campos para escolher um serviço. O detalhe (descrição, horas mín./máx., chave de catálogo) vem de get_service ou de view: "full". */
+export const SERVICE_SUMMARY_FIELDS = "id, name, parent_id, is_folder, is_active, estimated_hours, price_cents, sort_order";
+type ServiceScope = "all" | "root" | "children";
+
 export const listServicesTool = defineTool({
   name: "list_services",
   title: "List services",
-  description: "List services registered by a team (catalog of deliverables), by name. Use view: 'summary' for compact rows and get_service for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
-  inputSchema: { team_id: zUuid, parent_id: zUuid.nullable().optional(), ...zPage(), view: zView },
+  description: "List the services of a team (catalog of deliverables), by name. Three scopes: omit `parent_id` for every service; `parent_id: null` for the root level only (folders and services without a parent); `parent_id: <folder id>` for the direct children of that folder. Rows are compact by default (id, name, parent_id, is_folder, is_active, estimated_hours, price_cents, sort_order); send view: 'full' for every column or use get_service for one service. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: {
+    team_id: zUuid,
+    parent_id: zUuid.nullable().optional().describe("Omit = all services; null = root level only; folder id = direct children of that folder."),
+    ...zPage(),
+    view: z.enum(["summary", "full"]).optional().describe("summary (default for this list) = compact rows; full = every column."),
+  },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ team_id, parent_id, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
@@ -20,12 +29,20 @@ export const listServicesTool = defineTool({
     });
     if ("error" in opened) return opened.error;
     const { page } = opened;
-    let q = sb(ctx).from("services").select("*", { count: page.countMode }).eq("team_id", team_id);
-    // `is` só aceita nulo: um ID informado é comparado por igualdade.
-    if (parent_id !== undefined) q = parent_id === null ? q.is("parent_id", null) : q.eq("parent_id", parent_id);
+    const full = view === "full";
+    const scope: ServiceScope = parent_id === undefined ? "all" : parent_id === null ? "root" : "children";
+    const client = sb(ctx);
+    // A projeção curta é pedida ao banco: as colunas longas nem saem de lá.
+    const base = full
+      ? client.from("services").select("*", { count: page.countMode })
+      : client.from("services").select(SERVICE_SUMMARY_FIELDS, { count: page.countMode });
+    let q = base.eq("team_id", team_id);
+    // Raiz: parent_id nulo (`is`). Pasta: igualdade de ID (`eq`) — `is` só aceita nulo.
+    if (scope === "root") q = q.is("parent_id", null);
+    if (scope === "children") q = q.eq("parent_id", parent_id as string);
     const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return page.close("services", data ?? [], { map: (row) => project(row, view, ["id", "name", "parent_id", "is_folder", "is_active", "estimated_hours", "price_cents", "sort_order"]), total: count });
+    return page.close("services", data ?? [], { total: count, payload: { view: full ? "full" : "summary", scope } });
   },
 });
 

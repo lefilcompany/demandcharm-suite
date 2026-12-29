@@ -24,7 +24,7 @@
 | remove_board_member | admin/board | member_remove | administrador ou coordenador do quadro; administrador ou moderador da equipe; retirar um administrador exige administrador do quadro ou gestão da equipe; nunca a si mesmo; o quadro mantém ao menos um administrador (MCP-23) | board_members (exclusão): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board; retirar administrador só pela função mcp_change_board_member | sim | sim/sim/não |
 | list_board_statuses | read/board | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
 | list_board_services | read/board | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
-| attach_service_to_board | admin/board | board_manage | administrador ou coordenador do quadro; administrador ou moderador da equipe | board_services: is_board_admin_or_moderator | não | sim/sim/não |
+| attach_service_to_board | admin/board | board_manage | administrador ou coordenador do quadro; administrador ou moderador da equipe | board_services (inserção/alteração): is_board_admin_or_moderator; limite 0 = sem limite; gestão da equipe fora do quadro não grava (MCP-24) | não | sim/sim/não |
 | list_demands | read/board | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
 | search_demands | read/team | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
 | get_demand | read/board | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |

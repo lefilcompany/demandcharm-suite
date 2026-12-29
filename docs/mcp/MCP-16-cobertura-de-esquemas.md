@@ -32,7 +32,7 @@
 | remove_board_member | exclusão | success, operation, deleted_id, effect, membership_id, removed_role, scope, board, person | 1 |
 | list_board_statuses | lista | statuses, count | 1 |
 | list_board_services | lista | services, count | 1 |
-| attach_service_to_board | criação | success, operation, attachment | 1 |
+| attach_service_to_board | criação | success, operation, attachment, effect, already_attached, limit_change, previous_monthly_limit, unlimited, board, service | 1 |
 | list_demands | lista | demands, count | 1 |
 | search_demands | lista | demands, count | 1 |
 | get_demand | leitura | demand, assignees | 1 |
@@ -66,7 +66,7 @@
 | get_active_timer | leitura | timer | 1 |
 | list_time_entries | lista | entries, count | 1 |
 | log_time_entry | criação | success, operation, entry | 1 |
-| list_services | lista | services, count | 1 |
+| list_services | página | services, count, view, scope (+ paginação) | 1 |
 | get_service | leitura | service | 1 |
 | create_service | indisponível | — | 0 |
 | update_service | indisponível | — | 0 |

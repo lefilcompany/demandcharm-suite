@@ -92,7 +92,7 @@ export const PERMISSIONS: Readonly<Record<string, Permission>> = {
   remove_board_member: { kind: "admin", scope: "board", roles: `${MANAGERS}; retirar um administrador exige administrador do quadro ou gestão da equipe; nunca a si mesmo; o quadro mantém ao menos um administrador`, mcp: "member_remove", locate: "board_member", db: "board_members (exclusão): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board; retirar administrador só pela função mcp_change_board_member", confirm: true, hints: h(true, true) },
   list_board_statuses: read("board"),
   list_board_services: read("board"),
-  attach_service_to_board: { kind: "admin", scope: "board", roles: MANAGERS, mcp: "board_manage", locate: "board", db: "board_services: is_board_admin_or_moderator", hints: h(true, true) },
+  attach_service_to_board: { kind: "admin", scope: "board", roles: MANAGERS, mcp: "board_manage", locate: "board", db: "board_services (inserção/alteração): is_board_admin_or_moderator; limite 0 = sem limite; gestão da equipe fora do quadro não grava", hints: h(true, true) },
 
   // ── demandas ──
   list_demands: read("board", { userContent: true }),

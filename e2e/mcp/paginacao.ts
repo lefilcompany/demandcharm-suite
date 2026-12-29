@@ -272,7 +272,8 @@ section("7. Tamanho da resposta em bytes (primeira página, tamanho padrão)");
     ["list_templates", { team_id: TEAM }, "templates"], ["list_recurring_demands", { team_id: TEAM }, "recurring"],
     ["list_projects", { team_id: TEAM }, "projects"], ["list_services", { team_id: TEAM }, "services"], ["list_comments", { demand_id: DEMAND }, "comments"],
   ] as Array<[string, Record<string, unknown>, string]>) {
-    const full = sc(await call(tool, args)); const compact = sc(await call(tool, { ...args, view: "summary" }));
+    // MCP-24: a completa é pedida por nome — list_services passou a ser resumida por padrão.
+    const full = sc(await call(tool, { ...args, view: "full" })); const compact = sc(await call(tool, { ...args, view: "summary" }));
     const before = Object.fromEntries(Object.entries(full).filter(([k]) => !PAGING.includes(k)));
     const a = size(before), b = size(full), c = size(compact);
     check(`${tool} | ${full[key].length} linhas | resumida menor que a completa, com os mesmos IDs`,
