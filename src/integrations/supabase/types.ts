@@ -7090,6 +7090,14 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_demand_with_assignees: {
+        Args: {
+          p_demand: Json
+          p_follower_user_ids?: string[]
+          p_responsible_user_id: string
+        }
+        Returns: Json
+      }
       create_demand_with_subdemands: {
         Args: { p_dependencies?: Json; p_parent: Json; p_subdemands?: Json }
         Returns: Json
@@ -7911,6 +7919,10 @@ export type Database = {
       seed_team_service_catalog: {
         Args: { _team_id: string }
         Returns: undefined
+      }
+      set_demand_responsible: {
+        Args: { p_demand_id: string; p_user_id: string }
+        Returns: Json
       }
       set_member_kind: {
         Args: { _kind: string; _team_id: string; _user_id: string }

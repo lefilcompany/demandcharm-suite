@@ -6,21 +6,12 @@ import { configuredEnv, runtimeEnv } from "./env";
 type Json = Database["public"]["Tables"]["demands"]["Row"]["aeiou_origin"];
 
 /**
- * Funções preparadas em migração ainda não instalada (docs/mcp/sql/MCP-09-*.sql). Os tipos gerados
- * não as conhecem, então a assinatura fica declarada aqui, igual à do arquivo da migração. Quando a
- * migração for instalada e os tipos forem gerados de novo, `PendingStillPending` deixa de compilar:
- * é o aviso para apagar a entrada daqui.
+ * Funções preparadas em migração ainda não instalada. Hoje não há nenhuma (a da MCP-09 foi
+ * instalada em 29/12/2026). Uma função nova, ainda fora dos tipos gerados, é declarada aqui com a
+ * assinatura do arquivo da migração; quando a migração for instalada e os tipos forem gerados de
+ * novo, `PendingStillPending` deixa de compilar: é o aviso para apagar a entrada daqui.
  */
-type PendingFunctions = {
-  create_demand_with_assignees: {
-    Args: { p_demand: Json; p_responsible_user_id: string; p_follower_user_ids?: string[] };
-    Returns: Json;
-  };
-  set_demand_responsible: {
-    Args: { p_demand_id: string; p_user_id: string };
-    Returns: Json;
-  };
-};
+type PendingFunctions = Record<never, never>;
 type Installed = keyof PendingFunctions & keyof Database["public"]["Functions"];
 /** Só compila enquanto nenhuma função pendente existe nos tipos gerados. */
 export const PendingStillPending: [Installed] extends [never] ? true : never = true;

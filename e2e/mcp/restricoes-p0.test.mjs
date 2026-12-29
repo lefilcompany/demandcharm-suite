@@ -16,7 +16,7 @@ if (!source.includes(entry)) throw Error('Bundle diferente do esperado. Confira 
 const body = source.split(entry)[0].replace(/^import .*;$/gm, '')
 const schema = new Proxy(() => {}, { get: () => schema, apply: () => schema })
 const ctx = { isAuthenticated: () => true, getUserId: () => '10000000-0000-4000-8000-000000000001', getToken: () => 'simulado', getClientId: () => 'cliente-de-teste', getClaims: () => ({ role: 'authenticated' }) }
-const RESTRICTED = ['archive_board', 'assign_demand', 'create_demand']
+const RESTRICTED = ['archive_board']
 
 function setup(env = {}) {
   const calls = []
@@ -58,12 +58,19 @@ test('Trava | ferramenta fora da lista continua executando', async () => {
   assert.deepEqual(t.calls, ['demands'])
 })
 
-test('Trava | liberar uma rota pelo ambiente restaura só essa rota', async () => {
-  const t = setup({ SOMA_MCP_RELEASED_TOOLS: 'create_demand' })
-  await t.tools.get('create_demand').handler({ board_id: '10000000-0000-4000-8000-000000000002', title: 'Teste' }, ctx).catch(() => {})
-  assert.equal(t.calls[0], 'boards', 'A rota liberada não chegou ao handler original')
+test('Trava | create_demand, liberada com a migração da MCP-09 instalada, chega ao handler sem liberação pelo ambiente', async () => {
+  const t = setup()
+  await Promise.resolve(t.tools.get('create_demand').handler({ board_id: '10000000-0000-4000-8000-000000000002', title: 'Teste' }, ctx)).catch(() => {})
+  assert.equal(t.calls[0], 'boards', 'A rota não chegou ao handler original')
   const still = await t.tools.get('archive_board').handler({}, ctx)
   assert.equal(still.structuredContent.error_code, 'UNSUPPORTED')
+})
+
+test('Trava | liberar outra rota pelo ambiente não libera archive_board', async () => {
+  const t = setup({ SOMA_MCP_RELEASED_TOOLS: 'create_demand' })
+  const still = await t.tools.get('archive_board').handler({}, ctx)
+  assert.equal(still.structuredContent.error_code, 'UNSUPPORTED')
+  assert.equal(t.calls.length, 0)
 })
 
 test('Trava | delete_demand, corrigida na MCP-08, chega ao handler e recusa sem confirmação do recurso', async () => {
@@ -102,8 +109,8 @@ test('Trava | delete_attachment, corrigida na MCP-13, chega ao handler e lê o a
 })
 
 test('Trava | nome digitado errado não libera nada', async () => {
-  const t = setup({ SOMA_MCP_RELEASED_TOOLS: 'create_demnd' })
-  const out = await t.tools.get('create_demand').handler({}, ctx)
+  const t = setup({ SOMA_MCP_RELEASED_TOOLS: 'archive_bord' })
+  const out = await t.tools.get('archive_board').handler({}, ctx)
   assert.equal(out.structuredContent.error_code, 'UNSUPPORTED')
   assert.equal(t.calls.length, 0)
 })

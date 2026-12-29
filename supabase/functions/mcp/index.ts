@@ -4591,9 +4591,7 @@ var listCapabilitiesTool = defineTool18({
 
 // src/lib/mcp/_shared/restrictions.ts
 var RESTRICTED_TOOLS = {
-  archive_board: { issue: "MCP-03", reason: "O produto n\xE3o possui arquivamento de quadros; a escrita permanece indispon\xEDvel e nenhum dado deve ser alterado." },
-  create_demand: { issue: "MCP-09", reason: "A cria\xE7\xE3o em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." },
-  assign_demand: { issue: "MCP-09", reason: "A troca em transa\xE7\xE3o j\xE1 est\xE1 no c\xF3digo, mas depende de duas fun\xE7\xF5es de banco ainda n\xE3o instaladas (docs/mcp/sql/MCP-09-*.sql)." }
+  archive_board: { issue: "MCP-03", reason: "O produto n\xE3o possui arquivamento de quadros; a escrita permanece indispon\xEDvel e nenhum dado deve ser alterado." }
 };
 var RELEASE_ENV = "SOMA_MCP_RELEASED_TOOLS";
 var SUSPEND_ENV = "SOMA_MCP_SUSPENDED_TOOLS";

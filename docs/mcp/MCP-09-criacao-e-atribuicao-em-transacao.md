@@ -96,3 +96,11 @@ Uma única operação criou as duas funções, cinco pessoas fictícias, equipe,
 
 - Código: `git revert` do commit da MCP-09, `bun run build` e regerar o manifesto.
 - Banco (só se a migração tiver sido instalada): `DROP FUNCTION public.create_demand_with_assignees(jsonb, uuid, uuid[]);` e `DROP FUNCTION public.set_demand_responsible(uuid, uuid);`. Não há dados a desfazer.
+
+## Atualização de 29/12/2026 — migração instalada
+
+- Instalada a pedido do Kelven pelo processo do Lovable Cloud: `drizzle/migrations/0168_mcp09_create_demand_and_responsible.sql`, idêntica a `docs/mcp/sql/MCP-09-criar-demanda-e-trocar-responsavel.sql`. Os itens "Migração preparada, não instalada" e "continuam suspensas pela trava", acima, deixam de valer.
+- Conferido no catálogo (só leitura): `create_demand_with_assignees` e `set_demand_responsible` existem, sem SECURITY DEFINER, com `search_path=public`; `anon` não executa, `authenticated` e `service_role` executam.
+- `create_demand` e `assign_demand` saíram de `RESTRICTED_TOOLS` (resta `archive_board`); a declaração provisória das duas funções saiu de `_shared/supabase.ts`, porque os tipos gerados já as conhecem.
+- Nenhum dado de teste foi gravado no banco do app. **Não exercitado**: criação, recusas e duas trocas simultâneas com contas de teste, e o servidor publicado (o código liberado só vale depois de publicar). A J5 de `e2e/mcp/jornadas.ts` ainda descreve as rotas suspensas e precisa ser atualizada antes de ser repetida.
+- Reversão: suspender as rotas sem publicar com `SOMA_MCP_SUSPENDED_TOOLS=create_demand,assign_demand`; para retirar as funções, `DROP FUNCTION public.create_demand_with_assignees(jsonb, uuid, uuid[]);` e `DROP FUNCTION public.set_demand_responsible(uuid, uuid);` (com as rotas suspensas antes).
