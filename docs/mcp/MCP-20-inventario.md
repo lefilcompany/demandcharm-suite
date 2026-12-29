@@ -14,9 +14,9 @@
 | join_team_with_code | admin/self | identity | a própria conta, com um código válido | função join_team_with_code (papel imposto pelo banco; vínculo único por equipe e conta) | não | não/sim/não |
 | get_plan_limits | read/team | handler | quem enxerga a equipe | políticas de leitura da conta | não | leitura/indisponível |
 | list_boards | read/team | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
-| get_board | read/board | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
-| create_board | admin/team | identity | quem criou a equipe | boards (inserção): is_team_owner | não | não/não/não |
-| update_board | admin/board | board_manage | administrador ou coordenador do quadro; administrador ou moderador da equipe | boards (alteração): is_board_admin_or_moderator | não | sim/sim/não |
+| get_board | read/board | identity | integrante do quadro; administrador ou moderador da equipe | políticas de leitura da conta | não | leitura/indisponível |
+| create_board | admin/team | team_manage | administrador ou moderador da equipe | função create_board_with_services (a mesma da tela): is_team_admin_or_moderator; nome único na equipe; limite de quadros do plano | não | não/não/não |
+| update_board | admin/board | board_manage | administrador ou coordenador do quadro; administrador ou moderador da equipe | boards (alteração): is_board_admin_or_moderator; a gravação é condicionada à versão (updated_at) | não | sim/sim/não |
 | archive_board | disabled/board | handler | ninguém (o produto não arquiva quadros) | nenhuma gravação | não | sim/sim/não |
 | list_board_members | read/board | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
 | add_board_member | admin/board | member_add | administrador ou coordenador do quadro; administrador ou moderador da equipe; trocar o papel de quem já participa segue a regra de update_board_member_role | board_members (inserção/alteração): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board | sim | sim/sim/não |

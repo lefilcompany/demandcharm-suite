@@ -1,11 +1,13 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { openPage, zPage } from "../../_shared/pagination";
 import { z } from "zod";
-import { sb } from "../../_shared/supabase";
+import { sb, type Db, type Enum } from "../../_shared/supabase";
+import { NO_KEY_WARNING, idempotentWrite, unprotected, zIdempotencyKey } from "../../_shared/idempotency";
+import { jsonObject } from "../../_shared/json";
 import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { affectedRow, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
-import { zUuid, zBoardRole, definedOnly } from "../../_shared/zod-common";
+import { zUuid, zBoardRole, zIsoDateTime, definedOnly } from "../../_shared/zod-common";
 
 // boards não possui archived_at no esquema atual. O produto também não oferece
 // arquivamento de quadros; a leitura deve continuar útil sem inventar esse estado.
@@ -36,59 +38,188 @@ export const listBoardsTool = defineTool({
   },
 });
 
+// Detalhe do quadro: as colunas da tabela, nomeadas uma a uma. `updated_at` é a versão usada por update_board.
+const BOARD_DETAIL_FIELDS = "id, name, description, team_id, created_at, created_by, updated_at, is_default, monthly_demand_limit, whatsapp_enabled, kanban_cleared_at";
+const BOARD_NOT_FOUND = "Quadro não encontrado: não existe ou não está visível para sua conta.";
+
+/**
+ * MCP-22 — como a conta enxerga o quadro. As regras do banco dão três situações:
+ *  - integrante do quadro: quadro, etapas, métricas e demandas (solicitante só as que pediu);
+ *  - administrador ou moderador da equipe fora do quadro: quadro, etapas e métricas, sem as linhas de demandas;
+ *  - leitor de um projeto ligado ao quadro: só demandas do projeto, sem o quadro (acesso parcial).
+ */
+function boardAccess(role: Enum<"team_role"> | null) {
+  return {
+    board_role: role,
+    via: role ? "board_member" as const : "team_manager" as const,
+    demand_rows: role === "requester" ? "own_requests" as const : role ? "all" as const : "outside_board" as const,
+  };
+}
+
 export const getBoardTool = defineTool({
   name: "get_board",
   title: "Get board",
-  description: "Fetch a single board by id.",
+  description: "Fetch a single board by id, with how your account sees it (`access`: your board role, whether you see it as a board member or as a team manager, and which demand rows you can list). `board.updated_at` is the version to send as `expected_updated_at` in update_board. A board you cannot see answers NOT_FOUND, the same as a board that does not exist; if your account can read some of its demands through a project, the answer says the access is partial.",
   inputSchema: { board_id: zUuid },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("boards").select("*").eq("id", board_id).maybeSingle();
-    if (error) return fromPgError(error);
-    if (!data) return err("NOT_FOUND", "Board not found");
-    return ok({ board: data }, { open_url: urls.board(board_id) });
+    const client = sb(ctx);
+    const [board, member] = await Promise.all([
+      client.from("boards").select(BOARD_DETAIL_FIELDS).eq("id", board_id).maybeSingle(),
+      client.from("board_members").select("role").eq("board_id", board_id).eq("user_id", ctx.getUserId()!).maybeSingle(),
+    ]);
+    if (board.error) return fromPgError(board.error);
+    if (!board.data) {
+      // Acesso parcial: a conta lê demandas deste quadro (por projeto) sem enxergar o quadro. Só é dito a quem
+      // já recebe essas demandas das políticas; para qualquer outra conta a resposta é a de quadro inexistente.
+      const seen = await client.from("demands").select("id").eq("board_id", board_id).limit(1);
+      if (!seen.error && (seen.data ?? []).length > 0) {
+        const out = err("PERMISSION_DENIED", "Acesso parcial: sua conta enxerga demandas deste quadro por um projeto, mas não participa do quadro. Detalhe, etapas e resumos do quadro não estão disponíveis.", {
+          recovery: ["Consultar as demandas com list_demands ou pelo projeto", "Pedir a um administrador do quadro para ser adicionado"],
+        });
+        return { ...out, structuredContent: { ...out.structuredContent, board_access: "partial" as const } };
+      }
+      return err("NOT_FOUND", BOARD_NOT_FOUND);
+    }
+    if (member.error) return fromPgError(member.error);
+    return ok({ board: board.data, access: boardAccess(member.data?.role ?? null) }, { open_url: urls.board(board_id) });
   },
 });
+
+type PgFailure = { message?: string; code?: string; details?: string };
+/** Recusa da função do aplicativo para nome repetido na equipe. */
+const isDuplicateName = (e: PgFailure | undefined | null) => !!e && (e.code === "23505" || /already exists/i.test(e.message ?? ""));
+const sc = (r: { structuredContent: unknown }) => r.structuredContent as { domain_code?: string };
+const SERIAL_ONLY_WARNING = "Neste banco a criação de quadro ainda não tem a fila por nome: duas criações simultâneas do mesmo nome podem gerar dois quadros.";
+const sameName = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase();
+
+/** Etapas de um quadro como a conta as lê, na ordem do Kanban. */
+async function readBoardStages(client: Db, boardId: string) {
+  const { data, error } = await client.from("board_statuses").select(BOARD_STATUS_SELECT)
+    .eq("board_id", boardId).eq("is_active", true).order("position", { ascending: true }).order("id", { ascending: true });
+  if (error) return { error };
+  const stages = ((data ?? []) as RawBoardStatusRow[]).flatMap((row) => {
+    const st = Array.isArray(row.status) ? (row.status[0] ?? null) : row.status;
+    return st ? [{ id: row.id, status_id: st.id ?? row.status_id, name: st.name, color: st.color, position: row.position, adjustment_type: row.adjustment_type ?? "none" }] : [];
+  });
+  return { stages };
+}
 
 export const createBoardTool = defineTool({
   name: "create_board",
   title: "Create board",
-  description: "Create a new board in a team. The board is initialized with default statuses.",
+  description: "Create a board in a team (team admins and moderators), through the same routine as the app: the creator becomes board admin and the default Kanban stages are created; they come back in `statuses`. Board names are unique within a team: asking again for a name that already exists creates nothing and returns the existing board (`already_existed: true`, `effect: already_applied`). Send `idempotency_key` to make a retry return the first result.",
   inputSchema: {
     team_id: zUuid,
-    name: z.string().trim().min(1).max(200),
-    description: z.string().max(2000).optional(),
+    name: z.string().trim().min(1).max(100),
+    description: z.string().trim().max(2000).optional(),
+    idempotency_key: zIdempotencyKey,
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("boards")
-      .insert({ ...input, created_by: ctx.getUserId() })
-      .select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okCreated({ board: data }, { open_url: data ? urls.board(data.id) : null });
+    const { team_id, idempotency_key } = input;
+    const name = input.name.trim(); const description = input.description?.trim() || undefined;
+    const client = sb(ctx);
+    const warnings: string[] = [];
+    let boardId: string | null = null;
+    let idempotency = unprotected();
+    let refused: PgFailure | null = null;
+    // Com ou sem chave, a criação passa pela função de gravação protegida: lá, duas criações simultâneas do
+    // mesmo nome na equipe entram em fila e a chave (quando enviada) é registrada na mesma transação.
+    const w = await idempotentWrite(client, { teamId: team_id, operation: "create_board", args: { name, description: description ?? null }, key: idempotency_key, input });
+    if (!("error" in w)) {
+      const created = jsonObject(w.result.board);
+      boardId = typeof created?.id === "string" ? created.id : null;
+      idempotency = w.idempotency;
+      if (!idempotency_key) warnings.push(NO_KEY_WARNING);
+    } else if (isDuplicateName(w.pg)) {
+      refused = w.pg ?? null;
+    } else if (sc(w.error).domain_code !== "UNSUPPORTED" || idempotency_key) {
+      // Proteção pedida e ainda não instalada: nunca grava sem ela.
+      return w.error;
+    } else {
+      // Banco ainda sem a operação protegida e nenhuma chave pedida: a função do aplicativo, direto.
+      const r = await client.rpc("create_board_with_services", { p_team_id: team_id, p_name: name, ...(description ? { p_description: description } : {}) });
+      if (r.error) { if (!isDuplicateName(r.error)) return fromPgError(r.error); refused = r.error; }
+      else { boardId = r.data?.id ?? null; warnings.push(NO_KEY_WARNING, SERIAL_ONLY_WARNING); }
+    }
+    let existed = false;
+    if (refused) {
+      // Nome já usado na equipe: o quadro existente é lido com as políticas da conta e devolvido; nada é criado nem alterado.
+      const boards = await client.from("boards").select("id, name").eq("team_id", team_id).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1000);
+      if (boards.error) return fromPgError(boards.error);
+      const found = (boards.data ?? []).find((b) => sameName(b.name, name));
+      if (!found) return fromPgError(refused);
+      boardId = found.id; existed = true;
+      warnings.push("Já existia um quadro com este nome nesta equipe: nada foi criado e o quadro existente foi devolvido sem alteração.");
+    }
+    if (!boardId) return err("DB_ERROR", "A criação não devolveu o quadro; o efeito não foi confirmado. Consulte list_boards antes de repetir.");
+    const board = await client.from("boards").select(BOARD_DETAIL_FIELDS).eq("id", boardId).maybeSingle();
+    if (board.error) return fromPgError(board.error);
+    if (!board.data) return err("DB_ERROR", "O quadro foi gravado, mas não pôde ser lido pela sua conta. Consulte list_boards antes de repetir.");
+    const read = await readBoardStages(client, boardId);
+    if (read.error) return fromPgError(read.error);
+    const stages = read.stages ?? [];
+    if (stages.length === 0) warnings.push("Nenhuma etapa ativa foi encontrada neste quadro: confira com list_board_statuses antes de criar demandas.");
+    return okCreated({
+      board: board.data, statuses: stages, statuses_count: stages.length,
+      effect: existed || idempotency.replayed ? "already_applied" : "confirmed", already_existed: existed,
+      idempotency, ...(stages.length === 0 ? { partial: true } : {}),
+    }, { open_url: urls.board(boardId), warnings });
   },
 });
+
+const STALE_BOARD = () => {
+  const out = err("CONFLICT", "O quadro foi alterado depois da versão em que esta edição se baseou. Nada foi gravado: a versão mais recente foi preservada.", {
+    recovery: ["Ler o quadro de novo com get_board", "Reaplicar a edição sobre a versão atual, enviando o novo updated_at em expected_updated_at"],
+    hint: "Não repita a mesma chamada: ela será recusada de novo.",
+  });
+  return { ...out, structuredContent: { ...out.structuredContent, effect: "none" as const } };
+};
+const NO_VERSION_WARNING = "Sem expected_updated_at: a edição foi aplicada sobre a versão lida nesta chamada. Para que uma edição baseada em dados antigos seja recusada, envie o updated_at do quadro que você leu.";
 
 export const updateBoardTool = defineTool({
   name: "update_board",
   title: "Update board",
-  description: "Update board name or description.",
+  description: "Update board name or description. Send `expected_updated_at` with the `updated_at` you read (get_board or list_boards): if the board changed since then the edit is refused with CONFLICT and nothing is written. The answer brings the new `updated_at`. `effect` is `already_applied` when the board already has the requested values.",
   inputSchema: {
     board_id: zUuid,
     name: z.string().trim().min(1).max(200).optional(),
-    description: z.string().max(2000).optional(),
+    description: z.string().trim().max(2000).optional(),
+    expected_updated_at: zIsoDateTime.optional().describe("Version the edit is based on: the board's updated_at as last read."),
   },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id, ...fields }, ctx) => {
+  handler: async ({ board_id, expected_updated_at, name, description }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const patch = definedOnly(fields);
-    if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
-    const { data, error } = await sb(ctx).from("boards").update(patch).eq("id", board_id).select().maybeSingle();
+    // Como na tela: descrição vazia limpa o campo.
+    const patch = definedOnly({ name: name?.trim(), description: description === undefined ? undefined : description.trim() || null });
+    const fields = Object.keys(patch) as (keyof typeof patch)[];
+    if (!fields.length) return err("VALIDATION", "No fields to update");
+    const client = sb(ctx);
+    const current = await client.from("boards").select(BOARD_DETAIL_FIELDS).eq("id", board_id).maybeSingle();
+    if (current.error) return fromPgError(current.error);
+    if (!current.data) return noEffect("o quadro");
+    const version = expected_updated_at ?? current.data.updated_at;
+    const warnings = expected_updated_at ? [] : [NO_VERSION_WARNING];
+    // A versão é comparada pelo banco (mesmo instante, qualquer formato de data), nunca como texto.
+    const versionHolds = async () => {
+      const probe = await client.from("boards").select("id").eq("id", board_id).eq("updated_at", version).maybeSingle();
+      return probe.error ? { error: probe.error } : { holds: !!probe.data };
+    };
+    if (fields.every((f) => current.data[f] === patch[f])) {
+      return okUpdated({ board: current.data, effect: "already_applied" }, { open_url: urls.board(board_id), warnings });
+    }
+    // Condição de versão na própria gravação: uma edição concorrente que chegou antes deixa esta sem linha afetada.
+    const { data, error } = await client.from("boards").update(patch).eq("id", board_id).eq("updated_at", version).select(BOARD_DETAIL_FIELDS).maybeSingle();
     if (error) return fromPgError(error);
-    if (!data) return noEffect("o quadro");
-    return okUpdated({ board: data }, { open_url: urls.board(board_id) });
+    if (!data) {
+      const v = await versionHolds();
+      if (v.error) return fromPgError(v.error);
+      return v.holds ? noEffect("o quadro") : STALE_BOARD();
+    }
+    return okUpdated({ board: data }, { open_url: urls.board(board_id), warnings });
   },
 });
 

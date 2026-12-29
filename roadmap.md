@@ -1,5 +1,13 @@
 # Roadmap
 
+## MCP-22 — leitura e edição de quadros (29/12/2026)
+- [x] Comparar visibilidade de consulta, função de resumo e tela; matriz por papel (9 contas) sem alterar políticas.
+- [x] create_board pela função do aplicativo, com etapas conferidas e criação única por nome; update_board com versão (updated_at) e CONFLICT; get_board com a forma de acesso.
+- [x] Banco local isolado: 44 conferências, 0 falhas (docs/mcp/MCP-22-log-local.txt); 25 testes novos; matriz MCP-20 798/0; repetição 61/0.
+- [ ] Decisão do Kelven: instalar docs/mcp/sql/MCP-22-criacao-unica-de-quadro.sql (fila por nome e idempotency_key em create_board); até lá, com chave responde UNSUPPORTED e sem chave não há fila para criações simultâneas.
+- [ ] Aguardando publicação autorizada: as três ferramentas no servidor publicado com conta de teste (não exercitado).
+- [ ] Pendência herdada: migração da MCP-14 (função de resumo aceita qualquer quadro quando chamada fora do MCP) segue não instalada.
+
 ## MCP-21 — perfis, ingresso e limites do plano (29/12/2026)
 - [x] Conferir dependências e referência: `max_members` (MCP-15) e `p_code` (MCP-02) já estavam corrigidos; demonstrado por teste.
 - [x] get_plan_limits com situação da assinatura e limites aplicados pelo banco; ingresso repetido como estado já aplicado com papel efetivo; retorno do perfil limitado; integrantes sem e-mail por padrão, com e-mail só para dono/moderador.

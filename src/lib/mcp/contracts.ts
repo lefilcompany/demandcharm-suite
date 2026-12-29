@@ -85,6 +85,8 @@ export const ERROR_EXTRA_SHAPE = {
   resume: record.optional(),
   // MCP-20: descrição do alvo e do alcance de uma ação sensível, com o código de confirmação.
   confirmation: record.optional(),
+  // MCP-22: a conta lê demandas do quadro por um projeto, sem enxergar o quadro.
+  board_access: z.literal("partial").optional(),
 };
 export const ERROR_KEYS = [...Object.keys(ERROR_SHAPE), ...Object.keys(ERROR_EXTRA_SHAPE)];
 
@@ -156,8 +158,18 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
 
   // ---- quadros
   list_boards: pageOf("boards"),
-  get_board: read({ board: record }),
-  create_board: created({ board: row }),
+  get_board: read({
+    board: record,
+    access: z.object({
+      board_role: nstr.describe("Your role in the board; null when you are not a board member."),
+      via: z.enum(["board_member", "team_manager"]),
+      demand_rows: z.enum(["all", "own_requests", "outside_board"]).describe("Demand rows your account can list in this board: all, only the ones you requested, or none through the board (only through projects)."),
+    }),
+  }),
+  create_board: created({
+    board: record, statuses: rows.describe("Kanban stages of the board, in order."), statuses_count: num.int().nonnegative(),
+    effect, already_existed: bool.describe("true when a board with this name already existed in the team; nothing was created."), idempotency,
+  }),
   update_board: updated({ board: record }),
   archive_board: unavailable(),
   list_board_members: pageOf("members"),

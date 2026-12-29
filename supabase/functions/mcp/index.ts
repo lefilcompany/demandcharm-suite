@@ -706,14 +706,75 @@ var getPlanLimitsTool = defineTool2({
 
 // src/lib/mcp/tools/boards/index.ts
 import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.22.2";
+import { z as z6 } from "npm:zod@^3.25.76";
+
+// src/lib/mcp/_shared/idempotency.ts
 import { z as z5 } from "npm:zod@^3.25.76";
+
+// src/lib/mcp/_shared/json.ts
+function jsonObject(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+
+// src/lib/mcp/_shared/idempotency.ts
+var RETENTION_DAYS = 7;
+var zIdempotencyKey = z5.string().regex(/^[A-Za-z0-9._:-]{8,200}$/, "8 to 200 characters: letters, digits, dot, underscore, colon, hyphen").optional().describe(
+  `Client-generated key for this write intent (e.g. a UUID, or <recommendation_id>:<action>). Repeating the call with the same key and the same content returns the first result without writing again; the same key with different content is refused. Kept for ${RETENTION_DAYS} days, per team, account and tool. Use a different key for each distinct action, even from the same AEIOU recommendation.`
+);
+var NO_KEY_WARNING = "Sem idempotency_key: esta grava\xE7\xE3o n\xE3o tem prote\xE7\xE3o contra repeti\xE7\xE3o. Se a resposta se perder, consulte o resultado antes de repetir; para repetir com seguran\xE7a, envie uma idempotency_key.";
+var unprotected = () => ({ key: null, protected: false, replayed: false, recorded_at: null, expires_at: null });
+async function requestHash(operation, input) {
+  const { idempotency_key: _key, ...content } = input;
+  const bytes = new TextEncoder().encode(stable({ operation, content }));
+  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+function writeError(e, nothing = "Nada foi gravado.") {
+  const message = e.message ?? "";
+  if (e.code === "PGRST202" || /could not find the function/i.test(message) || message.startsWith("VALIDATION: opera\xE7\xE3o sem prote\xE7\xE3o de idempot\xEAncia")) {
+    return err("UNSUPPORTED", `A prote\xE7\xE3o contra repeti\xE7\xE3o ainda n\xE3o est\xE1 instalada no banco do SoMA+. ${nothing}`, {
+      recovery: ["Repetir sem idempotency_key e sem aeiou_origin composto, ciente de que n\xE3o h\xE1 prote\xE7\xE3o", "Usar a interface do SoMA+"]
+    });
+  }
+  if (message.startsWith("IDEMPOTENCY_CONFLICT:")) {
+    return err("CONFLICT", `Esta idempotency_key j\xE1 foi usada nesta equipe com outro conte\xFAdo. ${nothing}`, {
+      recovery: ["Usar uma chave nova para uma a\xE7\xE3o diferente", "Repetir com o conte\xFAdo original para recuperar o primeiro resultado"]
+    });
+  }
+  const after = (prefix) => `${message.slice(prefix.length).trim()}. ${nothing}`.replace(/\.\./g, ".");
+  if (message.startsWith("NOT_FOUND:") || e.code === "P0002") return err("NOT_FOUND", `O recurso n\xE3o existe ou n\xE3o est\xE1 vis\xEDvel para sua conta. ${nothing}`);
+  if (message.startsWith("VALIDATION:")) return err("VALIDATION", after("VALIDATION:"));
+  if (message.startsWith("ASSIGNEE_UNAVAILABLE:")) return err("VALIDATION", after("ASSIGNEE_UNAVAILABLE:"), { recovery: ["Escolher outra pessoa", "Ajustar o prazo da demanda"] });
+  if (message.startsWith("PERMISSION_DENIED:")) return err("PERMISSION_DENIED", after("PERMISSION_DENIED:"));
+  return fromPgError(e);
+}
+async function idempotentWrite(client, spec) {
+  const hash = spec.key ? await requestHash(spec.operation, spec.input) : void 0;
+  const { data, error } = await client.rpc("mcp_idempotent_write", {
+    p_team_id: spec.teamId,
+    p_operation: spec.operation,
+    p_args: spec.args,
+    ...spec.key ? { p_idempotency_key: spec.key, p_request_hash: hash } : {}
+  });
+  if (error) return { error: writeError(error), pg: error };
+  const out = jsonObject(data);
+  const result = jsonObject(out?.result);
+  if (!out || !result) return { error: err("DB_ERROR", "O banco n\xE3o devolveu o resultado da grava\xE7\xE3o; o efeito n\xE3o foi confirmado. Consulte o estado atual antes de repetir.") };
+  const text = (v) => typeof v === "string" ? v : null;
+  return {
+    result,
+    idempotency: spec.key ? { key: spec.key, protected: true, replayed: out.replayed === true, recorded_at: text(out.recorded_at), expires_at: text(out.expires_at) } : unprotected()
+  };
+}
+
+// src/lib/mcp/tools/boards/index.ts
 var BOARD_OPERATIONAL_FIELDS = "id, name, description, team_id, created_at, created_by, updated_at, is_default, monthly_demand_limit";
 var BOARD_ARCHIVING_WARNING = "O SoMA+ n\xE3o possui arquivamento de quadros; include_archived n\xE3o altera o resultado.";
 var listBoardsTool = defineTool3({
   name: "list_boards",
   title: "List boards",
   description: "List boards for a team, oldest first. Board archiving is not supported, so include_archived has no effect. Respects RLS \u2014 only boards the user can see. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
-  inputSchema: { team_id: zUuid, include_archived: z5.boolean().optional(), ...zPage() },
+  inputSchema: { team_id: zUuid, include_archived: z6.boolean().optional(), ...zPage() },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ team_id, limit, cursor, include_total }, ctx) => {
     const a = requireAuth(ctx);
@@ -734,58 +795,174 @@ var listBoardsTool = defineTool3({
     return page.close("boards", data ?? [], { total: count, extras: { warnings: [BOARD_ARCHIVING_WARNING] } });
   }
 });
+var BOARD_DETAIL_FIELDS = "id, name, description, team_id, created_at, created_by, updated_at, is_default, monthly_demand_limit, whatsapp_enabled, kanban_cleared_at";
+var BOARD_NOT_FOUND = "Quadro n\xE3o encontrado: n\xE3o existe ou n\xE3o est\xE1 vis\xEDvel para sua conta.";
+function boardAccess(role) {
+  return {
+    board_role: role,
+    via: role ? "board_member" : "team_manager",
+    demand_rows: role === "requester" ? "own_requests" : role ? "all" : "outside_board"
+  };
+}
 var getBoardTool = defineTool3({
   name: "get_board",
   title: "Get board",
-  description: "Fetch a single board by id.",
+  description: "Fetch a single board by id, with how your account sees it (`access`: your board role, whether you see it as a board member or as a team manager, and which demand rows you can list). `board.updated_at` is the version to send as `expected_updated_at` in update_board. A board you cannot see answers NOT_FOUND, the same as a board that does not exist; if your account can read some of its demands through a project, the answer says the access is partial.",
   inputSchema: { board_id: zUuid },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("boards").select("*").eq("id", board_id).maybeSingle();
-    if (error) return fromPgError(error);
-    if (!data) return err("NOT_FOUND", "Board not found");
-    return ok({ board: data }, { open_url: urls.board(board_id) });
+    const client = sb(ctx);
+    const [board, member] = await Promise.all([
+      client.from("boards").select(BOARD_DETAIL_FIELDS).eq("id", board_id).maybeSingle(),
+      client.from("board_members").select("role").eq("board_id", board_id).eq("user_id", ctx.getUserId()).maybeSingle()
+    ]);
+    if (board.error) return fromPgError(board.error);
+    if (!board.data) {
+      const seen = await client.from("demands").select("id").eq("board_id", board_id).limit(1);
+      if (!seen.error && (seen.data ?? []).length > 0) {
+        const out = err("PERMISSION_DENIED", "Acesso parcial: sua conta enxerga demandas deste quadro por um projeto, mas n\xE3o participa do quadro. Detalhe, etapas e resumos do quadro n\xE3o est\xE3o dispon\xEDveis.", {
+          recovery: ["Consultar as demandas com list_demands ou pelo projeto", "Pedir a um administrador do quadro para ser adicionado"]
+        });
+        return { ...out, structuredContent: { ...out.structuredContent, board_access: "partial" } };
+      }
+      return err("NOT_FOUND", BOARD_NOT_FOUND);
+    }
+    if (member.error) return fromPgError(member.error);
+    return ok({ board: board.data, access: boardAccess(member.data?.role ?? null) }, { open_url: urls.board(board_id) });
   }
 });
+var isDuplicateName = (e) => !!e && (e.code === "23505" || /already exists/i.test(e.message ?? ""));
+var sc = (r) => r.structuredContent;
+var SERIAL_ONLY_WARNING = "Neste banco a cria\xE7\xE3o de quadro ainda n\xE3o tem a fila por nome: duas cria\xE7\xF5es simult\xE2neas do mesmo nome podem gerar dois quadros.";
+var sameName = (x, y) => x.trim().toLowerCase() === y.trim().toLowerCase();
+async function readBoardStages(client, boardId) {
+  const { data, error } = await client.from("board_statuses").select(BOARD_STATUS_SELECT).eq("board_id", boardId).eq("is_active", true).order("position", { ascending: true }).order("id", { ascending: true });
+  if (error) return { error };
+  const stages = (data ?? []).flatMap((row2) => {
+    const st = Array.isArray(row2.status) ? row2.status[0] ?? null : row2.status;
+    return st ? [{ id: row2.id, status_id: st.id ?? row2.status_id, name: st.name, color: st.color, position: row2.position, adjustment_type: row2.adjustment_type ?? "none" }] : [];
+  });
+  return { stages };
+}
 var createBoardTool = defineTool3({
   name: "create_board",
   title: "Create board",
-  description: "Create a new board in a team. The board is initialized with default statuses.",
+  description: "Create a board in a team (team admins and moderators), through the same routine as the app: the creator becomes board admin and the default Kanban stages are created; they come back in `statuses`. Board names are unique within a team: asking again for a name that already exists creates nothing and returns the existing board (`already_existed: true`, `effect: already_applied`). Send `idempotency_key` to make a retry return the first result.",
   inputSchema: {
     team_id: zUuid,
-    name: z5.string().trim().min(1).max(200),
-    description: z5.string().max(2e3).optional()
+    name: z6.string().trim().min(1).max(100),
+    description: z6.string().trim().max(2e3).optional(),
+    idempotency_key: zIdempotencyKey
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("boards").insert({ ...input, created_by: ctx.getUserId() }).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okCreated({ board: data }, { open_url: data ? urls.board(data.id) : null });
+    const { team_id, idempotency_key } = input;
+    const name = input.name.trim();
+    const description = input.description?.trim() || void 0;
+    const client = sb(ctx);
+    const warnings = [];
+    let boardId = null;
+    let idempotency2 = unprotected();
+    let refused = null;
+    const w = await idempotentWrite(client, { teamId: team_id, operation: "create_board", args: { name, description: description ?? null }, key: idempotency_key, input });
+    if (!("error" in w)) {
+      const created2 = jsonObject(w.result.board);
+      boardId = typeof created2?.id === "string" ? created2.id : null;
+      idempotency2 = w.idempotency;
+      if (!idempotency_key) warnings.push(NO_KEY_WARNING);
+    } else if (isDuplicateName(w.pg)) {
+      refused = w.pg ?? null;
+    } else if (sc(w.error).domain_code !== "UNSUPPORTED" || idempotency_key) {
+      return w.error;
+    } else {
+      const r = await client.rpc("create_board_with_services", { p_team_id: team_id, p_name: name, ...description ? { p_description: description } : {} });
+      if (r.error) {
+        if (!isDuplicateName(r.error)) return fromPgError(r.error);
+        refused = r.error;
+      } else {
+        boardId = r.data?.id ?? null;
+        warnings.push(NO_KEY_WARNING, SERIAL_ONLY_WARNING);
+      }
+    }
+    let existed = false;
+    if (refused) {
+      const boards = await client.from("boards").select("id, name").eq("team_id", team_id).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1e3);
+      if (boards.error) return fromPgError(boards.error);
+      const found = (boards.data ?? []).find((b) => sameName(b.name, name));
+      if (!found) return fromPgError(refused);
+      boardId = found.id;
+      existed = true;
+      warnings.push("J\xE1 existia um quadro com este nome nesta equipe: nada foi criado e o quadro existente foi devolvido sem altera\xE7\xE3o.");
+    }
+    if (!boardId) return err("DB_ERROR", "A cria\xE7\xE3o n\xE3o devolveu o quadro; o efeito n\xE3o foi confirmado. Consulte list_boards antes de repetir.");
+    const board = await client.from("boards").select(BOARD_DETAIL_FIELDS).eq("id", boardId).maybeSingle();
+    if (board.error) return fromPgError(board.error);
+    if (!board.data) return err("DB_ERROR", "O quadro foi gravado, mas n\xE3o p\xF4de ser lido pela sua conta. Consulte list_boards antes de repetir.");
+    const read3 = await readBoardStages(client, boardId);
+    if (read3.error) return fromPgError(read3.error);
+    const stages = read3.stages ?? [];
+    if (stages.length === 0) warnings.push("Nenhuma etapa ativa foi encontrada neste quadro: confira com list_board_statuses antes de criar demandas.");
+    return okCreated({
+      board: board.data,
+      statuses: stages,
+      statuses_count: stages.length,
+      effect: existed || idempotency2.replayed ? "already_applied" : "confirmed",
+      already_existed: existed,
+      idempotency: idempotency2,
+      ...stages.length === 0 ? { partial: true } : {}
+    }, { open_url: urls.board(boardId), warnings });
   }
 });
+var STALE_BOARD = () => {
+  const out = err("CONFLICT", "O quadro foi alterado depois da vers\xE3o em que esta edi\xE7\xE3o se baseou. Nada foi gravado: a vers\xE3o mais recente foi preservada.", {
+    recovery: ["Ler o quadro de novo com get_board", "Reaplicar a edi\xE7\xE3o sobre a vers\xE3o atual, enviando o novo updated_at em expected_updated_at"],
+    hint: "N\xE3o repita a mesma chamada: ela ser\xE1 recusada de novo."
+  });
+  return { ...out, structuredContent: { ...out.structuredContent, effect: "none" } };
+};
+var NO_VERSION_WARNING = "Sem expected_updated_at: a edi\xE7\xE3o foi aplicada sobre a vers\xE3o lida nesta chamada. Para que uma edi\xE7\xE3o baseada em dados antigos seja recusada, envie o updated_at do quadro que voc\xEA leu.";
 var updateBoardTool = defineTool3({
   name: "update_board",
   title: "Update board",
-  description: "Update board name or description.",
+  description: "Update board name or description. Send `expected_updated_at` with the `updated_at` you read (get_board or list_boards): if the board changed since then the edit is refused with CONFLICT and nothing is written. The answer brings the new `updated_at`. `effect` is `already_applied` when the board already has the requested values.",
   inputSchema: {
     board_id: zUuid,
-    name: z5.string().trim().min(1).max(200).optional(),
-    description: z5.string().max(2e3).optional()
+    name: z6.string().trim().min(1).max(200).optional(),
+    description: z6.string().trim().max(2e3).optional(),
+    expected_updated_at: zIsoDateTime.optional().describe("Version the edit is based on: the board's updated_at as last read.")
   },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id, ...fields }, ctx) => {
+  handler: async ({ board_id, expected_updated_at, name, description }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const patch = definedOnly(fields);
-    if (!Object.keys(patch).length) return err("VALIDATION", "No fields to update");
-    const { data, error } = await sb(ctx).from("boards").update(patch).eq("id", board_id).select().maybeSingle();
+    const patch = definedOnly({ name: name?.trim(), description: description === void 0 ? void 0 : description.trim() || null });
+    const fields = Object.keys(patch);
+    if (!fields.length) return err("VALIDATION", "No fields to update");
+    const client = sb(ctx);
+    const current = await client.from("boards").select(BOARD_DETAIL_FIELDS).eq("id", board_id).maybeSingle();
+    if (current.error) return fromPgError(current.error);
+    if (!current.data) return noEffect("o quadro");
+    const version = expected_updated_at ?? current.data.updated_at;
+    const warnings = expected_updated_at ? [] : [NO_VERSION_WARNING];
+    const versionHolds = async () => {
+      const probe = await client.from("boards").select("id").eq("id", board_id).eq("updated_at", version).maybeSingle();
+      return probe.error ? { error: probe.error } : { holds: !!probe.data };
+    };
+    if (fields.every((f) => current.data[f] === patch[f])) {
+      return okUpdated({ board: current.data, effect: "already_applied" }, { open_url: urls.board(board_id), warnings });
+    }
+    const { data, error } = await client.from("boards").update(patch).eq("id", board_id).eq("updated_at", version).select(BOARD_DETAIL_FIELDS).maybeSingle();
     if (error) return fromPgError(error);
-    if (!data) return noEffect("o quadro");
-    return okUpdated({ board: data }, { open_url: urls.board(board_id) });
+    if (!data) {
+      const v = await versionHolds();
+      if (v.error) return fromPgError(v.error);
+      return v.holds ? noEffect("o quadro") : STALE_BOARD();
+    }
+    return okUpdated({ board: data }, { open_url: urls.board(board_id), warnings });
   }
 });
 var archiveBoardTool = defineTool3({
@@ -975,7 +1152,7 @@ var attachServiceToBoardTool = defineTool3({
   name: "attach_service_to_board",
   title: "Attach service to board",
   description: "Authorize a service on a board, optionally with a monthly limit.",
-  inputSchema: { board_id: zUuid, service_id: zUuid, monthly_limit: z5.number().int().min(0).nullable().optional() },
+  inputSchema: { board_id: zUuid, service_id: zUuid, monthly_limit: z6.number().int().min(0).nullable().optional() },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, service_id, monthly_limit }, ctx) => {
     const a = requireAuth(ctx);
@@ -988,67 +1165,6 @@ var attachServiceToBoardTool = defineTool3({
 
 // src/lib/mcp/tools/demands/index.ts
 import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@0.22.2";
-
-// src/lib/mcp/_shared/idempotency.ts
-import { z as z6 } from "npm:zod@^3.25.76";
-
-// src/lib/mcp/_shared/json.ts
-function jsonObject(value) {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : null;
-}
-
-// src/lib/mcp/_shared/idempotency.ts
-var RETENTION_DAYS = 7;
-var zIdempotencyKey = z6.string().regex(/^[A-Za-z0-9._:-]{8,200}$/, "8 to 200 characters: letters, digits, dot, underscore, colon, hyphen").optional().describe(
-  `Client-generated key for this write intent (e.g. a UUID, or <recommendation_id>:<action>). Repeating the call with the same key and the same content returns the first result without writing again; the same key with different content is refused. Kept for ${RETENTION_DAYS} days, per team, account and tool. Use a different key for each distinct action, even from the same AEIOU recommendation.`
-);
-var NO_KEY_WARNING = "Sem idempotency_key: esta grava\xE7\xE3o n\xE3o tem prote\xE7\xE3o contra repeti\xE7\xE3o. Se a resposta se perder, consulte o resultado antes de repetir; para repetir com seguran\xE7a, envie uma idempotency_key.";
-var unprotected = () => ({ key: null, protected: false, replayed: false, recorded_at: null, expires_at: null });
-async function requestHash(operation, input) {
-  const { idempotency_key: _key, ...content } = input;
-  const bytes = new TextEncoder().encode(stable({ operation, content }));
-  const digest = await globalThis.crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-function writeError(e, nothing = "Nada foi gravado.") {
-  const message = e.message ?? "";
-  if (e.code === "PGRST202" || /could not find the function/i.test(message)) {
-    return err("UNSUPPORTED", `A prote\xE7\xE3o contra repeti\xE7\xE3o ainda n\xE3o est\xE1 instalada no banco do SoMA+. ${nothing}`, {
-      recovery: ["Repetir sem idempotency_key e sem aeiou_origin composto, ciente de que n\xE3o h\xE1 prote\xE7\xE3o", "Usar a interface do SoMA+"]
-    });
-  }
-  if (message.startsWith("IDEMPOTENCY_CONFLICT:")) {
-    return err("CONFLICT", `Esta idempotency_key j\xE1 foi usada nesta equipe com outro conte\xFAdo. ${nothing}`, {
-      recovery: ["Usar uma chave nova para uma a\xE7\xE3o diferente", "Repetir com o conte\xFAdo original para recuperar o primeiro resultado"]
-    });
-  }
-  const after = (prefix) => `${message.slice(prefix.length).trim()}. ${nothing}`.replace(/\.\./g, ".");
-  if (message.startsWith("NOT_FOUND:") || e.code === "P0002") return err("NOT_FOUND", `O recurso n\xE3o existe ou n\xE3o est\xE1 vis\xEDvel para sua conta. ${nothing}`);
-  if (message.startsWith("VALIDATION:")) return err("VALIDATION", after("VALIDATION:"));
-  if (message.startsWith("ASSIGNEE_UNAVAILABLE:")) return err("VALIDATION", after("ASSIGNEE_UNAVAILABLE:"), { recovery: ["Escolher outra pessoa", "Ajustar o prazo da demanda"] });
-  if (message.startsWith("PERMISSION_DENIED:")) return err("PERMISSION_DENIED", after("PERMISSION_DENIED:"));
-  return fromPgError(e);
-}
-async function idempotentWrite(client, spec) {
-  const hash = spec.key ? await requestHash(spec.operation, spec.input) : void 0;
-  const { data, error } = await client.rpc("mcp_idempotent_write", {
-    p_team_id: spec.teamId,
-    p_operation: spec.operation,
-    p_args: spec.args,
-    ...spec.key ? { p_idempotency_key: spec.key, p_request_hash: hash } : {}
-  });
-  if (error) return { error: writeError(error) };
-  const out = jsonObject(data);
-  const result = jsonObject(out?.result);
-  if (!out || !result) return { error: err("DB_ERROR", "O banco n\xE3o devolveu o resultado da grava\xE7\xE3o; o efeito n\xE3o foi confirmado. Consulte o estado atual antes de repetir.") };
-  const text = (v) => typeof v === "string" ? v : null;
-  return {
-    result,
-    idempotency: spec.key ? { key: spec.key, protected: true, replayed: out.replayed === true, recorded_at: text(out.recorded_at), expires_at: text(out.expires_at) } : unprotected()
-  };
-}
-
-// src/lib/mcp/tools/demands/index.ts
 import { z as z7 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/tools/demands/deadline.ts
@@ -4230,7 +4346,9 @@ var ERROR_EXTRA_SHAPE = {
   steps: record.optional(),
   resume: record.optional(),
   // MCP-20: descrição do alvo e do alcance de uma ação sensível, com o código de confirmação.
-  confirmation: record.optional()
+  confirmation: record.optional(),
+  // MCP-22: a conta lê demandas do quadro por um projeto, sem enxergar o quadro.
+  board_access: z21.literal("partial").optional()
 };
 var ERROR_KEYS = [...Object.keys(ERROR_SHAPE), ...Object.keys(ERROR_EXTRA_SHAPE)];
 var ALWAYS = ["source", "generated_at", "partial"];
@@ -4297,8 +4415,22 @@ var OUTPUT_CONTRACTS = {
   }),
   // ---- quadros
   list_boards: pageOf("boards"),
-  get_board: read({ board: record }),
-  create_board: created({ board: row }),
+  get_board: read({
+    board: record,
+    access: z21.object({
+      board_role: nstr.describe("Your role in the board; null when you are not a board member."),
+      via: z21.enum(["board_member", "team_manager"]),
+      demand_rows: z21.enum(["all", "own_requests", "outside_board"]).describe("Demand rows your account can list in this board: all, only the ones you requested, or none through the board (only through projects).")
+    })
+  }),
+  create_board: created({
+    board: record,
+    statuses: rows.describe("Kanban stages of the board, in order."),
+    statuses_count: num2.int().nonnegative(),
+    effect,
+    already_existed: bool.describe("true when a board with this name already existed in the team; nothing was created."),
+    idempotency
+  }),
   update_board: updated({ board: record }),
   archive_board: unavailable(),
   list_board_members: pageOf("members"),
@@ -4570,9 +4702,9 @@ var PERMISSIONS = {
   get_plan_limits: read2("team", { roles: "quem enxerga a equipe", mcp: "handler" }),
   // ── quadros ──
   list_boards: read2("team"),
-  get_board: read2("board"),
-  create_board: { kind: "admin", scope: "team", roles: "quem criou a equipe", mcp: "identity", db: "boards (inser\xE7\xE3o): is_team_owner", hints: h(false, false) },
-  update_board: { kind: "admin", scope: "board", roles: MANAGERS, mcp: "board_manage", locate: "board", db: "boards (altera\xE7\xE3o): is_board_admin_or_moderator", hints: h(true, true) },
+  get_board: read2("board", { roles: "integrante do quadro; administrador ou moderador da equipe" }),
+  create_board: { kind: "admin", scope: "team", roles: "administrador ou moderador da equipe", mcp: "team_manage", locate: "team", db: "fun\xE7\xE3o create_board_with_services (a mesma da tela): is_team_admin_or_moderator; nome \xFAnico na equipe; limite de quadros do plano", hints: h(false, false) },
+  update_board: { kind: "admin", scope: "board", roles: MANAGERS, mcp: "board_manage", locate: "board", db: "boards (altera\xE7\xE3o): is_board_admin_or_moderator; a grava\xE7\xE3o \xE9 condicionada \xE0 vers\xE3o (updated_at)", hints: h(true, true) },
   archive_board: { kind: "disabled", scope: "board", roles: "ningu\xE9m (o produto n\xE3o arquiva quadros)", mcp: "handler", db: "nenhuma grava\xE7\xE3o", hints: h(true, true) },
   list_board_members: read2("board"),
   add_board_member: { kind: "admin", scope: "board", roles: `${MANAGERS}; trocar o papel de quem j\xE1 participa segue a regra de update_board_member_role`, mcp: "member_add", locate: "board_member", db: "board_members (inser\xE7\xE3o/altera\xE7\xE3o): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board", confirm: true, hints: h(true, true) },

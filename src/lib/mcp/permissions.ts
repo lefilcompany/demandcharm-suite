@@ -82,9 +82,9 @@ export const PERMISSIONS: Readonly<Record<string, Permission>> = {
 
   // ── quadros ──
   list_boards: read("team"),
-  get_board: read("board"),
-  create_board: { kind: "admin", scope: "team", roles: "quem criou a equipe", mcp: "identity", db: "boards (inserção): is_team_owner", hints: h(false, false) },
-  update_board: { kind: "admin", scope: "board", roles: MANAGERS, mcp: "board_manage", locate: "board", db: "boards (alteração): is_board_admin_or_moderator", hints: h(true, true) },
+  get_board: read("board", { roles: "integrante do quadro; administrador ou moderador da equipe" }),
+  create_board: { kind: "admin", scope: "team", roles: "administrador ou moderador da equipe", mcp: "team_manage", locate: "team", db: "função create_board_with_services (a mesma da tela): is_team_admin_or_moderator; nome único na equipe; limite de quadros do plano", hints: h(false, false) },
+  update_board: { kind: "admin", scope: "board", roles: MANAGERS, mcp: "board_manage", locate: "board", db: "boards (alteração): is_board_admin_or_moderator; a gravação é condicionada à versão (updated_at)", hints: h(true, true) },
   archive_board: { kind: "disabled", scope: "board", roles: "ninguém (o produto não arquiva quadros)", mcp: "handler", db: "nenhuma gravação", hints: h(true, true) },
   list_board_members: read("board"),
   add_board_member: { kind: "admin", scope: "board", roles: `${MANAGERS}; trocar o papel de quem já participa segue a regra de update_board_member_role`, mcp: "member_add", locate: "board_member", db: "board_members (inserção/alteração): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board", confirm: true, hints: h(true, true) },

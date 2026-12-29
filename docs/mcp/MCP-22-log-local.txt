@@ -1,0 +1,66 @@
+MCP-22 — quadros no banco local isolado · 2026-12-29T12:40:30.603Z
+conferências: 44 · falhas: 0
+
+## 1. Leitura do Quadro X (equipe A) por papel: descoberta, detalhe, métricas, etapas e demandas
+conta | descoberta (list_boards) | detalhe (get_board) | resumo (board_summary_stats) | atrasadas (overdue_demands) | etapas | demandas listadas | aplicativo lê o quadro
+A · dono da equipe, administrador do quadro | sim | OK (board_member, demandas all) | OK (7 ativas) | OK (2 no total, 2 linhas) | 3 | 7 | sim
+ok   | A · dono da equipe, administrador do quadro: descoberta, detalhe e métricas concordam entre si e com o aplicativo | descoberta true · detalhe OK · resumo OK · atrasadas OK · aplicativo true
+ok   | A · dono da equipe, administrador do quadro: o detalhe diz como a conta enxerga o quadro e quais demandas lista | board_member/all · 7 demandas · 3 etapas
+A · coordenador do quadro | sim | OK (board_member, demandas all) | OK (7 ativas) | OK (2 no total, 2 linhas) | 3 | 7 | sim
+ok   | A · coordenador do quadro: descoberta, detalhe e métricas concordam entre si e com o aplicativo | descoberta true · detalhe OK · resumo OK · atrasadas OK · aplicativo true
+ok   | A · coordenador do quadro: o detalhe diz como a conta enxerga o quadro e quais demandas lista | board_member/all · 7 demandas · 3 etapas
+A · executor do quadro | sim | OK (board_member, demandas all) | OK (7 ativas) | OK (2 no total, 2 linhas) | 3 | 7 | sim
+ok   | A · executor do quadro: descoberta, detalhe e métricas concordam entre si e com o aplicativo | descoberta true · detalhe OK · resumo OK · atrasadas OK · aplicativo true
+ok   | A · executor do quadro: o detalhe diz como a conta enxerga o quadro e quais demandas lista | board_member/all · 7 demandas · 3 etapas
+A · solicitante do quadro | sim | OK (board_member, demandas own_requests) | OK (7 ativas) | OK (2 no total, 0 linhas) | 3 | 2 | sim
+ok   | A · solicitante do quadro: descoberta, detalhe e métricas concordam entre si e com o aplicativo | descoberta true · detalhe OK · resumo OK · atrasadas OK · aplicativo true
+ok   | A · solicitante do quadro: o detalhe diz como a conta enxerga o quadro e quais demandas lista | board_member/own_requests · 2 demandas · 3 etapas
+A · moderador da equipe, fora do quadro | sim | OK (team_manager, demandas outside_board) | OK (7 ativas) | OK (2 no total, 0 linhas) | 3 | 0 | sim
+ok   | A · moderador da equipe, fora do quadro: descoberta, detalhe e métricas concordam entre si e com o aplicativo | descoberta true · detalhe OK · resumo OK · atrasadas OK · aplicativo true
+ok   | A · moderador da equipe, fora do quadro: o detalhe diz como a conta enxerga o quadro e quais demandas lista | team_manager/outside_board · 0 demandas · 3 etapas
+A · executor da equipe, fora do quadro | não | NOT_FOUND | NOT_FOUND | NOT_FOUND | 0 | 0 | não
+ok   | A · executor da equipe, fora do quadro: descoberta, detalhe e métricas concordam entre si e com o aplicativo | descoberta false · detalhe NOT_FOUND · resumo NOT_FOUND · atrasadas NOT_FOUND · aplicativo false
+ok   | A · executor da equipe, fora do quadro: nenhuma etapa e 0 demanda(s) — só o que as regras do banco entregam | 0 demandas
+A · leitor de projeto ligado ao quadro | não | PERMISSION_DENIED (parcial) | NOT_FOUND | NOT_FOUND | 0 | 7 | não
+ok   | A · leitor de projeto ligado ao quadro: descoberta, detalhe e métricas concordam entre si e com o aplicativo | descoberta false · detalhe PERMISSION_DENIED · resumo NOT_FOUND · atrasadas NOT_FOUND · aplicativo false
+ok   | A · leitor de projeto ligado ao quadro: nenhuma etapa e 7 demanda(s) — só o que as regras do banco entregam | 7 demandas
+B · administrador de outra equipe | não | NOT_FOUND | NOT_FOUND | NOT_FOUND | 0 | 0 | não
+ok   | B · administrador de outra equipe: descoberta, detalhe e métricas concordam entre si e com o aplicativo | descoberta false · detalhe NOT_FOUND · resumo NOT_FOUND · atrasadas NOT_FOUND · aplicativo false
+ok   | B · administrador de outra equipe: nenhuma etapa e 0 demanda(s) — só o que as regras do banco entregam | 0 demandas
+B · executor de outra equipe | não | NOT_FOUND | NOT_FOUND | NOT_FOUND | 0 | 0 | não
+ok   | B · executor de outra equipe: descoberta, detalhe e métricas concordam entre si e com o aplicativo | descoberta false · detalhe NOT_FOUND · resumo NOT_FOUND · atrasadas NOT_FOUND · aplicativo false
+ok   | B · executor de outra equipe: nenhuma etapa e 0 demanda(s) — só o que as regras do banco entregam | 0 demandas
+ok   | quadro de outra equipe, quadro da própria equipe sem acesso e quadro inexistente: a mesma recusa, palavra por palavra | Quadro não encontrado: não existe ou não está visível para sua conta.|Quadro não encontrado: não existe ou não está visível para sua conta.|Quadro não encontrado: não existe ou não está visível para sua conta.
+ok   | acesso parcial só é dito a quem já recebe demandas do quadro; não traz nome, equipe nem dados do quadro | Acesso parcial: sua conta enxerga demandas deste quadro por um projeto, mas não participa do quadro. Detalhe, etapas e resumos do quadro não estão disponíveis.
+ok   | descoberta em equipe alheia e em equipe inexistente: lista vazia idêntica
+obs  | função de resumo chamada direto por outra equipe, sem o MCP: responde (substituto local sem conferência; no SoMA+ a correção é a migração preparada na MCP-14, não instalada)
+obs  | solicitante do quadro recebe o resumo com todas as demandas do quadro e lista só as que pediu; moderador da equipe fora do quadro recebe quadro e resumo sem as linhas — as regras do banco são essas e não foram alteradas
+
+## 2. Criação: função do aplicativo, etapas prometidas, criação única
+ok   | moderador da equipe cria o quadro; quem criou vira administrador do quadro | OK · effect confirmed
+ok   | as etapas prometidas existem no banco e voltam na resposta, na ordem | Solicitações,Backlog,Fazendo,Aprovação Interna,Em Ajuste,Entregue
+ok   | sem chave a resposta avisa que não há proteção contra repetição
+ok   | repetir a criação (mesmo nome, outra caixa e espaços): devolve o mesmo quadro, nada criado nem alterado | OK · mesmo ID true · quadros 1
+ok   | outra conta gestora pedindo o mesmo nome recebe o mesmo quadro
+ok   | com idempotency_key: a repetição recupera o primeiro resultado, um quadro só
+ok   | mesma chave com outro conteúdo: conflito, nada criado | CONFLICT
+ok   | 10 criações simultâneas com a mesma chave: um quadro, um ID, 6 etapas | OK 10/10 · IDs 1 · quadros 1
+ok   | 8 criações simultâneas do mesmo nome, com chaves e contas diferentes: um quadro, todas recebem o mesmo | OK 8/8 · IDs 1 · quadros 1
+ok   | 6 criações simultâneas do mesmo nome SEM chave (migração instalada): um quadro, todas recebem o mesmo | OK 6/6 · IDs 1 · quadros 1
+ok   | executor da equipe e administrador de outra equipe não criam; equipe alheia e inexistente recebem a mesma recusa | PERMISSION_DENIED/PERMISSION_DENIED/PERMISSION_DENIED
+ok   | equipe no limite de quadros do plano: PLAN_LIMIT, nada criado (nem etapas) | PLAN_LIMIT · PLAN_LIMIT_BOARDS: O plano Mini fictício permite até 1 quadro(s). Faça upgrade para criar mais.
+ok   | caminho anterior do MCP (inserção direta na tabela): recusado para moderador e, para o dono, cria quadro sem etapa e sem integrante — por isso a criação passou a usar a função do aplicativo | moderador: 42501 · dono: 0 etapas, 0 integrantes
+ok   | sem a migração instalada, com chave: UNSUPPORTED e nada criado (nunca grava sem a proteção pedida) | UNSUPPORTED
+ok   | sem a migração instalada, sem chave: cria com etapas e a repetição devolve o mesmo quadro
+obs  | sem a migração instalada, 6 criações simultâneas do mesmo nome sem chave: 6 quadro(s) no banco, 6/6 respostas OK — a conferência de nome da função do aplicativo não é atômica; a resposta avisa (6 aviso(s))
+
+## 3. Edição com versão: a edição obsoleta é recusada e a mais recente é preservada
+ok   | edição baseada na versão atual: gravada, e a resposta traz a nova versão | v0 2026-12-29T12:40:29.954194+00:00 → v1 2026-12-29T12:40:30.486841+00:00
+ok   | edição de outra pessoa baseada na versão anterior: CONFLICT, nada gravado, a mais recente preservada | CONFLICT · O quadro foi alterado depois da versão em que esta edição se baseou. Nada foi gravado: a versão mais recente foi preservada.
+ok   | depois de ler de novo, a mesma pessoa edita e as duas alterações ficam
+ok   | 6 edições simultâneas sobre a mesma versão: uma vence, cinco recebem CONFLICT, o banco fica com a vencedora | gravadas 1 · conflitos 5 · no banco: Quadro X — corrida 3
+ok   | a versão é comparada como instante (aceita o mesmo horário em outro formato) | 2026-12-29T12:40:30.528854+00:00 ≡ 2026-12-29T12:40:30.528854Z
+ok   | valores já vigentes: nada é gravado e não há conflito a declarar
+ok   | sem expected_updated_at: grava sobre a versão lida na chamada e avisa
+ok   | executor do quadro: recusado pelo MCP; moderador da equipe fora do quadro: aceito pelo MCP e sem efeito no banco (recusa, não conflito); outra equipe: igual a quadro inexistente — nada muda | executor PERMISSION_DENIED · moderador da equipe NOT_FOUND · outra equipe NOT_FOUND
+obs  | pelo caminho do aplicativo a edição não leva versão: 1 linha gravada por cima — a condição de versão existe só no MCP

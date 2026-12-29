@@ -54,7 +54,7 @@ Sem chave, por já não duplicarem:
 | atualizações, mudanças de etapa, arquivamento, exclusões | Levam ao mesmo estado; `effect: already_applied` (MCP-08) |
 | join_team_with_code | Entrada única por conta |
 
-Ainda sem proteção (próxima leva, registrados no roteiro): `create_note`, `create_template`, `create_recurring_demand`, `create_project`, `create_board`, `confirm_attachment_upload`. Repetir cria outro registro. Ficaram fora por não fazerem parte do fluxo do Marketing OS e por `create_project` e `create_board` terem regras próprias no banco.
+Ainda sem proteção (próxima leva, registrados no roteiro): `create_note`, `create_template`, `create_recurring_demand`, `create_project`, `confirm_attachment_upload` (`create_board` entrou na MCP-22, com migração própria preparada). Repetir cria outro registro. Ficaram fora por não fazerem parte do fluxo do Marketing OS e por `create_project` e `create_board` terem regras próprias no banco.
 
 ## 4. Arquivos
 

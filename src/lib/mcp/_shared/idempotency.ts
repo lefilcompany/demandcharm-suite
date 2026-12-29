@@ -22,6 +22,7 @@ import { stable } from "./pagination";
 /** Comandos protegidos nesta leva; a mesma lista existe na função do banco. */
 export const IDEMPOTENT_OPERATIONS = [
   "create_demand", "create_demand_with_subdemands", "create_demand_request", "post_comment", "log_time_entry", "create_subtask",
+  "create_board", // MCP-22
 ] as const;
 export type IdempotentOperation = (typeof IDEMPOTENT_OPERATIONS)[number];
 
@@ -60,7 +61,8 @@ type Failure = ReturnType<typeof err>;
 /** Erros da função: ela é tudo ou nada, então em qualquer falha nada ficou gravado. */
 export function writeError(e: PgError, nothing = "Nada foi gravado."): Failure {
   const message = e.message ?? "";
-  if (e.code === "PGRST202" || /could not find the function/i.test(message)) {
+  // Função instalada sem este comando (migração da operação ainda não aplicada): igual a função ausente.
+  if (e.code === "PGRST202" || /could not find the function/i.test(message) || message.startsWith("VALIDATION: operação sem proteção de idempotência")) {
     return err("UNSUPPORTED", `A proteção contra repetição ainda não está instalada no banco do SoMA+. ${nothing}`, {
       recovery: ["Repetir sem idempotency_key e sem aeiou_origin composto, ciente de que não há proteção", "Usar a interface do SoMA+"],
     });
@@ -79,7 +81,8 @@ export function writeError(e: PgError, nothing = "Nada foi gravado."): Failure {
 }
 
 export type WriteOutcome =
-  | { error: Failure }
+  /** `pg` é a falha original do banco, para o handler que precisa distinguir o motivo (nunca vai na resposta). */
+  | { error: Failure; pg?: PgError }
   | { result: { [key: string]: Json | undefined }; idempotency: IdempotencyInfo };
 
 /**
@@ -100,7 +103,7 @@ export async function idempotentWrite(client: Db, spec: {
     p_team_id: spec.teamId, p_operation: spec.operation, p_args: spec.args,
     ...(spec.key ? { p_idempotency_key: spec.key, p_request_hash: hash } : {}),
   });
-  if (error) return { error: writeError(error) };
+  if (error) return { error: writeError(error), pg: error };
   const out = jsonObject(data);
   const result = jsonObject(out?.result);
   if (!out || !result) return { error: err("DB_ERROR", "O banco não devolveu o resultado da gravação; o efeito não foi confirmado. Consulte o estado atual antes de repetir.") };

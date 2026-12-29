@@ -22,9 +22,9 @@
 | join_team_with_code | ação | success, effect, already_member, team_id, role, joined_at, result | 1 |
 | get_plan_limits | leitura | state, in_force, subscription, limits, limits_source | 1 |
 | list_boards | lista | boards, count | 1 |
-| get_board | leitura | board | 1 |
-| create_board | criação | success, operation, board | 1 |
-| update_board | alteração | success, operation, effect, board | 1 |
+| get_board | leitura | board, access | 1 |
+| create_board | criação | success, operation, board, statuses, statuses_count, effect, already_existed, idempotency | 1 |
+| update_board | alteração | success, operation, effect, board | 2 |
 | archive_board | indisponível | — | 0 |
 | list_board_members | lista | members, count | 1 |
 | add_board_member | criação | success, operation, member | 1 |

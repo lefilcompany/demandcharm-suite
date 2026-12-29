@@ -200,6 +200,11 @@
             "confirmation": {
               "$ref": "#/properties/profile",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -397,6 +402,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/profile",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -625,6 +635,11 @@
             "confirmation": {
               "$ref": "#/properties/profile",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -821,6 +836,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/teams/items",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -1019,6 +1039,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/team",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -1285,6 +1310,11 @@
             "confirmation": {
               "$ref": "#/properties/members/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -1533,6 +1563,11 @@
             "confirmation": {
               "$ref": "#/properties/performances/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -1771,6 +1806,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/steps",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -2011,6 +2051,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/subscription/anyOf/0",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -2263,6 +2308,11 @@
             "confirmation": {
               "$ref": "#/properties/boards/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -2277,7 +2327,7 @@
       {
         "name": "get_board",
         "title": "Get board",
-        "description": "Fetch a single board by id.",
+        "description": "Fetch a single board by id, with how your account sees it (`access`: your board role, whether you see it as a board member or as a team manager, and which demand rows you can list). `board.updated_at` is the version to send as `expected_updated_at` in update_board. A board you cannot see answers NOT_FOUND, the same as a board that does not exist; if your account can read some of its demands through a project, the answer says the access is partial.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -2347,6 +2397,41 @@
               "type": "object",
               "properties": {},
               "additionalProperties": true,
+              "description": "Presente no sucesso."
+            },
+            "access": {
+              "type": "object",
+              "properties": {
+                "board_role": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Your role in the board; null when you are not a board member."
+                },
+                "via": {
+                  "type": "string",
+                  "enum": [
+                    "board_member",
+                    "team_manager"
+                  ]
+                },
+                "demand_rows": {
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "own_requests",
+                    "outside_board"
+                  ],
+                  "description": "Demand rows your account can list in this board: all, only the ones you requested, or none through the board (only through projects)."
+                }
+              },
+              "required": [
+                "board_role",
+                "via",
+                "demand_rows"
+              ],
+              "additionalProperties": false,
               "description": "Presente no sucesso."
             },
             "success": {
@@ -2461,6 +2546,11 @@
             "confirmation": {
               "$ref": "#/properties/board",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -2475,7 +2565,7 @@
       {
         "name": "create_board",
         "title": "Create board",
-        "description": "Create a new board in a team. The board is initialized with default statuses.",
+        "description": "Create a board in a team (team admins and moderators), through the same routine as the app: the creator becomes board admin and the default Kanban stages are created; they come back in `statuses`. Board names are unique within a team: asking again for a name that already exists creates nothing and returns the existing board (`already_existed: true`, `effect: already_applied`). Send `idempotency_key` to make a retry return the first result.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -2492,11 +2582,16 @@
             "name": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 200
+              "maxLength": 100
             },
             "description": {
               "type": "string",
               "maxLength": 2000
+            },
+            "idempotency_key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{8,200}$",
+              "description": "Client-generated key for this write intent (e.g. a UUID, or <recommendation_id>:<action>). Repeating the call with the same key and the same content returns the first result without writing again; the same key with different content is refused. Kept for 7 days, per team, account and tool. Use a different key for each distinct action, even from the same AEIOU recommendation."
             }
           },
           "required": [
@@ -2566,16 +2661,82 @@
               "description": "Presente no sucesso."
             },
             "board": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Presente no sucesso."
+            },
+            "statuses": {
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/board"
+              },
+              "description": "Presente no sucesso."
+            },
+            "statuses_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "effect": {
               "anyOf": [
                 {
-                  "type": "object",
-                  "properties": {},
-                  "additionalProperties": true
+                  "type": "string",
+                  "enum": [
+                    "confirmed",
+                    "already_applied"
+                  ]
                 },
                 {
-                  "type": "null"
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "partial",
+                        "unverified"
+                      ]
+                    }
+                  ]
                 }
               ],
+              "description": "Sucesso e erro."
+            },
+            "already_existed": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "idempotency": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "$ref": "#/properties/open_url"
+                },
+                "protected": {
+                  "type": "boolean"
+                },
+                "replayed": {
+                  "type": "boolean",
+                  "description": "true when this result comes from an earlier call with the same key; nothing was written now."
+                },
+                "recorded_at": {
+                  "$ref": "#/properties/open_url"
+                },
+                "expires_at": {
+                  "$ref": "#/properties/open_url"
+                }
+              },
+              "required": [
+                "key",
+                "protected",
+                "replayed",
+                "recorded_at",
+                "expires_at"
+              ],
+              "additionalProperties": false,
               "description": "Presente no sucesso."
             },
             "error_code": {
@@ -2649,21 +2810,12 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "retryable": {
-              "type": "boolean",
+              "$ref": "#/properties/idempotency/properties/protected",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "request_id": {
               "type": "string",
               "minLength": 1,
-              "description": "Presente no erro de negócio (isError: true)."
-            },
-            "effect": {
-              "type": "string",
-              "enum": [
-                "none",
-                "partial",
-                "unverified"
-              ],
               "description": "Presente no erro de negócio (isError: true)."
             },
             "attachment_id": {
@@ -2675,15 +2827,20 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "steps": {
-              "$ref": "#/properties/board/anyOf/0",
+              "$ref": "#/properties/board",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "resume": {
-              "$ref": "#/properties/board/anyOf/0",
+              "$ref": "#/properties/board",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "confirmation": {
-              "$ref": "#/properties/board/anyOf/0",
+              "$ref": "#/properties/board",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -2699,7 +2856,7 @@
       {
         "name": "update_board",
         "title": "Update board",
-        "description": "Update board name or description.",
+        "description": "Update board name or description. Send `expected_updated_at` with the `updated_at` you read (get_board or list_boards): if the board changed since then the edit is refused with CONFLICT and nothing is written. The answer brings the new `updated_at`. `effect` is `already_applied` when the board already has the requested values.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -2721,6 +2878,11 @@
             "description": {
               "type": "string",
               "maxLength": 2000
+            },
+            "expected_updated_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Version the edit is based on: the board's updated_at as last read."
             }
           },
           "required": [
@@ -2919,6 +3081,11 @@
             "confirmation": {
               "$ref": "#/properties/board",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -3113,6 +3280,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/steps",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -3362,6 +3534,11 @@
             "confirmation": {
               "$ref": "#/properties/members/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -3594,6 +3771,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/member/anyOf/0",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -3839,6 +4021,11 @@
             "confirmation": {
               "$ref": "#/properties/member",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -4073,6 +4260,11 @@
             "confirmation": {
               "$ref": "#/properties/steps",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -4278,6 +4470,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/statuses/items",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -4527,6 +4724,11 @@
             "confirmation": {
               "$ref": "#/properties/services/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -4755,6 +4957,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/attachment/anyOf/0",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -5027,6 +5234,11 @@
             "confirmation": {
               "$ref": "#/properties/demands/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -5291,6 +5503,11 @@
             "confirmation": {
               "$ref": "#/properties/demands/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -5495,6 +5712,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/demand",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -5841,6 +6063,11 @@
             "confirmation": {
               "$ref": "#/properties/demand",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -6114,6 +6341,11 @@
             "confirmation": {
               "$ref": "#/properties/demand",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -6342,6 +6574,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/demand",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -6581,6 +6818,11 @@
             "confirmation": {
               "$ref": "#/properties/assignee",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -6798,6 +7040,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/assignee/anyOf/0",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -7028,6 +7275,11 @@
             "confirmation": {
               "$ref": "#/properties/steps",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -7245,6 +7497,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/dependency/anyOf/0",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -7475,6 +7732,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/demand",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -7734,6 +7996,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/steps",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -8104,6 +8371,11 @@
             "confirmation": {
               "$ref": "#/properties/result",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -8341,6 +8613,11 @@
             "confirmation": {
               "$ref": "#/properties/result",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -8558,6 +8835,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/demand",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -8806,6 +9088,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/subtasks/items",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -9062,6 +9349,11 @@
             "confirmation": {
               "$ref": "#/properties/subtask/anyOf/0",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -9290,6 +9582,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/subtask",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -9522,6 +9819,11 @@
             "confirmation": {
               "$ref": "#/properties/subtask",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -9751,6 +10053,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/steps",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -10007,6 +10314,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/comments/items",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -10267,6 +10579,11 @@
             "confirmation": {
               "$ref": "#/properties/comment/anyOf/0",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -10496,6 +10813,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/steps",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -10745,6 +11067,11 @@
             "confirmation": {
               "$ref": "#/properties/attachments/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -10955,6 +11282,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/steps",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -11208,6 +11540,11 @@
             "confirmation": {
               "$ref": "#/properties/steps/anyOf/0",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -11448,6 +11785,11 @@
             "confirmation": {
               "$ref": "#/properties/steps",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -11677,6 +12019,11 @@
             "confirmation": {
               "$ref": "#/properties/attachment/anyOf/0",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -11895,6 +12242,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/timer/anyOf/0",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -12119,6 +12471,11 @@
             "confirmation": {
               "$ref": "#/properties/steps",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -12314,6 +12671,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/timer/anyOf/0",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -12569,6 +12931,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/entries/items",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -12827,6 +13194,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/entry/anyOf/0",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -13094,6 +13466,11 @@
             "confirmation": {
               "$ref": "#/properties/services/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -13291,6 +13668,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/service",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -13508,6 +13890,11 @@
             "confirmation": {
               "$ref": "#/properties/steps",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -13719,6 +14106,11 @@
             "confirmation": {
               "$ref": "#/properties/steps",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -13912,6 +14304,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/steps",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -14164,6 +14561,11 @@
             "confirmation": {
               "$ref": "#/properties/notes/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -14361,6 +14763,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/note",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -14599,6 +15006,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/note/anyOf/0",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -14845,6 +15257,11 @@
             "confirmation": {
               "$ref": "#/properties/note",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -15074,6 +15491,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/note",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -15331,6 +15753,11 @@
             "confirmation": {
               "$ref": "#/properties/projects/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -15528,6 +15955,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/project",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -15753,6 +16185,11 @@
             "confirmation": {
               "$ref": "#/properties/project/anyOf/0",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -15970,6 +16407,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/link/anyOf/0",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -16236,6 +16678,11 @@
             "confirmation": {
               "$ref": "#/properties/requests/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -16433,6 +16880,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/request",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -16707,6 +17159,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/request/anyOf/0",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -17007,6 +17464,11 @@
             "confirmation": {
               "$ref": "#/properties/request",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -17266,6 +17728,11 @@
             "confirmation": {
               "$ref": "#/properties/templates/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -17463,6 +17930,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/template",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -17709,6 +18181,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/template/anyOf/0",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -17968,6 +18445,11 @@
             "confirmation": {
               "$ref": "#/properties/template",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -18197,6 +18679,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/steps",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -18457,6 +18944,11 @@
             "confirmation": {
               "$ref": "#/properties/recurring/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -18654,6 +19146,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/recurring",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -18939,6 +19436,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/recurring/anyOf/0",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -19234,6 +19736,11 @@
             "confirmation": {
               "$ref": "#/properties/recurring",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -19459,6 +19966,11 @@
             "confirmation": {
               "$ref": "#/properties/recurring",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -19683,6 +20195,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/recurring",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -19913,6 +20430,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/steps",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -20166,6 +20688,11 @@
             "confirmation": {
               "$ref": "#/properties/notifications/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -20391,6 +20918,11 @@
             "confirmation": {
               "$ref": "#/properties/notification",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -20585,6 +21117,11 @@
             "confirmation": {
               "$ref": "#/properties/steps",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -20773,6 +21310,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/preferences",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -20982,6 +21524,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/updated/items",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -21245,6 +21792,11 @@
             "confirmation": {
               "$ref": "#/properties/token",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -21493,6 +22045,11 @@
             "confirmation": {
               "$ref": "#/properties/tokens/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -21717,6 +22274,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/steps",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -21961,6 +22523,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/steps",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -22222,6 +22789,11 @@
             "confirmation": {
               "$ref": "#/properties/overdue/items",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -22482,6 +23054,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/due_soon/items",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -22771,6 +23348,11 @@
             "confirmation": {
               "$ref": "#/properties/scope",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -22986,6 +23568,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/at_risk/items",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -23212,6 +23799,11 @@
             "confirmation": {
               "$ref": "#/properties/period",
               "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
             }
           },
           "required": [
@@ -23401,6 +23993,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/steps",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -23602,6 +24199,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/steps",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },
@@ -23809,6 +24411,11 @@
             },
             "confirmation": {
               "$ref": "#/properties/features",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
               "description": "Presente no erro de negócio (isError: true)."
             }
           },

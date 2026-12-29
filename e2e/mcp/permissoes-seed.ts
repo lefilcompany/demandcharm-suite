@@ -25,6 +25,6 @@ for(const [n,name] of [[40,'Backlog'],[41,'Fazendo'],[42,'Entregue']] as const) 
  sql+=`insert into demand_statuses(id,name) values('${id(n)}','${name}');`;
  for(const b of [10,12])sql+=`insert into board_statuses(board_id,status_id,position) values('${id(b)}','${id(n)}',${n-40});`;
 }
-execFileSync('psql',[PG,'-v','ON_ERROR_STOP=1','-c',sql],{stdio:'pipe'});
+execFileSync('psql',[PG,'-v','ON_ERROR_STOP=1','-c',sql],{stdio:'pipe',env:{PATH:process.env.PATH!,PGSSLMODE:'disable'}});
 writeFileSync('/tmp/mcp20-local.json',JSON.stringify({teamA:id(11),boardA:id(10),teamB:id(13),boardB:id(12),users}));
 console.log("Dez contas fictícias, duas equipes, dois quadros e três etapas criados só no banco local.");

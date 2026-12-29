@@ -67,3 +67,10 @@ $function$
 
 -- Relações que a API de dados precisa conhecer para as leituras dos handlers.
 alter table public.board_statuses add constraint board_statuses_status_id_fkey foreign key (status_id) references public.demand_statuses (id);
+
+-- MCP-22: desde a MCP-20 a conferência de permissão lê a etapa da demanda junto com ela e consulta o papel na equipe;
+-- o banco local precisa dessa relação e dessa função (definição do catálogo, sem o perfil de gestor de projetos).
+alter table public.demands add foreign key (status_id) references public.demand_statuses(id);
+create function public.is_team_admin_or_moderator(_user_id uuid, _team_id uuid) returns boolean language sql stable security definer set search_path to 'public' as $$
+  select exists (select 1 from public.team_members where user_id = _user_id and team_id = _team_id and role in ('admin','moderator'))
+$$;
