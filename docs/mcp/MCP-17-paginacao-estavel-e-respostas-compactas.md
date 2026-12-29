@@ -162,3 +162,7 @@ Mudança no meio da leitura (depois da 3ª página de 100): 5 criadas no topo, 4
 - Banco real com sessão: o percurso rodou no banco local; no banco do SoMA+ só as projeções foram conferidas (sem sessão, sem linhas). Falta repetir com contas de teste e as políticas por linha.
 - Ordenação de texto: o banco local usa outra regra de ordenação alfabética que o do SoMA+. A continuação usa a mesma regra da ordenação em cada banco, mas a sequência de nomes acentuados no banco real não foi comparada.
 - Decisão do Kelven: trocar a projeção padrão para `summary`.
+
+## Atualização da MCP-25 (29/12/2026)
+
+`list_demands` e `search_demands` ganharam os filtros `assignee_id`/`assignee_role` (e, na busca, `status_id` e `priority`), todos na impressão digital do cursor. A linha completa passou a ter `responsible_id` além dos 18 campos; a resumida tem 12 (`responsible_id` e `is_overdue` incluídos). A busca deixou de tratar `%`, `_` e `*` como curingas. Detalhes em `MCP-25-listas-e-busca-de-demandas.md`.

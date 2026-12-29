@@ -33,8 +33,8 @@
 | list_board_statuses | lista | statuses, count | 1 |
 | list_board_services | lista | services, count | 1 |
 | attach_service_to_board | criação | success, operation, attachment, effect, already_attached, limit_change, previous_monthly_limit, unlimited, board, service | 1 |
-| list_demands | lista | demands, count | 1 |
-| search_demands | lista | demands, count | 1 |
+| list_demands | lista | demands, count, reference (MCP-25) | 1 |
+| search_demands | lista | demands, count, reference (MCP-25) | 1 |
 | get_demand | leitura | demand, assignees | 1 |
 | create_demand | criação | success, operation, effect, demand, assignees, responsible_user_id | 1 |
 | update_demand | alteração | success, operation, effect, demand, deadline | 3 |

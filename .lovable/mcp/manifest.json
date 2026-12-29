@@ -5087,7 +5087,7 @@
       {
         "name": "list_demands",
         "title": "List demands",
-        "description": "List demands on a board, newest first. Optional filters: status_id, priority, include_archived. Use view: 'summary' for compact rows and get_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+        "description": "List demands on a board, newest first. Optional filters, all applied in the database and combinable: status_id, priority, assignee_id (the responsible by default; assignee_role: 'any' includes followers), include_archived. Each row carries responsible_id and is_overdue (same rule and date as the board summary; see `reference`). Use view: 'summary' for compact rows and get_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -5112,8 +5112,26 @@
                 "urgent"
               ]
             },
+            "assignee_id": {
+              "$ref": "#/properties/board_id",
+              "description": "Only demands of this person. By default the person must be the responsible (primary assignee); see assignee_role."
+            },
+            "assignee_role": {
+              "type": "string",
+              "enum": [
+                "responsible",
+                "any"
+              ],
+              "description": "responsible (default) = the person is the primary assignee; any = responsible or follower. Requires assignee_id."
+            },
             "include_archived": {
               "type": "boolean"
+            },
+            "timezone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "IANA timezone used for is_overdue (default America/Fortaleza). Same rule and date as the board summary."
             },
             "limit": {
               "type": "integer",
@@ -5230,6 +5248,12 @@
             "total_count": {
               "type": "integer",
               "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "reference": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
               "description": "Presente no sucesso."
             },
             "success": {
@@ -5363,7 +5387,7 @@
       {
         "name": "search_demands",
         "title": "Search demands",
-        "description": "Search demands by title/description across accessible boards, newest first. Use to resolve names into IDs. Use view: 'summary' for compact rows. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+        "description": "Search demands whose title or description contains the text (case-insensitive, accents and punctuation matched literally, no wildcards), across the boards the account can read, newest first. Optional filters, all applied in the database and combinable: team_id, board_id, status_id, priority, assignee_id (the responsible by default; assignee_role: 'any' includes followers). Archived demands are excluded. Each row carries responsible_id and is_overdue (same rule and date as the board summary; see `reference`). Use view: 'summary' for compact rows and get_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -5383,6 +5407,36 @@
             },
             "board_id": {
               "$ref": "#/properties/team_id"
+            },
+            "status_id": {
+              "$ref": "#/properties/team_id"
+            },
+            "priority": {
+              "type": "string",
+              "enum": [
+                "low",
+                "medium",
+                "high",
+                "urgent"
+              ]
+            },
+            "assignee_id": {
+              "$ref": "#/properties/team_id",
+              "description": "Only demands of this person. By default the person must be the responsible (primary assignee); see assignee_role."
+            },
+            "assignee_role": {
+              "type": "string",
+              "enum": [
+                "responsible",
+                "any"
+              ],
+              "description": "responsible (default) = the person is the primary assignee; any = responsible or follower. Requires assignee_id."
+            },
+            "timezone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "IANA timezone used for is_overdue (default America/Fortaleza). Same rule and date as the board summary."
             },
             "limit": {
               "type": "integer",
@@ -5499,6 +5553,12 @@
             "total_count": {
               "type": "integer",
               "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "reference": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
               "description": "Presente no sucesso."
             },
             "success": {

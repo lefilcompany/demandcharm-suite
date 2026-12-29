@@ -26,7 +26,7 @@ export function fakeRow(overrides: Record<string, unknown> = {}) {
     created_at: "2099-01-01T10:00:00Z", meeting_plan: null, trash_expires_at: null,
     current: { active_total: 0, open: 0, delivered_total: 0, overdue: 0, due_soon_7d: 0 },
     demand: { id: ID }, assignee: { user_id: USER, is_primary: true }, assignees: [],
-    object_exists: false, other_references: 0, parent_id: ID, new_due_date: "2099-02-01", monthly_limit: 0,
+    object_exists: false, other_references: 0, parent_id: ID, new_due_date: "2099-02-01", monthly_limit: 0, is_overdue_now: false,
     ...overrides,
   };
 }

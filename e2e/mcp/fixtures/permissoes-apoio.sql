@@ -108,3 +108,6 @@ $function$;
 alter table demand_share_tokens alter id set default gen_random_uuid(), alter created_at set default now(), alter is_active set default true, alter auto_join_board set default false;
 alter table demand_templates alter id set default gen_random_uuid(), alter created_at set default now(), alter updated_at set default now();
 alter table notes alter id set default gen_random_uuid(), alter created_at set default now(), alter updated_at set default now(), alter archived set default false;
+
+-- MCP-25: as listas de demandas leem o responsável junto com a demanda; a API de dados só junta tabelas ligadas por chave, como no SoMA+.
+alter table public.demand_assignees add foreign key (demand_id) references public.demands(id) on delete cascade;

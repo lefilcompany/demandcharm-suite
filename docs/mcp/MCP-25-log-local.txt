@@ -1,0 +1,126 @@
+MCP-25 — lista e busca de demandas no banco local isolado · 2026-12-29T13:32:08.173Z
+conferências: 48 · falhas: 0
+obs  | quadro X: 1220 ativas e 40 na lixeira, em 45 horários de criação; quadro Z: 181; quadro Y (outra equipe): 1.
+obs  | pessoas no quadro X: 732 com responsável marcado, 242 só com participante (sem responsável marcado), 246 sem ninguém.
+
+## 1. Filtros combinados em list_demands (união das páginas × consulta de referência no banco)
+filtros | páginas (limite 37) | linhas | referência | mesmos IDs na mesma ordem | sem repetição
+responsável = agente | 7 | 246 | 246 | sim | sim
+qualquer vínculo = agente | 20 | 731 | 731 | sim | sim
+responsável = coordenação | 7 | 244 | 244 | sim | sim
+etapa Fazendo + prioridade alta | 3 | 102 | 102 | sim | sim
+etapa A Iniciar + responsável = agente | 3 | 83 | 83 | sim | sim
+prioridade urgente + responsável = administração | 2 | 60 | 60 | sim | sim
+etapa Entregue + prioridade baixa + qualquer vínculo = agente | 2 | 60 | 60 | sim | sim
+etapa Fazendo + prioridade média + responsável = coordenação | 1 | 21 | 21 | sim | sim
+responsável = pessoa sem demandas (fora do quadro) | 1 | 0 | 0 | sim | sim
+ok   | os nove filtros combinados devolvem exatamente os IDs da referência, na mesma ordem, sem repetição
+ok   | etapa, prioridade, quadro e responsável vão na consulta enviada ao banco
+ok   | cada linha traz responsible_id igual ao vínculo principal
+ok   | os vínculos lidos para o filtro não saem na resposta
+ok   | sem filtro de pessoa: responsible_id de todas as linhas confere com o banco (nulo quando não há responsável marcado)
+ok   | total_count com filtro de pessoa é o número da referência | 246
+ok   | include_archived combina com o responsável | 250
+ok   | trocar o responsável ou o tipo de vínculo entre páginas invalida o cursor
+ok   | assignee_role sem assignee_id é recusado sem ler
+ok   | fuso inexistente é recusado
+
+## 2. Busca: acentos, pontuação e títulos iguais (search_demands × referência no banco)
+texto buscado | linhas | referência (contém, sem diferenciar maiúsculas) | mesmos IDs e ordem
+"ação" | 4 | 4 | sim
+"AÇÃO" | 4 | 4 | sim
+"Acao" | 1 | 1 | sim
+"e-mail (v2), \"final\"" | 1 | 1 | sim
+"100%" | 1 | 1 | sim
+"%" | 1 | 1 | sim
+"_" | 1 | 1 | sim
+"relatorio_2026" | 1 | 1 | sim
+"a*b" | 1 | 1 | sim
+"*" | 1 | 1 | sim
+"C++" | 1 | 1 | sim
+"[urgente]?" | 1 | 1 | sim
+"R$ 1.500,00" | 1 | 1 | sim
+"d'água & cia." | 1 | 1 | sim
+"C:\\pasta\\arquivo" | 1 | 1 | sim
+"ponto e vírgula." | 1 | 1 | sim
+"Título repetido" | 3 | 3 | sim
+"Relatório mensal" | 134 | 134 | sim
+"(" | 1 | 1 | sim
+"." | 1401 | 1401 | sim
+"texto que não existe em nenhuma demanda" | 0 | 0 | sim
+ok   | as 21 buscas devolvem exatamente a referência, na mesma ordem
+ok   | acento é respeitado: "ação" acha "Ação" e "AÇÃO", não acha "Acao"
+ok   | % digitado é texto, não curinga: só a demanda com "100%"
+ok   | _ digitado é texto: "relatorio_2026" não acha "relatorioX2026"
+ok   | * digitado é texto: "a*b" não acha "axb"
+obs  | consulta anterior (ilike) para "a*b": 1393 linhas, incluindo "Arquivo relatorioX2026 axb" — o asterisco virava curinga; agora: 1.
+obs  | consulta anterior (ilike) para "%": 1401 linhas (todas); agora: 1.
+ok   | títulos iguais com o mesmo horário: três demandas distintas, em páginas de 2, sem repetir nem perder
+ok   | 134 títulos iguais percorridos em páginas de 25 | 25,25,25,25,25,9
+
+busca + filtros | linhas | referência | mesmos IDs e ordem
+"demanda" + quadro X + etapa Fazendo + prioridade alta + responsável = agente | 21 | 21 | sim
+"Relatório" + equipe A + prioridade urgente + qualquer vínculo = agente | 19 | 19 | sim
+"Título repetido" + quadro Z + responsável = agente | 1 | 1 | sim
+"ação" + etapa A Iniciar + responsável = agente (sem quadro) | 2 | 2 | sim
+"briefing" + quadro X + etapa Entregue + prioridade baixa + responsável = coordenação | 20 | 20 | sim
+ok   | as cinco buscas com filtros combinados devolvem a referência
+ok   | busca com mais de mil resultados percorrida até o fim, igual à referência | 1390 em 14 páginas
+ok   | trocar o texto ou um filtro entre páginas invalida o cursor
+
+## 3. A busca e a lista mantêm o escopo autorizado
+ok   | administração da equipe A: três resultados, nenhum da equipe B
+ok   | agente da equipe B: só a demanda da própria equipe
+ok   | agente da equipe B pedindo a equipe A ou o quadro X: lista vazia, sem erro que confirme a existência
+ok   | agente da equipe B filtrando por pessoa da equipe A: nada
+ok   | integrante da equipe A fora dos quadros: nada
+ok   | solicitante: só as demandas que pediu | 25
+ok   | solicitante filtrando por pessoa: só as próprias demandas em que a pessoa participa | 25
+ok   | solicitante: a lista é o mesmo conjunto que a API de dados entrega à mesma sessão | 25
+ok   | filtro de pessoa sem resultado devolve lista vazia, não erro
+
+## 4. Paginação estável: união das páginas × consulta de referência
+consulta | limite | páginas | linhas | referência | mesmos IDs e ordem | sem repetição
+list_demands quadro X | padrão (50) | 25 | 1220 | 1220 | sim | sim
+list_demands quadro X | 7 | 175 | 1220 | 1220 | sim | sim
+list_demands quadro X | 200 | 7 | 1220 | 1220 | sim | sim
+list_demands quadro X, qualquer vínculo = agente | 13 | 57 | 731 | 731 | sim | sim
+ok   | 1220 demandas com empates percorridas em três tamanhos de página, e 731 com filtro de pessoa, sem perda nem repetição
+ok   | inclusão e troca de responsável no meio da leitura: o restante das páginas é exatamente o restante da referência | 214
+
+## 5. Atraso: a lista coincide com o resumo na mesma data
+fonte | data de referência | fuso | atrasadas
+resumo do quadro (board_summary_stats · current.overdue) | 2026-12-29 | America/Fortaleza | 348
+overdue_demands (total_count) | 2026-12-29 | America/Fortaleza | 348
+list_demands (linhas com is_overdue: true, todas as páginas) | 2026-12-29 | America/Fortaleza | 348
+marca gravada demands.is_overdue (desatualizada de propósito) | — | — | 0
+ok   | o número de atrasadas da lista é o do resumo e o de overdue_demands, na mesma data e fuso
+ok   | são as mesmas demandas, uma a uma
+ok   | a marca gravada não é usada: ela diz zero e a lista diz o número do resumo
+ok   | toda linha ativa tem is_overdue verdadeiro ou falso (nenhuma desconhecida) e a resposta não é parcial
+ok   | por etapa, as atrasadas da lista batem com o resumo (entregue com prazo vencido não é atraso) | A Iniciar=175, Fazendo=173, Entregue=0
+ok   | na busca com filtro de pessoa, as atrasadas também são as da regra do resumo | 57
+ok   | demanda na lixeira nunca sai como atrasada
+ok   | solicitante: atraso das próprias demandas pela mesma regra
+obs  | leitor de projeto fora do quadro, com a função de resumo como está hoje no SoMA+: 20 demandas lidas, is_overdue = [true,false], partial = false. A função responde a qualquer conta (achado da MCP-14); a lista só pergunta por demandas que a conta já leu.
+ok   | leitor de projeto, função de hoje: atraso das demandas que ele lê, pela mesma regra
+obs  | o mesmo leitor, com a correção da MCP-14 aplicada só neste banco local: is_overdue = [null], partial = true, aviso: "Situação de atraso indisponível para 20 demanda(s) desta página (is_overdue: null): o resumo do quadro não respondeu para esta conta. Isso não significa que estejam em dia."
+ok   | quando o resumo não responde para a conta, o atraso sai como desconhecido (null), com aviso e partial — nunca como "em dia"
+ok   | com a correção da MCP-14, quem participa do quadro continua com o mesmo número do resumo
+
+## 6. Tamanho das respostas com 181 demandas (caracteres do JSON)
+chamada | demandas | caracteres | em relação à referência
+referência (lista de 181 demandas, colunas da lista completa) | 181 | 187.961 | —
+list_demands limit: 200 (completa) | 181 | 192.397 | 2% maior
+list_demands limit: 200, view: "summary" | 181 | 71.358 | 62% menor
+list_demands (página padrão de 50, completa) | 50 | 53.451 | 72% menor
+list_demands view: "summary" (página padrão de 50) | 50 | 20.313 | 89% menor
+list_demands view: "summary" + responsável = agente | 1 | 829 | 100% menor
+ok   | a referência reproduz o caso relatado (181 demandas, entre 170 e 200 mil caracteres) | 187.961
+ok   | o modo curto traz as mesmas 181 demandas, na mesma ordem, com menos da metade do tamanho | 187.961 → 71.358
+ok   | o modo curto tem só os doze campos de escolha, incluindo responsible_id e is_overdue
+ok   | a lista completa mantém os 18 campos de antes e acrescenta responsible_id
+ok   | o detalhe continua acessível a partir da linha curta (get_demand)
+search_demands limit: 100 (completa) | 100 | 107.031 | —
+search_demands limit: 100, view: "summary" | 100 | 39.931 | 63% menor que a completa
+ok   | na busca, o modo curto traz os mesmos IDs com menos da metade do tamanho

@@ -55,7 +55,7 @@ sql(`
 set session_replication_role = replica;
 truncate demands, demand_time_entries, demand_templates, team_members, profiles, team_performances, team_performance_members, demand_subtasks, services,
   demand_requests, recurring_demands, projects, notifications, notes, demand_interactions, demand_attachments, board_services, boards, board_members,
-  demand_share_tokens, mcp17_facts, demand_due_date_changes;
+  demand_share_tokens, mcp17_facts, demand_due_date_changes, demand_assignees;
 insert into profiles (id, full_name) select ${uid("p")}, 'Pessoa fictícia ' || i from generate_series(1, 130) i;
 insert into boards (id, team_id, name, created_at) values ('${BOARD}', '${TEAM}', 'Quadro fictício', now()), ('${BOARD2}', '${TEAM}', 'Quadro fictício 2', now());
 insert into boards (id, team_id, name, created_at) select unnest(array['${FB.join("','")}']::uuid[]), '${TEAM_F}', 'Quadro de prazos', now();
@@ -252,7 +252,8 @@ section("6. Cliente anterior ao cursor (sem cursor, sem view, sem include_total)
   const cols = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at".split(", ");
   const ref = ids(`select id from demands where board_id='${BOARD}' and not archived ${order("created_at", false)} limit 50`);
   check("list_demands sem argumentos novos: mesmas 50 linhas do topo, com `demands` e `count`", old.count === 50 && same(old.demands.map((d: any) => d.id), ref));
-  check("as linhas trazem os mesmos campos de antes (projeção completa por padrão)", same(Object.keys(old.demands[0]).sort(), [...cols].sort()));
+  // MCP-25: a linha completa ganhou responsible_id; os 18 campos de antes continuam todos lá.
+  check("as linhas trazem os mesmos campos de antes (projeção completa por padrão) e, desde a MCP-25, responsible_id", same(Object.keys(old.demands[0]).sort(), [...cols, "responsible_id"].sort()));
   check("a resposta avisa que há mais itens e como continuar", old.has_more === true && typeof old.next_cursor === "string" && old.warnings.some((x: string) => /next_cursor/.test(x)));
   const lim = sc(await call("list_demands", { board_id: BOARD, limit: 200 }));
   check("limit continua valendo como tamanho da página (200)", lim.count === 200 && lim.limit === 200);

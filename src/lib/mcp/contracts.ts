@@ -193,8 +193,8 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   }),
 
   // ---- demandas
-  list_demands: pageOf("demands"),
-  search_demands: pageOf("demands"),
+  list_demands: pageOf("demands", { reference: record.describe("Date, timezone and rule used for is_overdue (same as the board summary).") }),
+  search_demands: pageOf("demands", { reference: record.describe("Date, timezone and rule used for is_overdue (same as the board summary).") }),
   get_demand: read({ demand: record, assignees: rows }),
   create_demand: created({ effect, demand: record, assignees: list, responsible_user_id: str, idempotency }),
   update_demand: updated({ demand: record.optional(), deadline: record.optional() }),

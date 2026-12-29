@@ -1,6 +1,7 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { idempotentWrite, unprotected, zIdempotencyKey, NO_KEY_WARNING } from "../../_shared/idempotency";
-import { openPage, project, zPage, zView, filterValue } from "../../_shared/pagination";
+import { openPage, project, zPage, zView, type View } from "../../_shared/pagination";
+import { DEMAND_LIST_COLS, DEMAND_SUMMARY, assigneeEmbed, assigneeFilter, type DemandListRow, overdueReference, overdueUnknownWarning, readOverdue, searchFilter, toListedDemand, zAssigneeId, zAssigneeRole, zListTimezone } from "./listing";
 import { z } from "zod";
 import { sb, type Json, type Row, type Update } from "../../_shared/supabase";
 import { jsonObject } from "../../_shared/json";
@@ -11,9 +12,6 @@ import { zUuid, zPriority, zIsoDate, zAeiouOrigin, PRIORITY_DB, definedOnly } fr
 import { callReschedule, decideDeadline, deadlineDay, mixedDeadlineRefusal } from "./deadline";
 
 const DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
-
-/** Projeção resumida das listas: o suficiente para escolher uma demanda; o detalhe vem de get_demand. */
-const DEMAND_SUMMARY = ["id", "title", "status_id", "board_id", "due_date", "priority", "board_sequence_number", "archived", "delivered_at", "created_at"] as const;
 
 type EditableField = "title" | "description" | "priority" | "service_id";
 
@@ -71,51 +69,87 @@ function transactionError(e: { message?: string; code?: string }, resource: stri
 export const listDemandsTool = defineTool({
   name: "list_demands",
   title: "List demands",
-  description: "List demands on a board, newest first. Optional filters: status_id, priority, include_archived. Use view: 'summary' for compact rows and get_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
-  inputSchema: { board_id: zUuid, status_id: zUuid.optional(), priority: zPriority.optional(), include_archived: z.boolean().optional(), ...zPage(), view: zView },
+  description: "List demands on a board, newest first. Optional filters, all applied in the database and combinable: status_id, priority, assignee_id (the responsible by default; assignee_role: 'any' includes followers), include_archived. Each row carries responsible_id and is_overdue (same rule and date as the board summary; see `reference`). Use view: 'summary' for compact rows and get_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: {
+    board_id: zUuid, status_id: zUuid.optional(), priority: zPriority.optional(), assignee_id: zAssigneeId, assignee_role: zAssigneeRole,
+    include_archived: z.boolean().optional(), timezone: zListTimezone, ...zPage(), view: zView,
+  },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ board_id, status_id, priority, include_archived, limit, cursor, include_total, view }, ctx) => {
+  handler: async ({ board_id, status_id, priority, assignee_id, assignee_role, include_archived, timezone, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
+    const person = assigneeFilter(assignee_id, assignee_role);
+    if ("error" in person) return person.error;
+    const ref = overdueReference(timezone);
+    if ("error" in ref) return ref.error;
     const opened = openPage({
       tool: "list_demands", table: "demands", sort: { column: "created_at", ascending: false },
-      userId: ctx.getUserId(), filters: { board_id, status_id, priority, include_archived: !!include_archived }, input: { limit, cursor, include_total }, defaultLimit: 50,
+      userId: ctx.getUserId(), filters: { board_id, status_id, priority, include_archived: !!include_archived, assignee: person.filter },
+      input: { limit, cursor, include_total }, defaultLimit: 50,
     });
     if ("error" in opened) return opened.error;
     const { page } = opened;
-    let q = sb(ctx).from("demands").select(DEMAND_COLS, { count: page.countMode }).eq("board_id", board_id);
+    const client = sb(ctx);
+    let q = client.from("demands").select(DEMAND_LIST_COLS, { count: page.countMode }).eq("board_id", board_id).eq("responsible.is_primary", true);
+    const who = assigneeEmbed(person.filter);
+    if (who) q = q.eq(`${who.embed}.user_id`, who.id).not(who.embed, "is", null);
     if (status_id) q = q.eq("status_id", status_id);
     // O banco guarda a prioridade em português; o contrato do MCP usa low/medium/high/urgent.
     if (priority) q = q.eq("priority", PRIORITY_DB[priority]);
     if (!include_archived) q = q.eq("archived", false);
     const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return page.close("demands", data ?? [], { map: (row) => project(row, view, DEMAND_SUMMARY), total: count });
+    const listed = await listedDemands(client, data ?? [], page.size, view, ref.reference.timezone);
+    return page.close("demands", data ?? [], { map: listed.map, total: count, extras: listed.extras, payload: { reference: ref.reference, partial: listed.partial } });
   },
 });
+
+/** Preparo comum das duas listas: atraso pela regra do resumo, responsável do vínculo principal e projeção. */
+async function listedDemands(client: ReturnType<typeof sb>, rows: DemandListRow[], size: number, view: View | undefined, timezone: string) {
+  // só as linhas da página: a linha lida a mais (para saber se há outra página) não é consultada
+  const { overdue, unknown } = await readOverdue(client, rows.slice(0, size), timezone);
+  return {
+    map: (row: DemandListRow) => project(toListedDemand(row, overdue), view, DEMAND_SUMMARY),
+    partial: unknown > 0,
+    extras: unknown > 0 ? { warnings: [overdueUnknownWarning(unknown)] } : {},
+  };
+}
 
 export const searchDemandsTool = defineTool({
   name: "search_demands",
   title: "Search demands",
-  description: "Search demands by title/description across accessible boards, newest first. Use to resolve names into IDs. Use view: 'summary' for compact rows. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
-  inputSchema: { query: z.string().trim().min(1).max(200), team_id: zUuid.optional(), board_id: zUuid.optional(), ...zPage(100), view: zView },
+  description: "Search demands whose title or description contains the text (case-insensitive, accents and punctuation matched literally, no wildcards), across the boards the account can read, newest first. Optional filters, all applied in the database and combinable: team_id, board_id, status_id, priority, assignee_id (the responsible by default; assignee_role: 'any' includes followers). Archived demands are excluded. Each row carries responsible_id and is_overdue (same rule and date as the board summary; see `reference`). Use view: 'summary' for compact rows and get_demand for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",
+  inputSchema: {
+    query: z.string().trim().min(1).max(200), team_id: zUuid.optional(), board_id: zUuid.optional(), status_id: zUuid.optional(), priority: zPriority.optional(),
+    assignee_id: zAssigneeId, assignee_role: zAssigneeRole, timezone: zListTimezone, ...zPage(100), view: zView,
+  },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ query, team_id, board_id, limit, cursor, include_total, view }, ctx) => {
+  handler: async ({ query, team_id, board_id, status_id, priority, assignee_id, assignee_role, timezone, limit, cursor, include_total, view }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
+    const person = assigneeFilter(assignee_id, assignee_role);
+    if ("error" in person) return person.error;
+    const ref = overdueReference(timezone);
+    if ("error" in ref) return ref.error;
     const opened = openPage({
       tool: "search_demands", table: "demands", sort: { column: "created_at", ascending: false },
-      userId: ctx.getUserId(), filters: { query, team_id, board_id }, input: { limit, cursor, include_total }, defaultLimit: 25,
+      userId: ctx.getUserId(), filters: { query, team_id, board_id, status_id, priority, assignee: person.filter },
+      input: { limit, cursor, include_total }, defaultLimit: 25,
     });
     if ("error" in opened) return opened.error;
     const { page } = opened;
-    let q = sb(ctx).from("demands").select(DEMAND_COLS, { count: page.countMode }).eq("archived", false);
-    // O texto buscado vai entre aspas: vírgula e parênteses não viram outro filtro.
-    const pattern = filterValue(`%${query}%`);
-    q = q.or(`title.ilike.${pattern},description.ilike.${pattern}`);
+    const client = sb(ctx);
+    let q = client.from("demands").select(DEMAND_LIST_COLS, { count: page.countMode }).eq("archived", false).eq("responsible.is_primary", true);
+    const who = assigneeEmbed(person.filter);
+    if (who) q = q.eq(`${who.embed}.user_id`, who.id).not(who.embed, "is", null);
+    // O texto vai como literal: nenhum caractere digitado vira curinga nem outro filtro.
+    q = q.or(searchFilter(query));
     if (team_id) q = q.eq("team_id", team_id);
     if (board_id) q = q.eq("board_id", board_id);
+    if (status_id) q = q.eq("status_id", status_id);
+    if (priority) q = q.eq("priority", PRIORITY_DB[priority]);
     const { data, error, count } = await page.apply(q);
     if (error) return fromPgError(error);
-    return page.close("demands", data ?? [], { map: (row) => project(row, view, DEMAND_SUMMARY), total: count });
+    const listed = await listedDemands(client, data ?? [], page.size, view, ref.reference.timezone);
+    return page.close("demands", data ?? [], { map: listed.map, total: count, extras: listed.extras, payload: { reference: ref.reference, partial: listed.partial } });
   },
 });
 

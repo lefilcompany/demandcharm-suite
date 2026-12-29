@@ -285,3 +285,6 @@ create policy "Board members can view demands" on public.demands for select to p
 create policy "Project viewers can read project demands" on public.demands for select to authenticated using (id in (select get_user_project_demand_ids()));
 create policy requester_own_demands on public.demands as restrictive for select to authenticated using (requester_can_read_work((select auth.uid()), board_id, team_id, created_by));
 -- demand_statuses fica sem regra local: as políticas dessa tabela não foram copiadas; nome e cor da etapa não são o objeto deste teste.
+
+-- MCP-25: as listas de demandas leem o responsável junto com a demanda; a API de dados só junta tabelas ligadas por chave, como no SoMA+.
+alter table public.demand_assignees add foreign key (demand_id) references public.demands(id) on delete cascade;

@@ -1,5 +1,14 @@
 # Roadmap
 
+## MCP-25 — listas e busca de demandas (29/12/2026)
+- [x] list_demands e search_demands com filtro de responsável (vínculo principal; assignee_role any inclui seguidores), combinado no banco com etapa, prioridade, quadro e equipe.
+- [x] Busca literal: acentos e pontuação respeitados; %, _ e * deixaram de ser curingas.
+- [x] is_overdue da linha pela regra do resumo, com data e fuso de referência; desconhecido sai null com aviso.
+- [x] Banco local isolado: 48 conferências, 0 falhas (docs/mcp/MCP-25-log-local.txt); 181 demandas: 187.961 → 71.358 caracteres no modo curto (−62%); 26 testes novos; MCP-17 103/0, MCP-20 798/0.
+- [ ] Aguardando publicação autorizada: as duas ferramentas no servidor publicado com conta de teste e o tamanho com dados reais (não exercitado).
+- [ ] Decisão do Kelven: 984 demandas reais têm participantes sem responsável marcado; o resumo conta o participante mais antigo e o filtro novo só o marcado.
+- [ ] Decisão do Kelven: busca que ignore acentos (exige extensão no banco) e modo curto como padrão da lista de demandas.
+
 ## MCP-24 — catálogo de serviços e limite do vínculo (29/12/2026)
 - [x] list_services resumida por padrão (view: full disponível), escopos todos / raiz / filhos declarados na resposta; união das páginas conferida por conta.
 - [x] attach_service_to_board sem incluir-ou-atualizar: omitido preserva, número altera, null remove, 0 não apaga limite existente; só serviço da equipe do quadro.
