@@ -7552,7 +7552,7 @@
       {
         "name": "add_dependency",
         "title": "Add demand dependency",
-        "description": "Declare that one demand depends on (is blocked by) another.",
+        "description": "Declare that one demand depends on (is blocked by) another. Both demands must be visible to your account, active (not in the trash) and on the same board. Refused, with nothing written: a demand depending on itself, a subdemand depending on its own parent, and a link that would close a cycle. Repeating the same dependency returns the existing link with `effect` \"already_applied\".",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -7636,6 +7636,33 @@
               "const": "create",
               "description": "Presente no sucesso."
             },
+            "effect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "confirmed",
+                    "already_applied"
+                  ]
+                },
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "partial",
+                        "unverified"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "description": "Sucesso e erro."
+            },
             "dependency": {
               "anyOf": [
                 {
@@ -7647,6 +7674,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Presente no sucesso."
+            },
+            "already_linked": {
+              "type": "boolean",
               "description": "Presente no sucesso."
             },
             "error_code": {
@@ -7726,15 +7757,6 @@
             "request_id": {
               "type": "string",
               "minLength": 1,
-              "description": "Presente no erro de negócio (isError: true)."
-            },
-            "effect": {
-              "type": "string",
-              "enum": [
-                "none",
-                "partial",
-                "unverified"
-              ],
               "description": "Presente no erro de negócio (isError: true)."
             },
             "attachment_id": {
@@ -8286,7 +8308,7 @@
       {
         "name": "create_demand_with_subdemands",
         "title": "Create demand with subdemands",
-        "description": "Atomically create a parent demand and its subdemands (and optional dependencies) using the SoMA+ RPC. `status_id` must be the status_id of an active stage of the board; when omitted, the board entry stage is used (subdemands start there too). `aeiou_origin` is stored on the parent and on every subdemand. Send `idempotency_key` so a retried call returns the same parent_id and subdemand_ids instead of creating the set again. Dependency indexes are 1-based positions in `subdemands`.",
+        "description": "Atomically create a parent demand and its subdemands (and optional dependencies) using the SoMA+ RPC. `status_id` must be the status_id of an active stage of the board; when omitted, the board entry stage is used (subdemands start there too). `aeiou_origin` is stored on the parent and on every subdemand. Send `idempotency_key` so a retried call returns the same parent_id and subdemand_ids instead of creating the set again. `dependencies` uses 1-based positions of `subdemands` (first subdemand = 1, last = N). The parent has no index and cannot be part of a dependency. `{ demand_index: 2, depends_on_index: 1 }` means the 2nd subdemand depends on the 1st. An index out of range, a repeated pair, a self-reference or a cycle is refused before anything is written. `id_map` returns the created ID of the parent, of each subdemand (by index) and of each dependency.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -8376,11 +8398,13 @@
                 "properties": {
                   "demand_index": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 1,
+                    "description": "1-based position in `subdemands` of the subdemand that waits."
                   },
                   "depends_on_index": {
                     "type": "integer",
-                    "minimum": 0
+                    "minimum": 1,
+                    "description": "1-based position in `subdemands` of the subdemand it depends on."
                   }
                 },
                 "required": [
@@ -8499,6 +8523,12 @@
               "description": "Presente no sucesso."
             },
             "result": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Presente no sucesso."
+            },
+            "id_map": {
               "type": "object",
               "properties": {},
               "additionalProperties": true,

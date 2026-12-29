@@ -11,6 +11,7 @@ import { urls } from "../../_shared/urls";
 import { zUuid, zPriority, zIsoDate, zCalendarDate, zAeiouOrigin, PRIORITY_DB, definedOnly } from "../../_shared/zod-common";
 import { assigneeState, historyView, HISTORY_LIMIT, type HistoryAccess } from "./detail";
 import { KEPT_RESPONSIBLE_WARNING, RESTORE_GUIDE, deliveredRefusal, isDeliveredStage, lastParticipant, linkRole, moveError, responsibleNotFollower, stageRefusal, trashState, trashedRefusal, type AssigneeLink } from "./transitions";
+import { INDEX_CONVENTION, MAX_CHAIN, checkPlan, cycleRefusal, idMap, otherBoard, ownParent, raceRefusal, selfDependency, trashedEnd, unverifiableChain } from "./tree";
 import { callReschedule, decideDeadline, deadlineDay, mixedDeadlineRefusal } from "./deadline";
 
 const DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
@@ -590,18 +591,88 @@ export const removeFollowerTool = defineTool({
   },
 });
 
+const DEP_COLS = "id, demand_id, depends_on_demand_id, created_at";
+
 export const addDependencyTool = defineTool({
   name: "add_dependency",
   title: "Add demand dependency",
-  description: "Declare that one demand depends on (is blocked by) another.",
+  description:
+    "Declare that one demand depends on (is blocked by) another. Both demands must be visible to your account, active (not in " +
+    "the trash) and on the same board. Refused, with nothing written: a demand depending on itself, a subdemand depending on " +
+    "its own parent, and a link that would close a cycle. Repeating the same dependency returns the existing link with " +
+    "`effect` \"already_applied\".",
   inputSchema: { demand_id: zUuid, depends_on_demand_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, depends_on_demand_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_dependencies")
-      .insert({ demand_id, depends_on_demand_id }).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okCreated({ dependency: data });
+    if (demand_id === depends_on_demand_id) return selfDependency();
+    const client = sb(ctx);
+    const extras = { open_url: urls.demand(demand_id) };
+
+    // Os dois extremos lidos com as políticas da conta: o banco só confere a demanda dependente.
+    const ends = await client.from("demands").select("id, board_id, parent_demand_id, archived").in("id", [demand_id, depends_on_demand_id]);
+    if (ends.error) return fromPgError(ends.error);
+    const dependent = ends.data?.find((d) => d.id === demand_id);
+    const blocker = ends.data?.find((d) => d.id === depends_on_demand_id);
+    if (!dependent || !blocker) return noEffect("uma das duas demandas");
+
+    const readLink = () => client.from("demand_dependencies").select(DEP_COLS)
+      .eq("demand_id", demand_id).eq("depends_on_demand_id", depends_on_demand_id).maybeSingle();
+    const kept = (dependency: Row<"demand_dependencies">) => okCreated({ effect: "already_applied", dependency, already_linked: true }, extras);
+    const existing = await readLink();
+    if (existing.error) return fromPgError(existing.error);
+    if (existing.data) return kept(existing.data);
+
+    if (dependent.archived || blocker.archived) return trashedEnd();
+    if (dependent.board_id !== blocker.board_id) return otherBoard();
+    if (dependent.parent_demand_id === depends_on_demand_id) return ownParent();
+
+    // Ciclo: existe caminho de "depende de" saindo da outra demanda e chegando a esta?
+    const pathBack = async (): Promise<{ steps: number | null; error: ReturnType<typeof fromPgError> | null }> => {
+      const seen = new Set<string>([depends_on_demand_id]);
+      let frontier = [depends_on_demand_id];
+      for (let steps = 1; frontier.length; steps++) {
+        const next: string[] = [];
+        for (let i = 0; i < frontier.length; i += 100) {
+          const { data, error } = await client.from("demand_dependencies").select("demand_id, depends_on_demand_id").in("demand_id", frontier.slice(i, i + 100));
+          if (error) return { steps: null, error: fromPgError(error) };
+          for (const e of data ?? []) {
+            if (e.depends_on_demand_id === demand_id) return { steps, error: null };
+            if (!seen.has(e.depends_on_demand_id)) { seen.add(e.depends_on_demand_id); next.push(e.depends_on_demand_id); }
+          }
+        }
+        if (seen.size > MAX_CHAIN) return { steps: null, error: unverifiableChain() };
+        frontier = next;
+      }
+      return { steps: null, error: null };
+    };
+    const before = await pathBack();
+    if (before.error) return before.error;
+    if (before.steps !== null) return cycleRefusal(before.steps);
+
+    const { data, error } = await client.from("demand_dependencies").insert({ demand_id, depends_on_demand_id }).select(DEP_COLS).maybeSingle();
+    if (error) {
+      if (error.code === "23505") {
+        // outra chamada gravou a mesma dependência no intervalo: vale a que ficou
+        const again = await readLink();
+        if (again.data) return kept(again.data);
+      }
+      if (error.code === "23514") return selfDependency();
+      return transactionError(error, "uma das duas demandas", "Nenhuma dependência foi gravada.");
+    }
+    const dependency = affectedRow(data);
+    if (!dependency) return noEffect("uma das duas demandas");
+
+    // Duas chamadas simultâneas em sentidos opostos passam pela conferência acima: confere de novo e desfaz a própria.
+    const after = await pathBack();
+    if (after.error || after.steps !== null) {
+      const undo = await client.from("demand_dependencies").delete().eq("id", dependency.id).select("id");
+      if (undo.error || !affectedRow(undo.data)) {
+        return err("DB_ERROR", "A dependência foi gravada, mas a conferência de ciclo não pôde ser concluída nem a gravação desfeita. Confira as dependências desta demanda na tela do SoMA+ antes de continuar.");
+      }
+      return after.error ?? raceRefusal();
+    }
+    return okCreated({ effect: "confirmed", dependency, already_linked: false }, extras);
   },
 });
 
@@ -729,7 +800,9 @@ export const createDemandWithSubdemandsTool = defineTool({
     "Atomically create a parent demand and its subdemands (and optional dependencies) using the SoMA+ RPC. `status_id` must be the " +
     "status_id of an active stage of the board; when omitted, the board entry stage is used (subdemands start there too). " +
     "`aeiou_origin` is stored on the parent and on every subdemand. Send `idempotency_key` so a retried call returns the same " +
-    "parent_id and subdemand_ids instead of creating the set again. Dependency indexes are 1-based positions in `subdemands`.",
+    "parent_id and subdemand_ids instead of creating the set again. " + INDEX_CONVENTION + " An index out of range, a repeated " +
+    "pair, a self-reference or a cycle is refused before anything is written. `id_map` returns the created ID of the parent, of " +
+    "each subdemand (by index) and of each dependency.",
   inputSchema: {
     parent: z.object({
       board_id: zUuid,
@@ -748,8 +821,8 @@ export const createDemandWithSubdemandsTool = defineTool({
       service_id: zUuid.optional(),
     })).max(50).optional(),
     dependencies: z.array(z.object({
-      demand_index: z.number().int().min(0),
-      depends_on_index: z.number().int().min(0),
+      demand_index: z.number().int().min(1).describe("1-based position in `subdemands` of the subdemand that waits."),
+      depends_on_index: z.number().int().min(1).describe("1-based position in `subdemands` of the subdemand it depends on."),
     })).max(100).optional(),
     aeiou_origin: zAeiouOrigin.optional(),
     idempotency_key: zIdempotencyKey,
@@ -758,6 +831,10 @@ export const createDemandWithSubdemandsTool = defineTool({
   handler: async (input, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
     const { parent, subdemands, dependencies, aeiou_origin, idempotency_key } = input;
+    // Índices, autorreferência, par repetido e ciclo: recusados antes de qualquer leitura ou gravação.
+    const edges = (dependencies ?? []).map((d) => ({ demand_index: Number(d.demand_index), depends_on_index: Number(d.depends_on_index) }));
+    const invalid = checkPlan(subdemands?.length ?? 0, edges);
+    if (invalid) return invalid;
     const client = sb(ctx);
     const userId = ctx.getUserId()!;
 
@@ -786,11 +863,24 @@ export const createDemandWithSubdemandsTool = defineTool({
     const parentStatus = parent.status_id ?? entry;
     if (!parentStatus || !entry) return err("VALIDATION", "O quadro não tem etapa ativa disponível para receber a demanda. Nada foi criado.");
 
+    // A função composta roda com privilégio próprio: o serviço precisa ser visível para a conta antes de ser ligado.
+    const serviceIds = [...new Set([parent.service_id, ...(subdemands ?? []).map((s) => s.service_id)].filter((v): v is string => !!v))];
+    if (serviceIds.length) {
+      const services = await client.from("services").select("id").in("id", serviceIds);
+      if (services.error) return fromPgError(services.error);
+      const visible = new Set((services.data ?? []).map((s) => s.id));
+      if (serviceIds.some((id) => !visible.has(id))) {
+        return err("VALIDATION", "Um dos serviços informados não existe ou não está visível para sua conta. Nada foi criado.", {
+          recovery: ["Consultar list_services da equipe do quadro e usar o ID devolvido"],
+        });
+      }
+    }
+
     // O banco guarda a prioridade em português; equipe e etapa acompanham cada linha.
     const toDb = (d: { priority?: keyof typeof PRIORITY_DB }) => (d.priority ? { priority: PRIORITY_DB[d.priority] } : {});
     const p_parent = definedOnly({ ...parent, ...toDb(parent), status_id: parentStatus, team_id: board.team_id });
     const p_subdemands = (subdemands ?? []).map((sub) => definedOnly({ ...sub, ...toDb(sub), status_id: entry }));
-    const p_dependencies = dependencies ?? [];
+    const p_dependencies = edges;
 
     let result: Json | undefined;
     let idempotency = unprotected();
@@ -809,9 +899,10 @@ export const createDemandWithSubdemandsTool = defineTool({
     }
     const created = jsonObject(result ?? null);
     if (typeof created?.parent_id !== "string") return err("DB_ERROR", "O banco não devolveu a demanda criada; a criação não foi confirmada.");
-    return okCreated({ result: created, idempotency }, {
-      open_url: urls.demand(created.parent_id), warnings: idempotency.protected ? [] : [NO_KEY_WARNING],
-    });
+    const map = idMap({ parent_id: created.parent_id, subdemand_ids: created.subdemand_ids }, subdemands ?? [], p_dependencies);
+    const warnings = idempotency.protected ? [] : [NO_KEY_WARNING];
+    if (!map.complete) warnings.push("O banco devolveu um número de subdemandas diferente do pedido: confira a demanda principal com get_demand antes de continuar.");
+    return okCreated({ result: created, id_map: map, idempotency }, { open_url: urls.demand(created.parent_id), warnings });
   },
 });
 

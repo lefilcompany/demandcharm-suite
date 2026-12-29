@@ -1,0 +1,70 @@
+MCP-28 — criação composta e dependências no banco local isolado · 2026-12-29T14:32:02.560Z
+conferências: 49 · falhas: 0
+
+## A. create_demand_with_subdemands — pai, dois filhos e uma dependência, uma única vez
+ok   | a criação confirma e o conjunto no banco é exatamente 1 principal + 2 subdemandas + 1 dependência | 14 demandas · 1 dependências · 1 chaves
+ok   | o mapa devolve o ID de cada posição: principal sem índice, subdemandas 1 e 2 com o título do pedido
+ok   | a dependência do mapa (2 depende de 1) é a que está no banco, ligando os IDs das subdemandas 2 e 1
+ok   | a origem AEIOU está gravada, igual, na principal e nas duas subdemandas
+ok   | equipe, quadro, etapa de entrada e autoria vêm do quadro e da sessão
+evidência | mapa dos IDs fictícios (create_demand_with_subdemands):
+  {"complete":true,"parent":{"id":"0e0007f2-69a8-4ada-86db-8edab4b0821c"},"subdemands":[{"index":1,"id":"3c6b11d4-c91d-4399-9f22-1729a32b5cb2","title":"MCP28 filho 1"},{"index":2,"id":"dfcffb9f-d623-48ce-98f2-a54b3a9592b9","title":"MCP28 filho 2"}],"dependencies":[{"demand_index":2,"depends_on_index":1,"demand_id":"dfcffb9f-d623-48ce-98f2-a54b3a9592b9","depends_on_demand_id":"3c6b11d4-c91d-4399-9f22-1729a32b5cb2"}]}
+ok   | repetir a mesma chamada (1 vez + 6 simultâneas) devolve o mesmo mapa, marcado como repetição, sem criar nada | 14 demandas · 1 dependências · 1 chaves (igual antes e depois)
+ok   | a origem AEIOU continua em exatamente 3 demandas depois das repetições
+ok   | a mesma chave com outro conteúdo é recusada (CONFLICT) e nada é criado
+ok   | 8 primeiras chamadas simultâneas com a mesma chave: um único conjunto, todas com o mesmo ID da principal | novas: 1 · repetições: 7
+ok   | sem chave e sem origem a criação segue pela função do aplicativo, com mapa e aviso de que não há proteção
+
+## B. pedido inválido — nada fica gravado
+antes | função do aplicativo com índice fora do intervalo: erro "Invalid demand_index: 2" · 19 demandas · 2 dependências · 2 chaves
+ok   | referência: a função do aplicativo é uma transação só — o índice inválido desfaz principal e subdemanda
+antes | função do aplicativo com ciclo entre as subdemandas: aceito, conjunto criado com duas subdemandas que nunca poderiam começar
+ok   | o defeito de referência existe no banco: a função do aplicativo aceita um ciclo entre subdemandas
+ok   | índice acima do número de subdemandas (3 de 2): VALIDATION, sem principal, subdemanda, dependência ou chave gravada | VALIDATION · dependencies[0].demand_index = 3 está fora do intervalo: o pedido tem 2 subdemanda(s), numeradas de 1 a 2. Nad
+ok   | depends_on_index acima do intervalo: VALIDATION, sem principal, subdemanda, dependência ou chave gravada | VALIDATION · dependencies[0].depends_on_index = 9 está fora do intervalo: o pedido tem 2 subdemanda(s), numeradas de 1 a 2.
+ok   | índice 0 (a principal não tem índice): VALIDATION, sem principal, subdemanda, dependência ou chave gravada | VALIDATION · dependencies[0].demand_index = 0 está fora do intervalo: o pedido tem 2 subdemanda(s), numeradas de 1 a 2. Nad
+ok   | subdemanda dependendo de si mesma: VALIDATION, sem principal, subdemanda, dependência ou chave gravada | VALIDATION · dependencies[0]: a subdemanda 1 não pode depender de si mesma. Nada foi criado.
+ok   | ciclo entre as duas subdemandas: VALIDATION, sem principal, subdemanda, dependência ou chave gravada | VALIDATION · dependencies[1] fecha um ciclo entre as subdemandas 2 → 1 → 2: nenhuma delas poderia começar. Nada foi criado.
+ok   | dependência repetida: VALIDATION, sem principal, subdemanda, dependência ou chave gravada | VALIDATION · dependencies[1] repete a dependência 2 → 1. Nada foi criado.
+ok   | dependência sem subdemandas: VALIDATION, sem principal, subdemanda, dependência ou chave gravada | VALIDATION · O pedido tem dependências, mas nenhuma subdemanda: a demanda principal não entra em dependências. Nada foi cri
+ok   | serviço de outra equipe na segunda subdemanda: VALIDATION, sem principal, subdemanda, dependência ou chave gravada | VALIDATION · Um dos serviços informados não existe ou não está visível para sua conta. Nada foi criado.
+ok   | serviço de outra equipe na principal: VALIDATION, sem principal, subdemanda, dependência ou chave gravada | VALIDATION · Um dos serviços informados não existe ou não está visível para sua conta. Nada foi criado.
+ok   | etapa de outro quadro na principal: VALIDATION, sem principal, subdemanda, dependência ou chave gravada | VALIDATION · A etapa informada não é uma etapa ativa deste quadro disponível para o seu papel. Nada foi criado.
+ok   | conta que não participa do quadro: NOT_FOUND, sem principal, subdemanda, dependência ou chave gravada | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a ação não é permitida pa
+ok   | conta de outra equipe: NOT_FOUND, sem principal, subdemanda, dependência ou chave gravada | NOT_FOUND · Nenhuma alteração foi feita: o quadro não existe, não está visível para sua conta ou a ação não é permitida pa
+ok   | solicitante do quadro (usa o fluxo de solicitação): PERMISSION_DENIED, sem principal, subdemanda, dependência ou chave gravada | PERMISSION_DENIED · Só administradores, coordenadores e agentes do quadro fazem esta ação; solicitantes usam o fluxo de solicitaçã
+ok   | falha no meio da transação, na segunda subdemanda (falha sintética do banco local): DB_ERROR, sem principal, subdemanda, dependência ou chave gravada | DB_ERROR · falha sintética no meio da criação composta
+evidência | reversão integral: antes dos 14 pedidos inválidos "19 demandas · 2 dependências · 2 chaves" · depois "19 demandas · 2 dependências · 2 chaves"
+ok   | quadro de outra conta e quadro inexistente: mesma recusa
+ok   | a chave de um pedido recusado não ficou presa: o pedido corrigido com a mesma chave cria o conjunto
+
+## C. add_dependency — referências, ciclos e acesso aos dois extremos
+antes | gravar A→B e depois B→A pela API de dados: as duas aceitas (ciclo)
+ok   | o defeito de referência existe no banco: um ciclo é aceito
+antes | fazer uma demanda depender de uma demanda de outra equipe, só pelo ID: aceito
+ok   | o defeito de referência existe no banco: a outra ponta não é conferida (demanda de outra equipe aceita)
+ok   | dependência entre duas subdemandas do mesmo quadro confirma e devolve a ligação
+ok   | três repetições (duas por outras contas): já aplicado, com a mesma ligação (mesmo ID e data), sem gravar
+evidência | resposta da repetição (add_dependency):
+  {"effect":"already_applied","already_linked":true,"dependency":{"id":"74ddb17e-59a2-4475-a271-9bca57538544","demand_id":"00000000-0000-4000-8000-000000100003","depends_on_demand_id":"00000000-0000-4000-8000-000000100002","created_at":"2026-12-29T14:32:01.636577+00:00"}}
+ok   | 8 chamadas simultâneas da mesma dependência: uma ligação só, todas respondem com o mesmo ID | confirmadas: 1 · já aplicadas: 7
+ok   | a demanda dependendo de si mesma: VALIDATION, sem gravar | VALIDATION · Uma demanda não pode depender de si mesma. Nenhuma dependência foi gravada.
+ok   | ciclo direto (1 depende de 2, quando 2 já depende de 1): VALIDATION, sem gravar | VALIDATION · Esta dependência fecharia um ciclo: a outra demanda já depende desta, direta ou indiretamente (1 ligação(ões))
+ok   | ciclo por cadeia (1 depende de 3, quando 3 → 2 → 1): VALIDATION, sem gravar | VALIDATION · Esta dependência fecharia um ciclo: a outra demanda já depende desta, direta ou indiretamente (2 ligação(ões))
+ok   | subdemanda dependendo da própria principal: VALIDATION, sem gravar | VALIDATION · Uma subdemanda não depende da própria demanda principal: a principal só é entregue depois das subdemandas. Nen
+ok   | a outra ponta em outra equipe: NOT_FOUND, sem gravar | NOT_FOUND · Nenhuma alteração foi feita: uma das duas demandas não existe, não está visível para sua conta ou a ação não é
+ok   | a demanda dependente em outra equipe: NOT_FOUND, sem gravar | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a ação não é permitida p
+ok   | a outra ponta em quadro da mesma equipe que a conta não participa: NOT_FOUND, sem gravar | NOT_FOUND · Nenhuma alteração foi feita: uma das duas demandas não existe, não está visível para sua conta ou a ação não é
+ok   | demanda inexistente: NOT_FOUND, sem gravar | NOT_FOUND · Nenhuma alteração foi feita: uma das duas demandas não existe, não está visível para sua conta ou a ação não é
+ok   | quem enxerga os dois quadros: demandas de quadros diferentes: VALIDATION, sem gravar | VALIDATION · As duas demandas precisam estar no mesmo quadro. Nenhuma dependência foi gravada.
+ok   | demanda na lixeira: VALIDATION, sem gravar | VALIDATION · Uma das demandas está na lixeira e não recebe dependências. Nenhuma dependência foi gravada.
+ok   | solicitante do quadro (não enxerga demandas que não pediu): NOT_FOUND, sem gravar | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a ação não é permitida p
+ok   | conta de outra equipe: NOT_FOUND, sem gravar | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a ação não é permitida p
+ok   | outra equipe, quadro sem participação e inexistente respondem com o mesmo texto (a recusa não revela a demanda)
+ok   | nenhuma recusa cita título de demanda
+evidência | dependências antes e depois das 12 recusas: …100003→…100002, …100004→…100003 (iguais: true)
+ok   | o sentido que não fecha ciclo continua permitido (3 depende de 1)
+
+## D. duas dependências opostas ao mesmo tempo
+ok   | 20 rodadas de A→B e B→A simultâneas: nenhuma termina com ciclo e toda resposta confere com o banco | 20× CONFLICT+CONFLICT → 0 ligação(ões)
+obs  | massa inicial: 11 demandas · 0 dependências · 0 chaves

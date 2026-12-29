@@ -1731,6 +1731,79 @@ var trashState = (row2) => ({
   restorable_until: row2.trash_expires_at ?? null
 });
 
+// src/lib/mcp/tools/demands/tree.ts
+var INDEX_CONVENTION = "`dependencies` uses 1-based positions of `subdemands` (first subdemand = 1, last = N). The parent has no index and cannot be part of a dependency. `{ demand_index: 2, depends_on_index: 1 }` means the 2nd subdemand depends on the 1st.";
+var NOTHING2 = "Nada foi criado.";
+var planError = (message, recovery = []) => err("VALIDATION", `${message} ${NOTHING2}`, { recovery: [...recovery, "Subdemandas s\xE3o numeradas a partir de 1, na ordem de `subdemands`; a demanda principal n\xE3o tem \xEDndice"] });
+function dependencyPath(edges, from, to) {
+  const next = /* @__PURE__ */ new Map();
+  for (const [a, b] of edges) next.set(a, [...next.get(a) ?? [], b]);
+  const seen = /* @__PURE__ */ new Set([from]);
+  const queue = [[from]];
+  while (queue.length) {
+    const path = queue.shift();
+    const last = path[path.length - 1];
+    if (last === to) return path;
+    for (const n of next.get(last) ?? []) if (!seen.has(n)) {
+      seen.add(n);
+      queue.push([...path, n]);
+    }
+  }
+  return null;
+}
+function checkPlan(subCount, dependencies) {
+  if (dependencies.length && subCount === 0) return planError("O pedido tem depend\xEAncias, mas nenhuma subdemanda: a demanda principal n\xE3o entra em depend\xEAncias.");
+  const seen = /* @__PURE__ */ new Set();
+  const accepted = [];
+  for (const [i, d] of dependencies.entries()) {
+    const at = `dependencies[${i}]`;
+    for (const [field, value] of [["demand_index", d.demand_index], ["depends_on_index", d.depends_on_index]]) {
+      if (!Number.isInteger(value) || value < 1 || value > subCount) {
+        return planError(`${at}.${field} = ${value} est\xE1 fora do intervalo: o pedido tem ${subCount} subdemanda(s), numeradas de 1 a ${subCount}.`);
+      }
+    }
+    if (d.demand_index === d.depends_on_index) return planError(`${at}: a subdemanda ${d.demand_index} n\xE3o pode depender de si mesma.`);
+    const key = `${d.demand_index}>${d.depends_on_index}`;
+    if (seen.has(key)) return planError(`${at} repete a depend\xEAncia ${d.demand_index} \u2192 ${d.depends_on_index}.`, ["Enviar cada depend\xEAncia uma \xFAnica vez"]);
+    seen.add(key);
+    const back = dependencyPath(accepted, d.depends_on_index, d.demand_index);
+    if (back) {
+      return planError(`${at} fecha um ciclo entre as subdemandas ${[d.demand_index, ...back].join(" \u2192 ")}: nenhuma delas poderia come\xE7ar.`, ["Retirar uma das depend\xEAncias do ciclo"]);
+    }
+    accepted.push([d.demand_index, d.depends_on_index]);
+  }
+  return null;
+}
+function idMap(created2, subdemands, dependencies) {
+  const ids = Array.isArray(created2.subdemand_ids) ? created2.subdemand_ids.filter((v) => typeof v === "string") : [];
+  return {
+    complete: ids.length === subdemands.length,
+    parent: { id: created2.parent_id },
+    subdemands: ids.map((id, i) => ({ index: i + 1, id, title: subdemands[i]?.title ?? null })),
+    dependencies: dependencies.map((d) => ({
+      demand_index: d.demand_index,
+      depends_on_index: d.depends_on_index,
+      demand_id: ids[d.demand_index - 1] ?? null,
+      depends_on_demand_id: ids[d.depends_on_index - 1] ?? null
+    }))
+  };
+}
+var UNCHANGED = "Nenhuma depend\xEAncia foi gravada.";
+var depError = (message, recovery = []) => err("VALIDATION", `${message} ${UNCHANGED}`, recovery.length ? { recovery } : void 0);
+var selfDependency = () => depError("Uma demanda n\xE3o pode depender de si mesma.");
+var otherBoard = () => depError("As duas demandas precisam estar no mesmo quadro.", ["Consultar as demandas com get_demand e conferir o quadro de cada uma"]);
+var trashedEnd = () => depError("Uma das demandas est\xE1 na lixeira e n\xE3o recebe depend\xEAncias.", ["Restaurar a demanda pela Lixeira do quadro, na tela do SoMA+"]);
+var ownParent = () => depError("Uma subdemanda n\xE3o depende da pr\xF3pria demanda principal: a principal s\xF3 \xE9 entregue depois das subdemandas.");
+var cycleRefusal = (steps) => depError(
+  `Esta depend\xEAncia fecharia um ciclo: a outra demanda j\xE1 depende desta, direta ou indiretamente (${steps} liga\xE7\xE3o(\xF5es)). Nenhuma das duas poderia come\xE7ar.`,
+  ["Consultar as depend\xEAncias existentes na tela do SoMA+ e retirar a liga\xE7\xE3o contr\xE1ria antes de repetir"]
+);
+var unverifiableChain = () => depError("A cadeia de depend\xEAncias \xE9 grande demais para ser conferida com seguran\xE7a por aqui.", ["Usar a interface do SoMA+"]);
+var raceRefusal = () => err("CONFLICT", `Outra altera\xE7\xE3o simult\xE2nea criou a liga\xE7\xE3o contr\xE1ria; esta depend\xEAncia fecharia um ciclo e foi desfeita. ${UNCHANGED}`, {
+  recovery: ["Consultar as depend\xEAncias atuais antes de repetir"]
+});
+var MAX_CHAIN = 2e3;
+
 // src/lib/mcp/tools/demands/index.ts
 var DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
 function allowedStages(rows2, role) {
@@ -2235,18 +2308,76 @@ var removeFollowerTool = defineTool4({
     });
   }
 });
+var DEP_COLS = "id, demand_id, depends_on_demand_id, created_at";
 var addDependencyTool = defineTool4({
   name: "add_dependency",
   title: "Add demand dependency",
-  description: "Declare that one demand depends on (is blocked by) another.",
+  description: 'Declare that one demand depends on (is blocked by) another. Both demands must be visible to your account, active (not in the trash) and on the same board. Refused, with nothing written: a demand depending on itself, a subdemand depending on its own parent, and a link that would close a cycle. Repeating the same dependency returns the existing link with `effect` "already_applied".',
   inputSchema: { demand_id: zUuid, depends_on_demand_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, depends_on_demand_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_dependencies").insert({ demand_id, depends_on_demand_id }).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okCreated({ dependency: data });
+    if (demand_id === depends_on_demand_id) return selfDependency();
+    const client = sb(ctx);
+    const extras = { open_url: urls.demand(demand_id) };
+    const ends = await client.from("demands").select("id, board_id, parent_demand_id, archived").in("id", [demand_id, depends_on_demand_id]);
+    if (ends.error) return fromPgError(ends.error);
+    const dependent = ends.data?.find((d) => d.id === demand_id);
+    const blocker = ends.data?.find((d) => d.id === depends_on_demand_id);
+    if (!dependent || !blocker) return noEffect("uma das duas demandas");
+    const readLink = () => client.from("demand_dependencies").select(DEP_COLS).eq("demand_id", demand_id).eq("depends_on_demand_id", depends_on_demand_id).maybeSingle();
+    const kept = (dependency2) => okCreated({ effect: "already_applied", dependency: dependency2, already_linked: true }, extras);
+    const existing = await readLink();
+    if (existing.error) return fromPgError(existing.error);
+    if (existing.data) return kept(existing.data);
+    if (dependent.archived || blocker.archived) return trashedEnd();
+    if (dependent.board_id !== blocker.board_id) return otherBoard();
+    if (dependent.parent_demand_id === depends_on_demand_id) return ownParent();
+    const pathBack = async () => {
+      const seen = /* @__PURE__ */ new Set([depends_on_demand_id]);
+      let frontier = [depends_on_demand_id];
+      for (let steps = 1; frontier.length; steps++) {
+        const next = [];
+        for (let i = 0; i < frontier.length; i += 100) {
+          const { data: data2, error: error2 } = await client.from("demand_dependencies").select("demand_id, depends_on_demand_id").in("demand_id", frontier.slice(i, i + 100));
+          if (error2) return { steps: null, error: fromPgError(error2) };
+          for (const e of data2 ?? []) {
+            if (e.depends_on_demand_id === demand_id) return { steps, error: null };
+            if (!seen.has(e.depends_on_demand_id)) {
+              seen.add(e.depends_on_demand_id);
+              next.push(e.depends_on_demand_id);
+            }
+          }
+        }
+        if (seen.size > MAX_CHAIN) return { steps: null, error: unverifiableChain() };
+        frontier = next;
+      }
+      return { steps: null, error: null };
+    };
+    const before = await pathBack();
+    if (before.error) return before.error;
+    if (before.steps !== null) return cycleRefusal(before.steps);
+    const { data, error } = await client.from("demand_dependencies").insert({ demand_id, depends_on_demand_id }).select(DEP_COLS).maybeSingle();
+    if (error) {
+      if (error.code === "23505") {
+        const again = await readLink();
+        if (again.data) return kept(again.data);
+      }
+      if (error.code === "23514") return selfDependency();
+      return transactionError(error, "uma das duas demandas", "Nenhuma depend\xEAncia foi gravada.");
+    }
+    const dependency = affectedRow(data);
+    if (!dependency) return noEffect("uma das duas demandas");
+    const after = await pathBack();
+    if (after.error || after.steps !== null) {
+      const undo = await client.from("demand_dependencies").delete().eq("id", dependency.id).select("id");
+      if (undo.error || !affectedRow(undo.data)) {
+        return err("DB_ERROR", "A depend\xEAncia foi gravada, mas a confer\xEAncia de ciclo n\xE3o p\xF4de ser conclu\xEDda nem a grava\xE7\xE3o desfeita. Confira as depend\xEAncias desta demanda na tela do SoMA+ antes de continuar.");
+      }
+      return after.error ?? raceRefusal();
+    }
+    return okCreated({ effect: "confirmed", dependency, already_linked: false }, extras);
   }
 });
 var ARCHIVE_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at, archived_at, trash_expires_at";
@@ -2346,7 +2477,7 @@ var deleteDemandTool = defineTool4({
 var createDemandWithSubdemandsTool = defineTool4({
   name: "create_demand_with_subdemands",
   title: "Create demand with subdemands",
-  description: "Atomically create a parent demand and its subdemands (and optional dependencies) using the SoMA+ RPC. `status_id` must be the status_id of an active stage of the board; when omitted, the board entry stage is used (subdemands start there too). `aeiou_origin` is stored on the parent and on every subdemand. Send `idempotency_key` so a retried call returns the same parent_id and subdemand_ids instead of creating the set again. Dependency indexes are 1-based positions in `subdemands`.",
+  description: "Atomically create a parent demand and its subdemands (and optional dependencies) using the SoMA+ RPC. `status_id` must be the status_id of an active stage of the board; when omitted, the board entry stage is used (subdemands start there too). `aeiou_origin` is stored on the parent and on every subdemand. Send `idempotency_key` so a retried call returns the same parent_id and subdemand_ids instead of creating the set again. " + INDEX_CONVENTION + " An index out of range, a repeated pair, a self-reference or a cycle is refused before anything is written. `id_map` returns the created ID of the parent, of each subdemand (by index) and of each dependency.",
   inputSchema: {
     parent: z8.object({
       board_id: zUuid,
@@ -2365,8 +2496,8 @@ var createDemandWithSubdemandsTool = defineTool4({
       service_id: zUuid.optional()
     })).max(50).optional(),
     dependencies: z8.array(z8.object({
-      demand_index: z8.number().int().min(0),
-      depends_on_index: z8.number().int().min(0)
+      demand_index: z8.number().int().min(1).describe("1-based position in `subdemands` of the subdemand that waits."),
+      depends_on_index: z8.number().int().min(1).describe("1-based position in `subdemands` of the subdemand it depends on.")
     })).max(100).optional(),
     aeiou_origin: zAeiouOrigin.optional(),
     idempotency_key: zIdempotencyKey
@@ -2376,6 +2507,9 @@ var createDemandWithSubdemandsTool = defineTool4({
     const a = requireAuth(ctx);
     if (a) return a;
     const { parent, subdemands, dependencies, aeiou_origin, idempotency_key } = input;
+    const edges = (dependencies ?? []).map((d) => ({ demand_index: Number(d.demand_index), depends_on_index: Number(d.depends_on_index) }));
+    const invalid = checkPlan(subdemands?.length ?? 0, edges);
+    if (invalid) return invalid;
     const client = sb(ctx);
     const userId = ctx.getUserId();
     const { data: board, error: bErr } = await client.from("boards").select("id, team_id").eq("id", parent.board_id).maybeSingle();
@@ -2396,10 +2530,21 @@ var createDemandWithSubdemandsTool = defineTool4({
     }
     const parentStatus = parent.status_id ?? entry;
     if (!parentStatus || !entry) return err("VALIDATION", "O quadro n\xE3o tem etapa ativa dispon\xEDvel para receber a demanda. Nada foi criado.");
+    const serviceIds = [...new Set([parent.service_id, ...(subdemands ?? []).map((s) => s.service_id)].filter((v) => !!v))];
+    if (serviceIds.length) {
+      const services = await client.from("services").select("id").in("id", serviceIds);
+      if (services.error) return fromPgError(services.error);
+      const visible = new Set((services.data ?? []).map((s) => s.id));
+      if (serviceIds.some((id) => !visible.has(id))) {
+        return err("VALIDATION", "Um dos servi\xE7os informados n\xE3o existe ou n\xE3o est\xE1 vis\xEDvel para sua conta. Nada foi criado.", {
+          recovery: ["Consultar list_services da equipe do quadro e usar o ID devolvido"]
+        });
+      }
+    }
     const toDb = (d) => d.priority ? { priority: PRIORITY_DB[d.priority] } : {};
     const p_parent = definedOnly({ ...parent, ...toDb(parent), status_id: parentStatus, team_id: board.team_id });
     const p_subdemands = (subdemands ?? []).map((sub) => definedOnly({ ...sub, ...toDb(sub), status_id: entry }));
-    const p_dependencies = dependencies ?? [];
+    const p_dependencies = edges;
     let result;
     let idempotency2 = unprotected();
     if (idempotency_key || aeiou_origin) {
@@ -2420,10 +2565,10 @@ var createDemandWithSubdemandsTool = defineTool4({
     }
     const created2 = jsonObject(result ?? null);
     if (typeof created2?.parent_id !== "string") return err("DB_ERROR", "O banco n\xE3o devolveu a demanda criada; a cria\xE7\xE3o n\xE3o foi confirmada.");
-    return okCreated({ result: created2, idempotency: idempotency2 }, {
-      open_url: urls.demand(created2.parent_id),
-      warnings: idempotency2.protected ? [] : [NO_KEY_WARNING]
-    });
+    const map = idMap({ parent_id: created2.parent_id, subdemand_ids: created2.subdemand_ids }, subdemands ?? [], p_dependencies);
+    const warnings = idempotency2.protected ? [] : [NO_KEY_WARNING];
+    if (!map.complete) warnings.push("O banco devolveu um n\xFAmero de subdemandas diferente do pedido: confira a demanda principal com get_demand antes de continuar.");
+    return okCreated({ result: created2, id_map: map, idempotency: idempotency2 }, { open_url: urls.demand(created2.parent_id), warnings });
   }
 });
 var rescheduleDemandTool = defineTool4({
@@ -3360,10 +3505,10 @@ function buildMeetingRange(dueDate, value, timeZone) {
 var MIN_REASON2 = 3;
 var APPROVER_ROLES = ["admin", "moderator"];
 var STATUS_LABEL = { pending: "pendente", approved: "aprovada", rejected: "rejeitada", returned: "devolvida" };
-var UNCHANGED = "A solicita\xE7\xE3o continua como estava e nenhuma demanda foi criada.";
+var UNCHANGED2 = "A solicita\xE7\xE3o continua como estava e nenhuma demanda foi criada.";
 function approvalError(e) {
   const message = (e.message ?? "Erro no banco").replace(/\.$/, "");
-  const detail = `${message}. ${UNCHANGED}`;
+  const detail = `${message}. ${UNCHANGED2}`;
   if (/n[ãa]o encontrada/i.test(message)) return noEffect("a solicita\xE7\xE3o");
   if (/permiss[ãa]o/i.test(message)) return err("PERMISSION_DENIED", detail);
   if (/j[áa] aprovada/i.test(message)) {
@@ -3509,13 +3654,13 @@ var respondToRequestTool = defineTool12({
     const assignees = [...new Set([responsible_user_id, ...follower_user_ids ?? []].filter(Boolean))];
     if (request.status !== "approved") {
       if (request.status !== "pending") {
-        return err("VALIDATION", `Apenas solicita\xE7\xF5es pendentes podem ser aprovadas; esta est\xE1 ${current}. ${UNCHANGED}`, {
+        return err("VALIDATION", `Apenas solicita\xE7\xF5es pendentes podem ser aprovadas; esta est\xE1 ${current}. ${UNCHANGED2}`, {
           recovery: ["Aguardar o solicitante reenviar a solicita\xE7\xE3o"]
         });
       }
-      if (!request.board_id) return err("VALIDATION", `Solicita\xE7\xE3o sem quadro vinculado n\xE3o pode ser aprovada. ${UNCHANGED}`);
+      if (!request.board_id) return err("VALIDATION", `Solicita\xE7\xE3o sem quadro vinculado n\xE3o pode ser aprovada. ${UNCHANGED2}`);
       if (!responsible_user_id) {
-        return err("VALIDATION", `Informe responsible_user_id: toda demanda precisa de um respons\xE1vel. ${UNCHANGED}`, {
+        return err("VALIDATION", `Informe responsible_user_id: toda demanda precisa de um respons\xE1vel. ${UNCHANGED2}`, {
           recovery: ["Consultar list_board_members e repetir com responsible_user_id"]
         });
       }
@@ -3523,22 +3668,22 @@ var respondToRequestTool = defineTool12({
       if (members.error) return fromPgError(members.error);
       const found = new Set((members.data ?? []).map((m) => m.user_id));
       if (assignees.some((id) => !found.has(id))) {
-        return err("VALIDATION", `Respons\xE1vel e acompanhantes precisam participar do quadro da solicita\xE7\xE3o. ${UNCHANGED}`, {
+        return err("VALIDATION", `Respons\xE1vel e acompanhantes precisam participar do quadro da solicita\xE7\xE3o. ${UNCHANGED2}`, {
           recovery: ["Consultar list_board_members", "Adicionar a pessoa ao quadro antes de aprovar"]
         });
       }
       if (plan) {
         if (!due_date) {
-          return err("VALIDATION", `Esta solicita\xE7\xE3o \xE9 de reuni\xE3o: informe due_date com o dia da reuni\xE3o (o hor\xE1rio j\xE1 est\xE1 na solicita\xE7\xE3o). ${UNCHANGED}`);
+          return err("VALIDATION", `Esta solicita\xE7\xE3o \xE9 de reuni\xE3o: informe due_date com o dia da reuni\xE3o (o hor\xE1rio j\xE1 est\xE1 na solicita\xE7\xE3o). ${UNCHANGED2}`);
         }
         const readiness = await client.rpc("get_request_meeting_readiness", { p_request_id: request_id });
         if (readiness.error) return approvalError(readiness.error);
         const ready = readiness.data;
         if (!ready) {
-          return err("PERMISSION_DENIED", `N\xE3o foi poss\xEDvel conferir os requisitos da reuni\xE3o: s\xF3 administradores e coordenadores do quadro aprovam solicita\xE7\xF5es de reuni\xE3o. ${UNCHANGED}`);
+          return err("PERMISSION_DENIED", `N\xE3o foi poss\xEDvel conferir os requisitos da reuni\xE3o: s\xF3 administradores e coordenadores do quadro aprovam solicita\xE7\xF5es de reuni\xE3o. ${UNCHANGED2}`);
         }
         if (!ready.organizer_connected) {
-          return err("VALIDATION", `O solicitante precisa conectar o Google Calendar antes da aprova\xE7\xE3o, porque a reuni\xE3o \xE9 criada na agenda dele. ${UNCHANGED}`, {
+          return err("VALIDATION", `O solicitante precisa conectar o Google Calendar antes da aprova\xE7\xE3o, porque a reuni\xE3o \xE9 criada na agenda dele. ${UNCHANGED2}`, {
             recovery: ["Pedir ao solicitante para conectar o Google Calendar no perfil do SoMA+ e repetir a aprova\xE7\xE3o", "Devolver a solicita\xE7\xE3o com a orienta\xE7\xE3o (action: return)"]
           });
         }
@@ -4109,18 +4254,18 @@ var createDemandShareTokenTool = defineTool16({
   handler: async ({ demand_id, confirm_public_access, expires_in, expires_at, auto_join_board, confirm_auto_join }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const NOTHING2 = "Nenhum link foi criado.";
+    const NOTHING3 = "Nenhum link foi criado.";
     if (confirm_public_access !== true) {
-      return err("VALIDATION", `Um link p\xFAblico deixa qualquer pessoa com o endere\xE7o ver a demanda sem login. Confirme com o usu\xE1rio e repita com confirm_public_access: true. ${NOTHING2}`);
+      return err("VALIDATION", `Um link p\xFAblico deixa qualquer pessoa com o endere\xE7o ver a demanda sem login. Confirme com o usu\xE1rio e repita com confirm_public_access: true. ${NOTHING3}`);
     }
     if (expires_in === void 0 === (expires_at === void 0)) {
-      return err("VALIDATION", `Informe a validade do link: expires_in (1h, 24h, 7d, 30d ou never) ou expires_at, apenas um dos dois. ${NOTHING2}`);
+      return err("VALIDATION", `Informe a validade do link: expires_in (1h, 24h, 7d, 30d ou never) ou expires_at, apenas um dos dois. ${NOTHING3}`);
     }
     const now = Date.now();
     let expiresAt;
     if (expires_at !== void 0) {
       const instant = new Date(expires_at).getTime();
-      if (!Number.isFinite(instant) || instant <= now) return err("VALIDATION", `expires_at precisa ser uma data futura. ${NOTHING2}`);
+      if (!Number.isFinite(instant) || instant <= now) return err("VALIDATION", `expires_at precisa ser uma data futura. ${NOTHING3}`);
       expiresAt = new Date(instant).toISOString();
     } else {
       const ms = EXPIRES_IN_MS[expires_in];
@@ -4128,7 +4273,7 @@ var createDemandShareTokenTool = defineTool16({
     }
     const autoJoin = auto_join_board === true;
     if (autoJoin && confirm_auto_join !== true) {
-      return err("VALIDATION", `O ingresso autom\xE1tico adiciona ao quadro, como agente, qualquer integrante da equipe que abrir o link. Confirme com o usu\xE1rio e repita com confirm_auto_join: true. ${NOTHING2}`);
+      return err("VALIDATION", `O ingresso autom\xE1tico adiciona ao quadro, como agente, qualquer integrante da equipe que abrir o link. Confirme com o usu\xE1rio e repita com confirm_auto_join: true. ${NOTHING3}`);
     }
     const client = sb(ctx);
     const userId = ctx.getUserId();
@@ -4146,7 +4291,7 @@ var createDemandShareTokenTool = defineTool16({
         allowed = (team.data ?? []).some((m) => m.role === "admin");
       }
       if (!allowed) {
-        return err("PERMISSION_DENIED", `S\xF3 administradores e coordenadores do quadro podem ligar o ingresso autom\xE1tico. ${NOTHING2}`, {
+        return err("PERMISSION_DENIED", `S\xF3 administradores e coordenadores do quadro podem ligar o ingresso autom\xE1tico. ${NOTHING3}`, {
           recovery: ["Repetir sem auto_join_board", "Pedir a um administrador do quadro"]
         });
       }
@@ -4157,7 +4302,7 @@ var createDemandShareTokenTool = defineTool16({
     if (active) {
       return err(
         "VALIDATION",
-        `Esta demanda j\xE1 tem um link p\xFAblico ativo (id ${active.id}, ${active.expires_at ? `expira em ${active.expires_at}` : "sem expira\xE7\xE3o"}). O endere\xE7o dele n\xE3o pode ser exibido de novo: revogue-o com revoke_demand_share_token para emitir outro. ${NOTHING2}`,
+        `Esta demanda j\xE1 tem um link p\xFAblico ativo (id ${active.id}, ${active.expires_at ? `expira em ${active.expires_at}` : "sem expira\xE7\xE3o"}). O endere\xE7o dele n\xE3o pode ser exibido de novo: revogue-o com revoke_demand_share_token para emitir outro. ${NOTHING3}`,
         { recovery: ["Usar revoke_demand_share_token e repetir", "Copiar o link existente pela tela da demanda no SoMA+"] }
       );
     }
@@ -5110,14 +5255,22 @@ var OUTPUT_CONTRACTS = {
     already_linked: bool
   }),
   remove_follower: deleted({ demand_id: str, responsible_user_id: nstr, remaining_people: num2 }),
-  add_dependency: created({ dependency: row }),
+  add_dependency: created({
+    effect,
+    dependency: row,
+    already_linked: bool.describe("true when the same dependency already existed and nothing was written.")
+  }),
   archive_demand: updated({
     demand: record,
     trash: record.describe("archived_at (first date the demand entered the trash; kept on a repeat) and restorable_until."),
     restore: record.describe("How the demand is restored in the SoMA+ app and how to verify it; the MCP does not restore.")
   }),
   delete_demand: deleted({ mode: z22.enum(["trash", "permanent"]), restorable_until: nstr }),
-  create_demand_with_subdemands: created({ result: record, idempotency }),
+  create_demand_with_subdemands: created({
+    result: record,
+    id_map: record.describe("Created IDs by position: parent.id, subdemands[{ index (1-based), id, title }], dependencies[{ demand_index, depends_on_index, demand_id, depends_on_demand_id }]."),
+    idempotency
+  }),
   reschedule_demand: updated({ result: record, idempotency }),
   demand_deadline_history: read({
     demand: record,
@@ -5489,7 +5642,7 @@ var CONFIRMED_TOOLS = Object.keys(PERMISSIONS).filter((n) => PERMISSIONS[n].conf
 var WORK = ["admin", "moderator", "executor"];
 var MANAGE = ["admin", "moderator"];
 var DELIVERED_STAGE = "Entregue";
-var UNCHANGED2 = "Nada foi alterado.";
+var UNCHANGED3 = "Nada foi alterado.";
 var clip = (text, max = 80) => {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
   return s.length > max ? `${s.slice(0, max - 1)}\u2026` : s;
@@ -5738,7 +5891,7 @@ function confirmationRequired(tool, target, reach, issued, why) {
   const who = target.member ? `${target.member.name ?? "pessoa"} em ${target.kind} "${target.label}"` : `${target.kind} "${target.label}"`;
   const out = err(
     "CONFIRMATION_REQUIRED",
-    `${why ? `${why} ` : ""}Esta a\xE7\xE3o precisa da confirma\xE7\xE3o da pessoa. Alvo: ${who}. Alcance: ${reach.text} ${UNCHANGED2}`,
+    `${why ? `${why} ` : ""}Esta a\xE7\xE3o precisa da confirma\xE7\xE3o da pessoa. Alvo: ${who}. Alcance: ${reach.text} ${UNCHANGED3}`,
     {
       recovery: [
         "Mostrar \xE0 pessoa o alvo e o alcance descritos em `confirmation` e pedir a confirma\xE7\xE3o dela",
@@ -5768,7 +5921,7 @@ var zConfirmationToken = z23.string().max(200).optional().describe(
 );
 var CONFIRM_NOTE = " SENSITIVE: requires the user's confirmation. The first call returns CONFIRMATION_REQUIRED with the target, the reach and a `confirmation.token`; repeat the same call with `confirmation_token` only after the user confirms what was described.";
 function denied(reason) {
-  const out = err("PERMISSION_DENIED", `${reason} ${UNCHANGED2}`, {
+  const out = err("PERMISSION_DENIED", `${reason} ${UNCHANGED3}`, {
     recovery: ["Pedir a a\xE7\xE3o a um administrador ou coordenador do quadro", "Criar uma solicita\xE7\xE3o"]
   });
   return { ...out, structuredContent: { ...out.structuredContent, effect: "none" } };

@@ -1,5 +1,14 @@
 # Roadmap
 
+## MCP-28 — criação composta e dependências (29/12/2026)
+
+- [x] create_demand_with_subdemands confere índices (1..N, principal sem índice), autorreferência, par repetido, ciclo e serviço visível antes de gravar, segue pela função do aplicativo em uma transação e devolve id_map; add_dependency lê as duas pontas, recusa ciclo, outro quadro, lixeira e a própria principal, e repetir devolve a mesma ligação. Sem migração.
+- [x] Banco local isolado: 49 conferências, 0 falhas em 9 rodadas (docs/mcp/MCP-28-log-local.txt); 34 testes novos, 1.374 no projeto; MCP-18 61/0, matriz MCP-20 798/0, MCP-26 40/0, MCP-27 41/0.
+- [ ] MCP-28 no servidor publicado — após publicação autorizada, repetir criação composta, pedido inválido e dependências com contas de teste; não exercitado.
+- [ ] Decisão do Kelven: função de banco com fila por quadro para add_dependency (hoje duas dependências opostas simultâneas nunca deixam ciclo, mas quase sempre as duas são recusadas).
+- [ ] Decisão do Kelven: impedir ciclo e demanda de outra equipe em dependências no próprio banco (a tela grava direto e continua aceitando).
+- [ ] Decisão do Kelven: exigir serviço ligado ao quadro nas criações pelo MCP.
+
 ## MCP-27 — transições, seguidores e arquivo (29/12/2026)
 
 - [x] move_demand lê a demanda, só aceita etapa ativa do próprio quadro e não grava em repetição (a data da transição é do banco); add_follower por inserção pura (responsável permanece principal); remove_follower nunca retira o responsável; archive_demand sem data enviada, com a primeira data e a orientação de restauração na resposta. Sem migração. Evidências em docs/mcp/MCP-27-transicoes-seguidores-e-arquivo.md.
@@ -469,5 +478,5 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] MCP-19 (código) — validação do token explícita e mais estrita na camada HTTP, conferência de identidade em todas as ferramentas, cliente de dados só com token verificado. Ambiente isolado: 29 testes (credencial adequada 200, inválida/expirada 401, escopo insuficiente 403 com configuração de teste). Evidências em docs/mcp/MCP-19-identidade-e-limites-do-token.md.
 - [x] MCP-19 conferências com token real (29/12/2026) — conta de teste, fluxo de autorização completo, servidor publicado e código atual: 23 conferências, 0 falhas; token traz role authenticated, client_id e escopos de identidade. Roteiros locais repetidos: paginação 103/0, idempotência 61/0. Falta: token real expirado, tela de consentimento no site publicado, lista de clientes na função publicada, homologação por jornada. O servidor publicado já estava na revisão 407f7bdd.
 - [ ] MCP-19 configuração externa (responsável técnico a definir) — destinatário próprio do MCP e escopo próprio do MCP dependem do emissor; lista de clientes permitidos (SOMA_MCP_ALLOWED_CLIENTS) desligada, falta alguém informar os IDs.
-- [ ] MCP-28 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [ ] MCP-29 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

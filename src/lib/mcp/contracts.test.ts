@@ -75,6 +75,8 @@ describe("MCP-16 — cobertura dos contratos de saída", () => {
   });
 });
 
+const OTHER_DEMAND = "22222222-2222-4222-8222-222222222222";
+
 describe("MCP-16 — handlers reais atrás do contrato (banco fictício)", () => {
   const errorSchema = z.object(ERROR_SHAPE).passthrough();
   /** Argumentos próprios para as ferramentas cuja regra exige mais do que os campos obrigatórios. */
@@ -90,6 +92,7 @@ describe("MCP-16 — handlers reais atrás do contrato (banco fictício)", () =>
     update_recurring_demand: { recurring_id: ID, title: "Recorrência fictícia" },
     create_demand_share_token: { demand_id: ID, confirm_public_access: true, expires_in: "7d" },
     get_operational_snapshot: { board_id: ID },
+    add_dependency: { demand_id: ID, depends_on_demand_id: OTHER_DEMAND },
   };
   const argsFor = (tool: (typeof tools)[number]) => ARGS[tool.name] ?? sampleArgs(tool.inputSchema);
 
@@ -111,8 +114,14 @@ describe("MCP-16 — handlers reais atrás do contrato (banco fictício)", () =>
         // remove_follower: a pessoa pedida é acompanhante e a demanda tem outra pessoa como responsável
         const follower = (target: string, single: boolean) => target === "demand_assignees" && !single
           ? { data: [fakeRow({ user_id: ID, is_primary: false }), fakeRow()], error: null } : undefined;
+        // add_dependency (MCP-28): as duas pontas existem no mesmo quadro, a ligação ainda não existe e não há cadeia de volta
+        let linkReads = 0;
+        const freeLink = (target: string, single: boolean) => target === "demands" && !single ? { data: [fakeRow(), fakeRow({ id: OTHER_DEMAND })], error: null }
+          : target === "demand_dependencies" && !single ? { data: [], error: null }
+            : target === "demand_dependencies" && linkReads++ === 0 ? { data: null, error: null } : undefined;
         const special: Record<string, (target: string, single: boolean) => { data: unknown; error: unknown } | undefined> = {
           create_demand_share_token: noActiveLink, join_team_with_code: joinedTeam, create_board: createdBoard, remove_board_member: removedAdmin, remove_follower: follower,
+          add_dependency: freeLink,
         };
         vi.mocked(sb).mockReturnValue(fakeBackend(special[tool.name]).client);
         // ações sensíveis (MCP-20): a pessoa confirma e a chamada é repetida com o código

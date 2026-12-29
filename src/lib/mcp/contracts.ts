@@ -215,14 +215,21 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
     already_linked: bool,
   }),
   remove_follower: deleted({ demand_id: str, responsible_user_id: nstr, remaining_people: num }),
-  add_dependency: created({ dependency: row }),
+  add_dependency: created({
+    effect, dependency: row,
+    already_linked: bool.describe("true when the same dependency already existed and nothing was written."),
+  }),
   archive_demand: updated({
     demand: record,
     trash: record.describe("archived_at (first date the demand entered the trash; kept on a repeat) and restorable_until."),
     restore: record.describe("How the demand is restored in the SoMA+ app and how to verify it; the MCP does not restore."),
   }),
   delete_demand: deleted({ mode: z.enum(["trash", "permanent"]), restorable_until: nstr }),
-  create_demand_with_subdemands: created({ result: record, idempotency }),
+  create_demand_with_subdemands: created({
+    result: record,
+    id_map: record.describe("Created IDs by position: parent.id, subdemands[{ index (1-based), id, title }], dependencies[{ demand_index, depends_on_index, demand_id, depends_on_demand_id }]."),
+    idempotency,
+  }),
   reschedule_demand: updated({ result: record, idempotency }),
   demand_deadline_history: read({
     demand: record, original_due_date: nstr, current_due_date: nstr,

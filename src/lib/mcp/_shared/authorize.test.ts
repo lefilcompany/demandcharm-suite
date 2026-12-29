@@ -45,6 +45,10 @@ function world(w: World = {}) {
       }
       if (target === "team_members") return one(w.teamMember === false ? null : { role: "executor" });
       if (target === "demand_assignees" && !write) return one(w.assignee ? { user_id: ME } : null);
+      // MCP-28: as duas pontas de uma dependência são lidas de uma vez, e a ligação ainda não existe
+      const ids = call.steps.find((s) => s[0] === "in" && s[1] === "id")?.[2] as string[] | undefined;
+      if (target === "demands" && !write && ids) return { data: ids.flatMap((id) => (demands[id] ? [demands[id]] : [])), error: null };
+      if (target === "demand_dependencies" && !write) return one(null);
       if (target === "demands" && !write) return one(demands[eq("id") ?? ""] ?? null);
       if (target === "demands" && write) return one({ ...(demands[eq("id") ?? ""] ?? demandRow(D1)), archived: true });
       if (target === "boards" && !write) return one({ id: BOARD, name: "Quadro fictício", team_id: TEAM });
