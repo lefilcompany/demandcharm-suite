@@ -1,5 +1,14 @@
 # Roadmap
 
+## MCP-29 — gravações de subtarefas (29/12/2026)
+
+- [x] create_subtask lê a demanda, limpa o título (em branco é recusado) e grava a posição "último + 1"; toggle_subtask é estado desejado e não grava em repetição; update_subtask troca só o título; delete_subtask devolve o item excluído e a demanda, e a repetição responde NOT_FOUND. Sem migração.
+- [x] Banco local isolado: 46 conferências, 0 falhas em 6 rodadas (docs/mcp/MCP-29-log-local.txt); 27 testes novos, 1.401 no projeto; MCP-17 103/0, MCP-18 61/0, matriz MCP-20 798/0, MCP-27 41/0.
+- [ ] MCP-29 no servidor publicado — após publicação autorizada, repetir o ciclo completo com contas de teste; não exercitado.
+- [ ] Decisão do Kelven: posição única de subtarefa em criações simultâneas sem chave (exige regra no banco).
+- [ ] Decisão do Kelven: regra no banco contra título de subtarefa em branco (hoje só a tela e o MCP validam).
+- [ ] Decisão do Kelven: limite do título de subtarefa — MCP aceita 500 caracteres, a tela 200.
+
 ## MCP-28 — criação composta e dependências (29/12/2026)
 
 - [x] create_demand_with_subdemands confere índices (1..N, principal sem índice), autorreferência, par repetido, ciclo e serviço visível antes de gravar, segue pela função do aplicativo em uma transação e devolve id_map; add_dependency lê as duas pontas, recusa ciclo, outro quadro, lixeira e a própria principal, e repetir devolve a mesma ligação. Sem migração.
@@ -478,5 +487,5 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] MCP-19 (código) — validação do token explícita e mais estrita na camada HTTP, conferência de identidade em todas as ferramentas, cliente de dados só com token verificado. Ambiente isolado: 29 testes (credencial adequada 200, inválida/expirada 401, escopo insuficiente 403 com configuração de teste). Evidências em docs/mcp/MCP-19-identidade-e-limites-do-token.md.
 - [x] MCP-19 conferências com token real (29/12/2026) — conta de teste, fluxo de autorização completo, servidor publicado e código atual: 23 conferências, 0 falhas; token traz role authenticated, client_id e escopos de identidade. Roteiros locais repetidos: paginação 103/0, idempotência 61/0. Falta: token real expirado, tela de consentimento no site publicado, lista de clientes na função publicada, homologação por jornada. O servidor publicado já estava na revisão 407f7bdd.
 - [ ] MCP-19 configuração externa (responsável técnico a definir) — destinatário próprio do MCP e escopo próprio do MCP dependem do emissor; lista de clientes permitidos (SOMA_MCP_ALLOWED_CLIENTS) desligada, falta alguém informar os IDs.
-- [ ] MCP-29 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [ ] MCP-30 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

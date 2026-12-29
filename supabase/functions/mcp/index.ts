@@ -2690,73 +2690,128 @@ var listSubtasksTool = defineTool5({
     return page.close("subtasks", data ?? [], { total: count });
   }
 });
+var SUBTASK_COLS = "id, demand_id, title, completed, sort_order, created_at, updated_at";
+var TITLE_MAX = 500;
+var zTitle = z9.string().min(1).max(TITLE_MAX).describe("Item text. Leading and trailing spaces are removed; a title that is blank after that is refused.");
+var cleanTitle = (title) => {
+  const t = String(title ?? "").trim();
+  return t.length ? t : null;
+};
+var blankTitle = (kept) => err("VALIDATION", `O t\xEDtulo da subtarefa est\xE1 em branco depois de remover os espa\xE7os. ${kept}`, {
+  recovery: ["Enviar um t\xEDtulo com texto"]
+});
 var createSubtaskTool = defineTool5({
   name: "create_subtask",
   title: "Create subtask",
-  description: "Add a checklist item to a demand. Send `idempotency_key` so a retried call does not add the item twice.",
-  inputSchema: { demand_id: zUuid, title: z9.string().min(1).max(500), idempotency_key: zIdempotencyKey },
+  description: "Add a checklist item to a demand. The demand must be visible to your account and not in the trash. The title is stored without leading/trailing spaces and a blank title is refused. The item goes to the end of the checklist (`subtask.sort_order`). Send `idempotency_key` so a retried call does not add the item twice.",
+  inputSchema: { demand_id: zUuid, title: zTitle, idempotency_key: zIdempotencyKey },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   handler: async (input, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { demand_id, title, idempotency_key } = input;
+    const { demand_id, idempotency_key } = input;
+    const title = cleanTitle(input.title);
+    if (!title) return blankTitle("Nada foi criado.");
     const client = sb(ctx);
-    if (idempotency_key) {
-      const read3 = await client.from("demands").select("id, team_id").eq("id", demand_id).maybeSingle();
-      if (read3.error) return fromPgError(read3.error);
-      if (!read3.data) return noEffect("a demanda");
-      const w = await idempotentWrite(client, { teamId: read3.data.team_id, operation: "create_subtask", args: { row: { demand_id, title } }, key: idempotency_key, input });
-      if ("error" in w) return w.error;
-      return okCreated({ subtask: w.result.row ?? null, idempotency: w.idempotency });
+    const extras = { open_url: urls.demand(demand_id) };
+    const parent = await client.from("demands").select("id, team_id, archived").eq("id", demand_id).maybeSingle();
+    if (parent.error) return fromPgError(parent.error);
+    if (!parent.data) return noEffect("a demanda");
+    if (parent.data.archived) {
+      return err("VALIDATION", "A demanda est\xE1 na lixeira e n\xE3o recebe subtarefas. Nada foi criado.", {
+        recovery: ["Restaurar a demanda pela Lixeira do quadro, na tela do SoMA+, e repetir a chamada"]
+      });
     }
-    const { data, error } = await client.from("demand_subtasks").insert({ demand_id, title }).select().maybeSingle();
+    const last = await client.from("demand_subtasks").select("sort_order").eq("demand_id", demand_id).order("sort_order", { ascending: false }).order("id", { ascending: false }).limit(1);
+    if (last.error) return fromPgError(last.error);
+    const top = Number(last.data?.[0]?.sort_order);
+    const sort_order = last.data?.length && Number.isFinite(top) ? top + 1 : 0;
+    if (idempotency_key) {
+      const w = await idempotentWrite(client, {
+        teamId: parent.data.team_id,
+        operation: "create_subtask",
+        key: idempotency_key,
+        args: { row: { demand_id, title, sort_order } },
+        // a impressão digital usa o título já limpo: " Item " e "Item" são a mesma intenção
+        input: { demand_id, title }
+      });
+      if ("error" in w) return w.error;
+      if (!w.result.row) return err("DB_ERROR", "O banco n\xE3o devolveu a subtarefa criada; a cria\xE7\xE3o n\xE3o foi confirmada. Consulte list_subtasks antes de repetir.");
+      return okCreated({ subtask: w.result.row, idempotency: w.idempotency }, extras);
+    }
+    const { data, error } = await client.from("demand_subtasks").insert({ demand_id, title, sort_order }).select(SUBTASK_COLS).maybeSingle();
     if (error) return fromPgError(error);
-    return okCreated({ subtask: data, idempotency: unprotected() }, { warnings: [NO_KEY_WARNING] });
+    const subtask = affectedRow(data);
+    if (!subtask) return noEffect("a demanda");
+    return okCreated({ subtask, idempotency: unprotected() }, { ...extras, warnings: [NO_KEY_WARNING] });
   }
 });
 var toggleSubtaskTool = defineTool5({
   name: "toggle_subtask",
-  title: "Toggle subtask",
-  description: "Mark a subtask as completed or not completed.",
-  inputSchema: { subtask_id: zUuid, completed: z9.boolean() },
+  title: "Set subtask completion",
+  description: 'Set a subtask to the desired state: `completed: true` marks it done, `false` reopens it. It is not a flip: when the subtask is already in that state nothing is written and `effect` is "already_applied".',
+  inputSchema: { subtask_id: zUuid, completed: z9.boolean().describe("Desired final state, not a flip.") },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ subtask_id, completed }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_subtasks").update({ completed }).eq("id", subtask_id).select().maybeSingle();
+    const client = sb(ctx);
+    const read3 = () => client.from("demand_subtasks").select(SUBTASK_COLS).eq("id", subtask_id).maybeSingle();
+    const current = await read3();
+    if (current.error) return fromPgError(current.error);
+    if (!current.data) return noEffect("a subtarefa");
+    const extras = { open_url: urls.demand(current.data.demand_id) };
+    if (current.data.completed === completed) return okUpdated({ effect: "already_applied", subtask: current.data }, extras);
+    const { data, error } = await client.from("demand_subtasks").update({ completed }).eq("id", subtask_id).eq("completed", !completed).select(SUBTASK_COLS);
     if (error) return fromPgError(error);
-    if (!data) return noEffect("a subtarefa");
-    return okUpdated({ subtask: data });
+    const subtask = affectedRow(data);
+    if (subtask) return okUpdated({ effect: "confirmed", subtask }, extras);
+    const again = await read3();
+    if (again.error) return fromPgError(again.error);
+    if (again.data && again.data.completed === completed) return okUpdated({ effect: "already_applied", subtask: again.data }, extras);
+    return noEffect("a subtarefa");
   }
 });
 var updateSubtaskTool = defineTool5({
   name: "update_subtask",
   title: "Update subtask",
-  description: "Update the title of a subtask.",
-  inputSchema: { subtask_id: zUuid, title: z9.string().min(1).max(500) },
+  description: 'Change the title of a subtask. Only the title changes: the ID, the demand, the position and the completion state are kept. The title is stored without leading/trailing spaces; a blank title is refused; the same title writes nothing (`effect` "already_applied").',
+  inputSchema: { subtask_id: zUuid, title: zTitle },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ subtask_id, title }, ctx) => {
+  handler: async ({ subtask_id, title: rawTitle }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_subtasks").update({ title }).eq("id", subtask_id).select().maybeSingle();
+    const title = cleanTitle(rawTitle);
+    if (!title) return blankTitle("A subtarefa n\xE3o foi alterada.");
+    const client = sb(ctx);
+    const current = await client.from("demand_subtasks").select(SUBTASK_COLS).eq("id", subtask_id).maybeSingle();
+    if (current.error) return fromPgError(current.error);
+    if (!current.data) return noEffect("a subtarefa");
+    const extras = { open_url: urls.demand(current.data.demand_id) };
+    if (current.data.title === title) return okUpdated({ effect: "already_applied", subtask: current.data }, extras);
+    const { data, error } = await client.from("demand_subtasks").update({ title }).eq("id", subtask_id).select(SUBTASK_COLS);
     if (error) return fromPgError(error);
-    if (!data) return noEffect("a subtarefa");
-    return okUpdated({ subtask: data });
+    const subtask = affectedRow(data);
+    if (!subtask) return noEffect("a subtarefa");
+    if (subtask.id !== subtask_id) return err("DB_ERROR", "O banco devolveu outro registro; a altera\xE7\xE3o n\xE3o foi confirmada. Consulte list_subtasks antes de repetir.");
+    return okUpdated({ effect: "confirmed", subtask }, extras);
   }
 });
 var deleteSubtaskTool = defineTool5({
   name: "delete_subtask",
   title: "Delete subtask",
-  description: "Delete a subtask.",
+  description: 'Delete one subtask. The response carries the deleted item (`subtask`) and its demand, so the target can be checked. Deleting is permanent. Repeating the call returns NOT_FOUND with effect "none": a second deletion is never reported.',
   inputSchema: { subtask_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ subtask_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_subtasks").delete().eq("id", subtask_id).select("id");
+    const { data, error } = await sb(ctx).from("demand_subtasks").delete().eq("id", subtask_id).select(SUBTASK_COLS);
     if (error) return fromPgError(error);
-    if (!affectedRow(data)) return noEffect("a subtarefa");
-    return okDeleted(subtask_id);
+    if (Array.isArray(data) && data.length > 1) return err("DB_ERROR", "O banco informou mais de um registro exclu\xEDdo. Consulte list_subtasks da demanda antes de continuar.");
+    const subtask = affectedRow(data);
+    if (!subtask || subtask.id !== subtask_id) return noEffect("a subtarefa");
+    return okDeleted(subtask_id, { open_url: urls.demand(subtask.demand_id) }, { subtask, demand_id: subtask.demand_id, deleted_count: 1 });
   }
 });
 
@@ -5290,7 +5345,11 @@ var OUTPUT_CONTRACTS = {
   create_subtask: created({ subtask: row, idempotency }),
   toggle_subtask: updated({ subtask: record }),
   update_subtask: updated({ subtask: record }),
-  delete_subtask: deleted(),
+  delete_subtask: deleted({
+    subtask: record.describe("The deleted item as it was (id, demand_id, title, completed, sort_order)."),
+    demand_id: str,
+    deleted_count: z22.literal(1)
+  }),
   // ---- comentários
   list_comments: pageOf("comments"),
   post_comment: created({ comment: row, idempotency }),

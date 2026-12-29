@@ -248,7 +248,10 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   create_subtask: created({ subtask: row, idempotency }),
   toggle_subtask: updated({ subtask: record }),
   update_subtask: updated({ subtask: record }),
-  delete_subtask: deleted(),
+  delete_subtask: deleted({
+    subtask: record.describe("The deleted item as it was (id, demand_id, title, completed, sort_order)."),
+    demand_id: str, deleted_count: z.literal(1),
+  }),
 
   // ---- comentários
   list_comments: pageOf("comments"),

@@ -1,6 +1,6 @@
 | Família | Ferramentas com contrato | Respostas de sucesso conferidas nas fontes |
 |---|---|---|
-| alteração | 18 | 29 |
+| alteração | 18 | 32 |
 | ação | 5 | 5 |
 | criação | 18 | 24 |
 | exclusão | 9 | 11 |
@@ -9,7 +9,7 @@
 | lista | 3 | 3 |
 | página | 19 | 19 |
 | resumo | 5 | 5 |
-| **Total** | **101 de 101** | **116** |
+| **Total** | **101 de 101** | **119** |
 
 | Ferramenta | Família | Chaves próprias (além do envelope) | Respostas de sucesso |
 |---|---|---|---|
@@ -51,9 +51,9 @@
 | demand_deadline_history | leitura | demand, original_due_date, current_due_date, reschedule_count, event_count, unjustified_count, changes, history_status, checks, is_overdue, reference | 1 |
 | list_subtasks | página | subtasks, count, returned_count, limit, has_more, next_cursor, total_count | 1 |
 | create_subtask | criação | success, operation, subtask, idempotency | 2 |
-| toggle_subtask | alteração | success, operation, effect, subtask | 1 |
-| update_subtask | alteração | success, operation, effect, subtask | 1 |
-| delete_subtask | exclusão | success, operation, deleted_id, effect | 1 |
+| toggle_subtask | alteração | success, operation, effect, subtask | 3 |
+| update_subtask | alteração | success, operation, effect, subtask | 2 |
+| delete_subtask | exclusão | success, operation, deleted_id, effect, subtask, demand_id, deleted_count | 1 |
 | list_comments | página | comments, count, returned_count, limit, has_more, next_cursor, total_count | 1 |
 | post_comment | criação | success, operation, comment, idempotency | 2 |
 | delete_comment | exclusão | success, operation, deleted_id, effect | 1 |

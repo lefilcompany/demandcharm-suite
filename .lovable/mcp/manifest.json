@@ -9516,7 +9516,7 @@
       {
         "name": "create_subtask",
         "title": "Create subtask",
-        "description": "Add a checklist item to a demand. Send `idempotency_key` so a retried call does not add the item twice.",
+        "description": "Add a checklist item to a demand. The demand must be visible to your account and not in the trash. The title is stored without leading/trailing spaces and a blank title is refused. The item goes to the end of the checklist (`subtask.sort_order`). Send `idempotency_key` so a retried call does not add the item twice.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -9533,7 +9533,8 @@
             "title": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 500
+              "maxLength": 500,
+              "description": "Item text. Leading and trailing spaces are removed; a title that is blank after that is refused."
             },
             "idempotency_key": {
               "type": "string",
@@ -9775,8 +9776,8 @@
       },
       {
         "name": "toggle_subtask",
-        "title": "Toggle subtask",
-        "description": "Mark a subtask as completed or not completed.",
+        "title": "Set subtask completion",
+        "description": "Set a subtask to the desired state: `completed: true` marks it done, `false` reopens it. It is not a flip: when the subtask is already in that state nothing is written and `effect` is \"already_applied\".",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -9791,7 +9792,8 @@
               "format": "uuid"
             },
             "completed": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Desired final state, not a flip."
             }
           },
           "required": [
@@ -10010,7 +10012,7 @@
       {
         "name": "update_subtask",
         "title": "Update subtask",
-        "description": "Update the title of a subtask.",
+        "description": "Change the title of a subtask. Only the title changes: the ID, the demand, the position and the completion state are kept. The title is stored without leading/trailing spaces; a blank title is refused; the same title writes nothing (`effect` \"already_applied\").",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -10027,7 +10029,8 @@
             "title": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 500
+              "maxLength": 500,
+              "description": "Item text. Leading and trailing spaces are removed; a title that is blank after that is refused."
             }
           },
           "required": [
@@ -10246,7 +10249,7 @@
       {
         "name": "delete_subtask",
         "title": "Delete subtask",
-        "description": "Delete a subtask. SENSITIVE: requires the user's confirmation. The first call returns CONFIRMATION_REQUIRED with the target, the reach and a `confirmation.token`; repeat the same call with `confirmation_token` only after the user confirms what was described.",
+        "description": "Delete one subtask. The response carries the deleted item (`subtask`) and its demand, so the target can be checked. Deleting is permanent. Repeating the call returns NOT_FOUND with effect \"none\": a second deletion is never reported. SENSITIVE: requires the user's confirmation. The first call returns CONFIRMATION_REQUIRED with the target, the reach and a `confirmation.token`; repeat the same call with `confirmation_token` only after the user confirms what was described.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -10361,6 +10364,21 @@
                 }
               ],
               "description": "Sucesso e erro."
+            },
+            "subtask": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Presente no sucesso."
+            },
+            "demand_id": {
+              "$ref": "#/properties/generated_at",
+              "description": "Presente no sucesso."
+            },
+            "deleted_count": {
+              "type": "number",
+              "const": 1,
+              "description": "Presente no sucesso."
             },
             "error_code": {
               "type": "string",

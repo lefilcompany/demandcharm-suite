@@ -1,0 +1,76 @@
+MCP-29 — gravações de subtarefas no banco local isolado · 2026-12-29T14:43:23.685Z
+conferências: 46 · falhas: 0
+obs  | massa: 5 subtarefas, 0 eventos
+
+## A. create_subtask — demanda pai, título e posição inicial
+antes | gravar pela API de dados um título só com espaços: aceito · dois itens sem posição informada ficam nas posições 0 e 0
+ok   | o defeito de referência existe no banco: título em branco é aceito e a posição padrão é 0 para todo item
+ok   | criação com chave confirma: item ligado à demanda pedida, título sem espaços nas pontas, não concluído, posição 0 (primeiro item)
+ok   | repetir com a mesma chave (2 vezes, uma sem os espaços, + 8 simultâneas) mantém um item e uma gravação | itens: 1 · eventos: INSERT
+ok   | 8 primeiras chamadas simultâneas com a mesma chave: um item só, todas com o mesmo ID | novas: 1 · repetições: 7
+ok   | a mesma chave com outro título é recusada (CONFLICT) e nada é criado
+ok   | posição inicial: depois do último item da demanda (9 após 8), 0 na lista vazia e 1 em seguida; sem chave a resposta avisa | 9, 0, 1
+ok   | título vazio: recusado, nenhum item e nenhum evento | VALIDATION · O título da subtarefa está em branco depois de remover os espaços. Nada foi criado.
+ok   | título só com espaços: recusado, nenhum item e nenhum evento | VALIDATION · O título da subtarefa está em branco depois de remover os espaços. Nada foi criado.
+ok   | título só com tabulação e quebra de linha: recusado, nenhum item e nenhum evento | VALIDATION · O título da subtarefa está em branco depois de remover os espaços. Nada foi criado.
+ok   | demanda inexistente: recusado, nenhum item e nenhum evento | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a ação não é p
+ok   | demanda de outra equipe: recusado, nenhum item e nenhum evento | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a ação não é p
+ok   | demanda de quadro da mesma equipe que a conta não participa: recusado, nenhum item e nenhum evento | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a ação não é p
+ok   | demanda na lixeira: recusado, nenhum item e nenhum evento | VALIDATION · A demanda está na lixeira e não recebe subtarefas. Nada foi criado.
+ok   | demanda entregue: recusado, nenhum item e nenhum evento | PERMISSION_DENIED · A demanda está na etapa Entregue: demandas entregues não são editadas, movidas nem enviadas à lixeir
+ok   | solicitante em demanda que não pediu: recusado, nenhum item e nenhum evento | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a ação não é p
+ok   | as chaves dos pedidos recusados não ficaram registradas
+ok   | solicitante cria item na demanda que ele mesmo pediu (regra da MCP-20, mantida)
+
+## B. toggle_subtask — estado desejado, sem evento repetido
+antes | gravar "concluída" duas vezes pela API de dados: 2 eventos, data de alteração 2026-12-29T14:43:22.778183+00:00 → 2026-12-29T14:43:22.787791+00:00
+ok   | o defeito de referência existe no banco: o mesmo estado gravado duas vezes gera dois eventos
+ok   | definir como concluída confirma e gera um evento
+ok   | aplicar o mesmo estado mais três vezes (duas por outras contas): já aplicado, nenhum evento novo, mesma data de alteração | eventos do item: UPDATE · alterado em 2026-12-29T14:43:22.821963+00:00
+evidência | resposta da repetição (toggle_subtask):
+  {"effect":"already_applied","subtask":{"id":"00000000-0000-4000-8000-000000200001","demand_id":"00000000-0000-4000-8000-000000100001","title":"Item A","completed":true,"sort_order":0,"created_at":"2026-12-01T10:00:00+00:00","updated_at":"2026-12-29T14:43:22.821963+00:00"}}
+ok   | é estado desejado, não inversão: pedir 'concluída' para item já concluído não reabre nem grava
+ok   | 12 chamadas iguais ao mesmo tempo: uma grava, as outras respondem já aplicado, um evento só | confirmadas: 1 · já aplicadas: 11 · eventos: 1
+ok   | reabrir confirma e gera um evento
+
+## C. update_subtask — ID preservado, título validado e papel
+antes | pessoa da equipe que não participa do quadro edita a subtarefa pela API de dados: sem efeito (o banco não devolve linha nem erro)
+ok   | referência: a regra do banco passa pela leitura da demanda — quem não enxerga a demanda não altera a subtarefa, e a API de dados não dá erro
+ok   | editar troca só o título (sem espaços nas pontas): mesmo ID, demanda, posição, conclusão e data de criação
+ok   | o mesmo título de novo: já aplicado, nenhum evento novo
+ok   | título só com espaços: VALIDATION, item intacto e nenhum evento | VALIDATION · O título da subtarefa está em branco depois de remover os espaços. A subtarefa não foi alt
+ok   | pessoa da equipe que não participa do quadro: NOT_FOUND, item intacto e nenhum evento | NOT_FOUND · Nenhuma alteração foi feita: a subtarefa não existe, não está visível para sua conta ou a 
+ok   | solicitante em demanda que não pediu: NOT_FOUND, item intacto e nenhum evento | NOT_FOUND · Nenhuma alteração foi feita: a subtarefa não existe, não está visível para sua conta ou a 
+ok   | conta de outra equipe: NOT_FOUND, item intacto e nenhum evento | NOT_FOUND · Nenhuma alteração foi feita: a subtarefa não existe, não está visível para sua conta ou a 
+ok   | subtarefa de outra equipe: NOT_FOUND, item intacto e nenhum evento | NOT_FOUND · Nenhuma alteração foi feita: a subtarefa não existe, não está visível para sua conta ou a 
+ok   | subtarefa inexistente: NOT_FOUND, item intacto e nenhum evento | NOT_FOUND · Nenhuma alteração foi feita: a subtarefa não existe, não está visível para sua conta ou a 
+ok   | as recusas de acesso têm o mesmo texto da subtarefa inexistente e não citam título
+ok   | administrador e agente do quadro editam
+
+## D. delete_subtask — alvo confirmado, efeito do item e repetição
+ok   | pessoa da equipe que não participa do quadro: NOT_FOUND, sem pedido de confirmação, nada excluído | NOT_FOUND
+ok   | solicitante em demanda que não pediu: NOT_FOUND, sem pedido de confirmação, nada excluído | NOT_FOUND
+ok   | conta de outra equipe: NOT_FOUND, sem pedido de confirmação, nada excluído | NOT_FOUND
+ok   | subtarefa de outra equipe: NOT_FOUND, sem pedido de confirmação, nada excluído | NOT_FOUND
+ok   | subtarefa inexistente: NOT_FOUND, sem pedido de confirmação, nada excluído | NOT_FOUND
+ok   | a primeira chamada não exclui: pede confirmação e nomeia o alvo (item e demanda) | {"type":"a subtarefa","id":"00000000-0000-4000-8000-000000200003","label":"Item C (demanda: Demanda fictícia 1)"}
+ok   | o código de um item não exclui outro item, nem vale para outra conta | CONFIRMATION_REQUIRED · CONFIRMATION_REQUIRED
+ok   | com o código, exclui e informa só o item afetado (ID, título, demanda)
+ok   | no banco saiu exatamente um item, os demais estão idênticos, e houve um evento de exclusão | itens 11 → 10 · eventos do item: UPDATE,UPDATE,DELETE
+evidência | resposta da exclusão (delete_subtask):
+  {"effect":"confirmed","deleted_id":"00000000-0000-4000-8000-000000200003","deleted_count":1,"demand_id":"00000000-0000-4000-8000-000000100001","subtask":{"id":"00000000-0000-4000-8000-000000200003","demand_id":"00000000-0000-4000-8000-000000100001","title":"Item C","completed":true,"sort_order":7,"created_at":"2026-12-01T10:00:00+00:00","updated_at":"2026-12-29T14:43:22.787791+00:00"}}
+ok   | repetir (com o mesmo código ou sem código) não declara outra exclusão: NOT_FOUND, efeito nenhum, nenhum evento
+ok   | 6 exclusões simultâneas do mesmo item: uma confirma, as outras respondem que não há o que excluir, um evento de exclusão | confirmadas: 1 · sem efeito: 5
+
+## E. ciclo completo — contagem de itens e eventos
+evidência | ciclo completo (passo | efeito | itens na demanda | eventos gravados do item):
+  1. criar (com chave)                         | criado           | itens 1 | eventos INSERT
+  2. repetir a criação (mesma chave)           | repetição        | itens 1 | eventos INSERT
+  3. concluir                                  | confirmed        | itens 1 | eventos INSERT,UPDATE
+  4. concluir de novo                          | already_applied  | itens 1 | eventos INSERT,UPDATE
+  5. renomear                                  | confirmed        | itens 1 | eventos INSERT,UPDATE,UPDATE
+  6. renomear com o mesmo título               | already_applied  | itens 1 | eventos INSERT,UPDATE,UPDATE
+  7. reabrir                                   | confirmed        | itens 1 | eventos INSERT,UPDATE,UPDATE,UPDATE
+  8. excluir (com confirmação)                 | confirmed        | itens 0 | eventos INSERT,UPDATE,UPDATE,UPDATE,DELETE
+  9. excluir de novo                           | NOT_FOUND        | itens 0 | eventos INSERT,UPDATE,UPDATE,UPDATE,DELETE
+ok   | 9 chamadas, 5 gravações: INSERT, UPDATE, UPDATE, UPDATE, DELETE — nenhuma repetição gravou e a lista termina sem o item | INSERT,UPDATE,UPDATE,UPDATE,DELETE
