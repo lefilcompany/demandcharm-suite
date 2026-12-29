@@ -48,6 +48,8 @@ import {
 import {
   listProjectsTool, getProjectTool, createProjectTool, linkDemandToProjectTool,
 } from "./tools/projects";
+// Clients
+import { listClientsTool } from "./tools/clients";
 // Requests
 import {
   listDemandRequestsTool, getDemandRequestTool, createDemandRequestTool, respondToRequestTool,
@@ -128,6 +130,7 @@ export default defineMcp({
     "- **Criar quadro:** `list_boards`, `create_board`, `add_board_member`, `attach_service_to_board`.",
     "- **Criar demanda:** `list_board_statuses`, `list_board_services`, `list_board_members`, `create_demand`, `create_demand_with_subdemands`.",
     "- **Trabalhar em demanda:** `get_demand`, `move_demand`, `post_comment`, `start_demand_timer`, `stop_demand_timer`.",
+    "- **Clientes (financeiro):** `list_clients` — por segmento, cidade, UF, CEP ou endereço; exige acesso financeiro na equipe.",
     "- **Solicitação/aprovação:** `list_demand_requests`, `create_demand_request`, `respond_to_request`.",
     "- **Recorrência/template:** `list_recurring_demands`, `create_recurring_demand`, `list_templates`, `create_template`.",
     "- **Compartilhar:** `create_demand_share_token`, `revoke_demand_share_token`.",
@@ -173,6 +176,8 @@ export default defineMcp({
     listNotesTool, getNoteTool, createNoteTool, updateNoteTool, archiveNoteTool,
     // projects
     listProjectsTool, getProjectTool, createProjectTool, linkDemandToProjectTool,
+    // clients
+    listClientsTool,
     // requests
     listDemandRequestsTool, getDemandRequestTool, createDemandRequestTool, respondToRequestTool,
     // templates

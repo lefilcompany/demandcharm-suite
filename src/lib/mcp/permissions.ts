@@ -157,6 +157,9 @@ export const PERMISSIONS: Readonly<Record<string, Permission>> = {
   create_project: { kind: "write", scope: "project", roles: "integrante da equipe com o perfil de acesso de edição de projetos", mcp: "identity", db: "projects (inserção): is_team_member + has_module_permission('projects.edit')", hints: h(false, false) },
   link_demand_to_project: { kind: "write", scope: "project", roles: "quem pode editar o projeto", mcp: "identity", db: "project_demands: has_project_edit_access", hints: h(false, true) },
 
+  // ── clientes (financeiro) ──
+  list_clients: { kind: "read", scope: "team", roles: "quem tem acesso financeiro na equipe (leitura da estrutura financeira ou de projetos no financeiro)", mcp: "handler", db: "finance_clients (leitura): can_read_finance_structure ou has_finance_permission finance.view_project", userContent: true },
+
   // ── solicitações ──
   list_demand_requests: read("team", { userContent: true }),
   get_demand_request: read("team", { userContent: true }),

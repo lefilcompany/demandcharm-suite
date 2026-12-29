@@ -70,6 +70,7 @@
 | archive_note | write/team | visible | quem criou a nota ou recebeu acesso de edição | notes (alteração): can_edit_note | sim | sim/sim/não |
 | list_projects | read/project | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
 | get_project | read/project | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |
+| list_clients | read/team | handler | quem tem acesso financeiro na equipe | finance_clients (leitura): can_read_finance_structure ou has_finance_permission finance.view_project | não | leitura/indisponível |
 | create_project | write/project | identity | integrante da equipe com o perfil de acesso de edição de projetos | projects (inserção): is_team_member + has_module_permission('projects.edit') | não | não/não/não |
 | link_demand_to_project | write/project | identity | quem pode editar o projeto | project_demands: has_project_edit_access | não | não/sim/não |
 | list_demand_requests | read/team | identity | quem enxerga o recurso | políticas de leitura da conta | não | leitura/indisponível |

@@ -36,10 +36,10 @@ function setup(env = {}) {
   return { calls, tools: new Map(registry.map(t => [t.name, t])) }
 }
 
-test('Trava | catálogo continua com os mesmos 101 nomes do manifesto', () => {
+test('Trava | catálogo continua com os mesmos 102 nomes do manifesto', () => {
   const { tools } = setup()
   assert.deepEqual([...tools.keys()].sort(), manifest.tools.map(x => x.name).sort())
-  assert.equal(tools.size, 101)
+  assert.equal(tools.size, 102)
 })
 
 for (const name of RESTRICTED) {

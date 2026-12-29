@@ -47,9 +47,9 @@ afterAll(async () => {
 });
 
 describe("MCP-16 — handler, JSON-RPC e cliente", () => {
-  it("tools/list publica o esquema de saída das 101 ferramentas, fechado no primeiro nível", async () => {
+  it("tools/list publica o esquema de saída das 102 ferramentas, fechado no primeiro nível", async () => {
     const listed = await client.listTools();
-    expect(listed.tools.length).toBe(101);
+    expect(listed.tools.length).toBe(102);
     const missing = listed.tools.filter((t) => !t.outputSchema || t.outputSchema.type !== "object").map((t) => t.name);
     expect(missing).toEqual([]);
     for (const t of listed.tools) {
@@ -106,7 +106,7 @@ describe("MCP-16 — handler, JSON-RPC e cliente", () => {
     samples.erro_de_protocolo_ferramenta = out.thrown ? { jsonrpc_error: out.thrown } : { isError: out.isError, content: out.content };
   });
 
-  it("as 101 ferramentas pelo cliente real: sucesso e falha do banco passam pela conferência do cliente", async () => {
+  it("as 102 ferramentas pelo cliente real: sucesso e falha do banco passam pela conferência do cliente", async () => {
     const thrown: string[] = [];
     for (const [label, backend] of [["sucesso", () => fakeBackend()], ["falha", () => fakeBackend(() => ({ data: null, error: { code: "XX000", message: "falha simulada" } }))]] as const) {
       for (const tool of tools) {
@@ -132,13 +132,13 @@ describe("MCP-16 — handler, JSON-RPC e cliente", () => {
 
 describe("MCP-17 — paginação pelo cliente real", () => {
   const PAGED = ["list_team_members", "list_team_positions", "list_boards", "list_board_members", "list_board_services", "list_demands", "search_demands",
-    "list_subtasks", "list_comments", "list_attachments", "list_time_entries", "list_services", "list_notes", "list_projects", "list_demand_requests",
+    "list_subtasks", "list_comments", "list_attachments", "list_time_entries", "list_services", "list_notes", "list_projects", "list_clients", "list_demand_requests",
     "list_templates", "list_recurring_demands", "list_notifications", "list_demand_share_tokens", "overdue_demands", "due_soon_demands"];
   const UNPAGED = ["list_my_teams", "list_board_statuses", "risk_of_delay"];
 
   it("o catálogo (tools/list) pagina pelo protocolo e não usa o cursor das listas de negócio", async () => {
     const listed: any = await client.listTools();
-    expect(listed.tools.length).toBe(101);
+    expect(listed.tools.length).toBe(102);
     expect(listed.nextCursor).toBeUndefined();
     for (const k of ["has_more", "next_cursor", "returned_count", "count"]) expect(k in listed).toBe(false);
     // um cursor de lista de negócio não tem efeito sobre o catálogo: ele continua completo

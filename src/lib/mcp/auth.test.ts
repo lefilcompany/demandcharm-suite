@@ -3,7 +3,7 @@
  * MCP-19 — identidade e limites do token, em ambiente isolado.
  *
  * O servidor é o mesmo que a função publicada monta (createSupabaseHandler sobre a definição de
- * index.ts, com as 101 ferramentas). O emissor é fictício: um par de chaves gerado aqui, publicado
+ * index.ts, com as 102 ferramentas). O emissor é fictício: um par de chaves gerado aqui, publicado
  * por um `fetch` falso nos endereços de descoberta do emissor configurado. A API de dados também é
  * falsa. Nenhuma chamada sai para a rede e nenhuma credencial real é usada.
  */
@@ -114,11 +114,11 @@ afterAll(() => {
 });
 
 describe("MCP-19 — camada HTTP: credencial adequada", () => {
-  it("token do emissor, para o destinatário aceito, válido e de cliente OAuth lista as 101 ferramentas", async () => {
+  it("token do emissor, para o destinatário aceito, válido e de cliente OAuth lista as 102 ferramentas", async () => {
     const r = await rpc(handler, await token(), "tools/list");
     record("HTTP", "credencial adequada: tools/list", r, `${r.body?.result?.tools?.length} ferramentas`);
     expect(r.status).toBe(200);
-    expect(r.body.result.tools.length).toBe(101);
+    expect(r.body.result.tools.length).toBe(102);
   });
 
   it("a chamada age como a pessoa do token e repassa o mesmo token só à API de dados do projeto", async () => {
@@ -271,7 +271,7 @@ describe("MCP-19 — camada da ferramenta: o que o token válido ainda precisa t
       const out = await tool.handler({}, ctx);
       if (out?.isError && out.structuredContent?.domain_code === "PERMISSION_DENIED") refused.push(tool.name);
     }
-    expect(refused.length).toBe(101);
+    expect(refused.length).toBe(102);
     expect(dataCalls.filter((c) => c.bearer === "Bearer token-sintetico")).toEqual([]);
   });
 

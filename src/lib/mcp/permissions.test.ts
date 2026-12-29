@@ -10,7 +10,7 @@ const byName = new Map(tools.map((t) => [t.name, t]));
 describe("MCP-20 — mapa de permissões por operação", () => {
   it("toda ferramenta registrada tem um registro, e não há registro sobrando", () => {
     expect(Object.keys(PERMISSIONS).sort()).toEqual(tools.map((t) => t.name).sort());
-    expect(tools.length).toBe(101);
+    expect(tools.length).toBe(102);
   });
 
   it("são 52 escritas, e cada uma declara as três anotações de forma explícita, iguais às do mapa", () => {

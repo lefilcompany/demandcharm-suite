@@ -307,6 +307,12 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
 
   // ---- projetos
   list_projects: pageOf("projects"),
+  list_clients: pageOf("clients", {
+    view: z.enum(["summary", "full"]),
+    filters: z.object({
+      segment: nstr, without_segment: bool, city: nstr, state: nstr, postal_code: nstr, address: nstr, name: nstr, include_inactive: bool,
+    }).describe("Filters applied to this page, as understood by the server."),
+  }),
   get_project: read({ project: record }),
   create_project: created({ project: row }),
   link_demand_to_project: created({ link: row }),

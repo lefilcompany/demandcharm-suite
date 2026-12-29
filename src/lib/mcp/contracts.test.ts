@@ -26,7 +26,7 @@ beforeAll(() => {
 
 describe("MCP-16 — cobertura dos contratos de saída", () => {
   it("toda ferramenta registrada publica um esquema de saída, e não há contrato sobrando", () => {
-    expect(tools.length).toBe(101);
+    expect(tools.length).toBe(102);
     expect(tools.filter((t) => !t.outputSchema).map((t) => t.name)).toEqual([]);
     expect(Object.keys(OUTPUT_CONTRACTS).sort()).toEqual(tools.map((t) => t.name).sort());
     for (const t of tools) for (const k of [...ENVELOPE, ...ERROR_KEYS, ...Object.keys(OUTPUT_CONTRACTS[t.name].shape)]) expect(Object.keys(t.outputSchema!), `${t.name}.${k}`).toContain(k);
@@ -64,7 +64,7 @@ describe("MCP-16 — cobertura dos contratos de saída", () => {
       lines.push(`| ${t.name} | ${c.family} | ${keys.join(", ") || "—"} | ${inv.successes.length} |`);
     }
     const total = Object.values(fam).reduce((n, f) => n + f.tools, 0);
-    expect(total).toBe(101);
+    expect(total).toBe(102);
     if (process.env.MCP16_REPORT) {
       const head = ["| Família | Ferramentas com contrato | Respostas de sucesso conferidas nas fontes |", "|---|---|---|",
         ...Object.entries(fam).sort().map(([f, v]) => `| ${f} | ${v.tools} | ${v.responses} |`),

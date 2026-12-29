@@ -9,7 +9,7 @@
 | lista | 3 | 3 |
 | página | 19 | 19 |
 | resumo | 5 | 5 |
-| **Total** | **101 de 101** | **118** |
+| **Total** | **102 de 102** | **119** |
 
 | Ferramenta | Família | Chaves próprias (além do envelope) | Respostas de sucesso |
 |---|---|---|---|
@@ -79,6 +79,7 @@
 | archive_note | alteração | success, operation, effect, note | 1 |
 | list_projects | página | projects, count, returned_count, limit, has_more, next_cursor, total_count | 1 |
 | get_project | leitura | project | 1 |
+| list_clients | página | clients, count, returned_count, limit, has_more, next_cursor, total_count, view, filters | 1 (acrescentada em 29/12/2026) |
 | create_project | criação | success, operation, project | 1 |
 | link_demand_to_project | criação | success, operation, link | 1 |
 | list_demand_requests | página | requests, count, returned_count, limit, has_more, next_cursor, total_count | 1 |

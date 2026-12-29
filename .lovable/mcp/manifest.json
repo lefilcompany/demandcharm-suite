@@ -17006,6 +17006,354 @@
         }
       },
       {
+        "name": "list_clients",
+        "title": "List clients by segment, city or address",
+        "description": "List the team's clients (Painel Financeiro › Clientes), by name, filtered by segment and/or location. Filters combine with AND and run in the database: `segment` (exact name, case-insensitive; e.g. 'Varejo'), `without_segment: true` (clients with no segment), `city` (exact, case-insensitive), `state` (UF, e.g. 'SP'), `postal_code` (CEP or its first digits), `address` (text found in street, neighbourhood, complement or city) and `name` (text found in the client's name). Accents matter: 'Sao Paulo' does not match 'São Paulo'. Only active clients unless `include_inactive: true`. Requires financial access in the team; tax document and notes are never returned. view: 'summary' (default) returns name, segment, city and state; 'full' adds the complete address and contract type. Paginated: read `has_more` and send `next_cursor` as `cursor`, with the same filters.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "team_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "segment": {
+              "type": "string",
+              "maxLength": 120,
+              "description": "Exact segment name, case-insensitive."
+            },
+            "without_segment": {
+              "type": "boolean",
+              "description": "true = only clients with no segment. Cannot be combined with `segment`."
+            },
+            "city": {
+              "type": "string",
+              "maxLength": 120,
+              "description": "Exact city name, case-insensitive (accents matter)."
+            },
+            "state": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{2}$",
+              "description": "State (UF), two letters."
+            },
+            "postal_code": {
+              "type": "string",
+              "maxLength": 12,
+              "description": "CEP, or its first digits (at least 2)."
+            },
+            "address": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Text found in street, neighbourhood, complement or city."
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Text found in the client's name."
+            },
+            "include_inactive": {
+              "type": "boolean",
+              "description": "Also list inactive clients. Default false."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size. The response reports has_more and next_cursor when more rows exist."
+            },
+            "cursor": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "description": "Opaque continuation token: send next_cursor from the previous page, with the same filters. Omit for the first page."
+            },
+            "include_total": {
+              "type": "boolean",
+              "description": "Also count all rows matching the filters (first page only). total_count is omitted when the count is not reliable."
+            },
+            "view": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "description": "summary = compact rows (ids, names, dates, state); full = every column, as before. Default: full during the transition."
+            }
+          },
+          "required": [
+            "team_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "const": "soma"
+            },
+            "generated_at": {
+              "type": "string"
+            },
+            "open_url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/generated_at"
+              },
+              "description": "Presente no sucesso."
+            },
+            "partial": {
+              "type": "boolean",
+              "description": "true quando a resposta cobre só parte do que foi pedido."
+            },
+            "meta": {
+              "type": "object",
+              "properties": {
+                "request_id": {
+                  "$ref": "#/properties/generated_at"
+                }
+              },
+              "required": [
+                "request_id"
+              ],
+              "additionalProperties": false,
+              "description": "Presente no sucesso."
+            },
+            "untrusted_content": {
+              "type": "boolean",
+              "const": true,
+              "description": "Presente no sucesso."
+            },
+            "clients": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              },
+              "description": "Presente no sucesso."
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "returned_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "limit": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "has_more": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "next_cursor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "total_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Presente no sucesso."
+            },
+            "view": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "full"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "filters": {
+              "type": "object",
+              "properties": {
+                "segment": {
+                  "$ref": "#/properties/open_url"
+                },
+                "without_segment": {
+                  "type": "boolean"
+                },
+                "city": {
+                  "$ref": "#/properties/open_url"
+                },
+                "state": {
+                  "$ref": "#/properties/open_url"
+                },
+                "postal_code": {
+                  "$ref": "#/properties/open_url"
+                },
+                "address": {
+                  "$ref": "#/properties/open_url"
+                },
+                "name": {
+                  "$ref": "#/properties/open_url"
+                },
+                "include_inactive": {
+                  "$ref": "#/properties/filters/properties/without_segment"
+                }
+              },
+              "required": [
+                "segment",
+                "without_segment",
+                "city",
+                "state",
+                "postal_code",
+                "address",
+                "name",
+                "include_inactive"
+              ],
+              "additionalProperties": false,
+              "description": "Presente no sucesso."
+            },
+            "success": {
+              "type": "boolean",
+              "const": false,
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "error_code": {
+              "type": "string",
+              "enum": [
+                "PERMISSION_DENIED",
+                "NOT_FOUND",
+                "VALIDATION",
+                "PLAN_LIMIT",
+                "DB_ERROR",
+                "AUTH_EXPIRED",
+                "TIMEOUT",
+                "PARTIAL_RESULT",
+                "UNSUPPORTED",
+                "CONFLICT",
+                "CONFIRMATION_REQUIRED",
+                "INTERNAL_ERROR"
+              ],
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "domain_code": {
+              "type": "string",
+              "enum": [
+                "PERMISSION_DENIED",
+                "NOT_FOUND",
+                "VALIDATION",
+                "PLAN_LIMIT",
+                "DB_ERROR",
+                "AUTH_EXPIRED",
+                "TIMEOUT",
+                "PARTIAL_RESULT",
+                "UNSUPPORTED",
+                "CONFLICT",
+                "CONFIRMATION_REQUIRED",
+                "INTERNAL_ERROR"
+              ],
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "user_message": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "detail": {
+              "$ref": "#/properties/open_url",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "guidance": {
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/generated_at"
+              },
+              "minItems": 1,
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "recovery_options": {
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/generated_at"
+              },
+              "minItems": 1,
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "hint": {
+              "$ref": "#/properties/open_url",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "retryable": {
+              "$ref": "#/properties/filters/properties/without_segment",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "request_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "effect": {
+              "type": "string",
+              "enum": [
+                "none",
+                "partial",
+                "unverified"
+              ],
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "attachment_id": {
+              "$ref": "#/properties/generated_at",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "failed_step": {
+              "$ref": "#/properties/generated_at",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "steps": {
+              "$ref": "#/properties/clients/items",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "resume": {
+              "$ref": "#/properties/clients/items",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "confirmation": {
+              "$ref": "#/properties/clients/items",
+              "description": "Presente no erro de negócio (isError: true)."
+            },
+            "board_access": {
+              "type": "string",
+              "const": "partial",
+              "description": "Presente no erro de negócio (isError: true)."
+            }
+          },
+          "required": [
+            "source",
+            "generated_at",
+            "partial"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        }
+      },
+      {
         "name": "list_demand_requests",
         "title": "List demand requests",
         "description": "List demand requests (solicitations) for a team, newest first, filterable by status. Use view: 'summary' for compact rows and get_demand_request for the detail. Paginated: read `has_more` and send `next_cursor` as `cursor` (same filters) for the next page.",

@@ -1,5 +1,9 @@
 # Roadmap
 
+## Consulta de clientes pelo MCP (29/12/2026)
+- [x] `list_clients`: clientes do financeiro por segmento, cidade, UF, CEP, endereço e nome; exige acesso financeiro; documento e observações nunca saem. 19 testes; catálogo passa a 102 ferramentas.
+- [ ] `list_clients` com dados e contas reais — após publicação, conferir os filtros com uma conta com acesso financeiro e a recusa com uma conta sem; não exercitado (só 1 de 18 clientes tem segmento e nenhum tem cidade).
+
 ## MCP-30 — canais de comentários (29/12/2026)
 
 - [x] list_comments marca comentário × evento (`kind`), aplica o canal na consulta pelo papel de quem chama e declara os canais lidos; post_comment virou ação confirmada (destino, canal, quem lê e texto na confirmação) e grava sempre pela função protegida — uma confirmação, um comentário; delete_comment recusa evento do histórico e devolve só o item afetado. Sem migração.

@@ -61,7 +61,7 @@ out.push(`info | validade | ${claims.exp - claims.iat} s`);
 for (const [name, send] of [["Servidor publicado", published], ["Código atual, montado como a função publicada (emissor e dados reais)", local]] as const) {
   section(name);
   const list = await rpc(send, real.access_token, "tools/list");
-  check("token real lista as ferramentas", list.status === 200 && list.body?.result?.tools?.length === 101, `HTTP ${list.status}, ${list.body?.result?.tools?.length} ferramentas`);
+  check("token real lista as ferramentas", list.status === 200 && list.body?.result?.tools?.length === 102, `HTTP ${list.status}, ${list.body?.result?.tools?.length} ferramentas`);
   const who = await rpc(send, real.access_token, "tools/call", { name: "whoami", arguments: {} });
   check("whoami devolve a conta do token", who.status === 200 && !who.body?.result?.isError && JSON.stringify(sc(who)).includes(claims.sub), `HTTP ${who.status}${who.body?.result?.isError ? ", " + sc(who).domain_code : ""}`);
   const teams = await rpc(send, real.access_token, "tools/call", { name: "list_my_teams", arguments: {} });

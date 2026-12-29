@@ -45,6 +45,7 @@ Saída (família "página" em `contracts.ts`, `PAGE_SHAPE`):
 | list_templates | name ↑, id | 200 | sim | get_template |
 | list_recurring_demands | title ↑, id | 200 | sim | get_recurring_demand |
 | list_projects | name ↑, id | 200 | sim | get_project |
+| list_clients | name ↑, id | 50 | sim — padrão (acrescentada em 29/12/2026) | — |
 | list_services | name ↑, id | 200 | sim — **padrão desde a MCP-24** | get_service |
 | list_notes | updated_at ↓, id | 200 | não: já vinha sem o conteúdo | get_note |
 | list_attachments | created_at ↓, id | 200 | não: só metadados | get_attachment_url |
