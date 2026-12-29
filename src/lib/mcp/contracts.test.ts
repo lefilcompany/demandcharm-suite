@@ -7,7 +7,7 @@ import { z } from "zod";
 import mcp from "./index";
 import { ENVELOPE_SHAPE, ERROR_KEYS, ERROR_SHAPE, OUTPUT_CONTRACTS } from "./contracts";
 import { sb } from "./_shared/supabase";
-import { callConfirmed, fakeBackend, fakeCtx, ID, sampleArgs } from "./test-support/fake-backend";
+import { callConfirmed, fakeBackend, fakeRow, fakeCtx, ID, sampleArgs } from "./test-support/fake-backend";
 
 vi.mock("./_shared/supabase", () => ({ sb: vi.fn() }));
 
@@ -105,8 +105,11 @@ describe("MCP-16 — handlers reais atrás do contrato (banco fictício)", () =>
         const joinedTeam = (target: string) => target === "rpc/join_team_with_code" ? { data: ID, error: null } : undefined;
         // create_board: a função de gravação protegida devolve o quadro criado
         const createdBoard = (target: string) => target === "rpc/mcp_idempotent_write" ? { data: { replayed: false, result: { board: { id: ID } } }, error: null } : undefined;
+        // remove_board_member: o quadro tem outro administrador e a função do último administrador confirma a retirada
+        const removedAdmin = (target: string, single: boolean) => target === "board_members" && !single ? { data: [fakeRow(), fakeRow({ user_id: ID })], error: null }
+          : target === "rpc/mcp_change_board_member" ? { data: { applied: true, member: fakeRow() }, error: null } : undefined;
         const special: Record<string, (target: string, single: boolean) => { data: unknown; error: unknown } | undefined> = {
-          create_demand_share_token: noActiveLink, join_team_with_code: joinedTeam, create_board: createdBoard,
+          create_demand_share_token: noActiveLink, join_team_with_code: joinedTeam, create_board: createdBoard, remove_board_member: removedAdmin,
         };
         vi.mocked(sb).mockReturnValue(fakeBackend(special[tool.name]).client);
         // ações sensíveis (MCP-20): a pessoa confirma e a chamada é repetida com o código

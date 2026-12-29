@@ -7,6 +7,7 @@ import { jsonObject } from "../../_shared/json";
 import { ok, okList, okCreated, okUpdated, okDeleted, err, fromPgError, requireAuth } from "../../_shared/envelope";
 import { affectedRow, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
+import { MEMBER_FIELDS, MEMBERSHIP_RESOURCE, applyMembershipChange, describeTarget, membershipOutcome, roleLabel } from "./membership";
 import { zUuid, zBoardRole, zIsoDateTime, definedOnly } from "../../_shared/zod-common";
 
 // boards não possui archived_at no esquema atual. O produto também não oferece
@@ -311,48 +312,61 @@ export const listBoardMembersTool = defineTool({
 export const addBoardMemberTool = defineTool({
   name: "add_board_member",
   title: "Add board member",
-  description: "Add a team user to a board with a specific role.",
+  description: "Add a person of the board's team to a board with a role. It never changes the role of someone who already participates: same role answers `effect: \"already_applied\"` with `already_member: true`; a different role is refused with CONFLICT and nothing is written (use update_board_member_role to change a role). The answer names the board and the person and returns the effective role (external client members always enter as requester).",
   inputSchema: { board_id: zUuid, user_id: zUuid, role: zBoardRole },
-  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, user_id, role }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("board_members")
-      .upsert({ board_id, user_id, role }, { onConflict: "board_id,user_id" })
-      .select().maybeSingle();
+    const client = sb(ctx);
+    const plan = await membershipOutcome("add_board_member", client, { board_id, user_id, role });
+    if ("response" in plan) return plan.response;
+    // Inclusão pura: se outra chamada incluiu a pessoa antes, o vínculo único recusa e nada é alterado.
+    const { data, error } = await client.from("board_members")
+      .insert({ board_id, user_id, role, added_by: ctx.getUserId() }).select(MEMBER_FIELDS).maybeSingle();
+    if (error?.code === "23505") {
+      const again = await membershipOutcome("add_board_member", client, { board_id, user_id, role });
+      return "response" in again ? again.response : noEffect(MEMBERSHIP_RESOURCE);
+    }
     if (error) return fromPgError(error);
-    return okCreated({ member: data });
+    if (!data) return noEffect(MEMBERSHIP_RESOURCE);
+    const warnings = data.role === role ? [] : [`A pessoa entrou como ${roleLabel(data.role)}, não como ${roleLabel(role)}: integrantes externos (clientes) só podem ser solicitantes.`];
+    return okCreated({ member: data, effect: "confirmed", already_member: false, ...describeTarget(plan.state) }, { open_url: urls.board(board_id), warnings });
   },
 });
 
 export const updateBoardMemberRoleTool = defineTool({
   name: "update_board_member_role",
   title: "Update board member role",
-  description: "Change a board member's role.",
+  description: "Change the role of someone who already participates in a board; it never adds a person. The change is written only if the role is still the one read (otherwise CONFLICT). A board keeps at least one administrator: demoting the only one is refused. The answer names the board and the person and returns `previous_role`.",
   inputSchema: { board_id: zUuid, user_id: zUuid, role: zBoardRole },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, user_id, role }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("board_members")
-      .update({ role }).eq("board_id", board_id).eq("user_id", user_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    if (!data) return noEffect("o integrante do quadro");
-    return okUpdated({ member: data });
+    const client = sb(ctx);
+    const plan = await membershipOutcome("update_board_member_role", client, { board_id, user_id, role });
+    if ("response" in plan) return plan.response;
+    const applied = await applyMembershipChange(client, plan, role);
+    if ("response" in applied) return applied.response;
+    return okUpdated({ member: applied.member, previous_role: plan.expected, ...describeTarget(plan.state) }, { open_url: urls.board(board_id) });
   },
 });
 
 export const removeBoardMemberTool = defineTool({
   name: "remove_board_member",
   title: "Remove board member",
-  description: "Remove a user from a board.",
+  description: "Remove a person's participation in ONE board. Only that link is removed: the account, the team membership and the person's other boards are untouched. A board keeps at least one administrator: removing the only one is refused. Repeating the call after the removal answers NOT_FOUND and confirms nothing. The answer names the board and the person and returns the role that was removed.",
   inputSchema: { board_id: zUuid, user_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, user_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("board_members").delete()
-      .eq("board_id", board_id).eq("user_id", user_id).select("user_id");
-    if (error) return fromPgError(error);
-    if (!affectedRow(data)) return noEffect("o integrante do quadro");
-    return okDeleted(user_id);
+    const client = sb(ctx);
+    const plan = await membershipOutcome("remove_board_member", client, { board_id, user_id });
+    if ("response" in plan) return plan.response;
+    const applied = await applyMembershipChange(client, plan, null);
+    if ("response" in applied) return applied.response;
+    return okDeleted(user_id, { open_url: urls.board(board_id) }, {
+      membership_id: applied.member.id, removed_role: applied.member.role, scope: "board_membership", ...describeTarget(plan.state),
+    });
   },
 });
 

@@ -7,7 +7,7 @@ import { deleteSubtaskTool, toggleSubtaskTool, updateSubtaskTool } from "../tool
 import { revokeDemandShareTokenTool } from "../tools/sharing";
 import { deleteRecurringTool, pauseRecurringTool, resumeRecurringTool, updateRecurringDemandTool } from "../tools/recurring";
 import { deleteCommentTool } from "../tools/comments";
-import { removeBoardMemberTool, updateBoardMemberRoleTool, updateBoardTool } from "../tools/boards";
+import { updateBoardMemberRoleTool, updateBoardTool } from "../tools/boards";
 import { archiveDemandTool, moveDemandTool, removeFollowerTool } from "../tools/demands";
 import { archiveNoteTool, updateNoteTool } from "../tools/notes";
 import { markNotificationReadTool } from "../tools/notifications";
@@ -52,7 +52,7 @@ const DELETES: Array<[string, any, any]> = [
   ["revoke_demand_share_token", revokeDemandShareTokenTool, { token_id: ID }],
   ["delete_recurring", deleteRecurringTool, { recurring_id: ID }],
   ["delete_comment", deleteCommentTool, { comment_id: ID }],
-  ["remove_board_member", removeBoardMemberTool, { board_id: ID, user_id: OTHER }],
+  // remove_board_member: coberto em tools/boards/membership.test.ts (MCP-23), com a leitura do vínculo antes da gravação
   ["remove_follower", removeFollowerTool, { demand_id: ID, user_id: OTHER }],
 ];
 

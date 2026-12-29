@@ -1,5 +1,14 @@
 # Roadmap
 
+## MCP-23 — ingresso, mudança de papel e remoção em quadros (29/12/2026)
+- [x] add_board_member só inclui (sem upsert): mesmo papel = já aplicado; outro papel = CONFLICT, papel preservado; só pessoas da equipe do quadro.
+- [x] update_board_member_role e remove_board_member gravam com a condição do papel lido; retirada nomeia quadro e pessoa e repetir responde NOT_FOUND.
+- [x] Regra nova no MCP: o quadro mantém ao menos um administrador; rebaixar/retirar administrador vai pela função mcp_change_board_member (fila por quadro).
+- [x] Banco local isolado: 50 conferências, 0 falhas (docs/mcp/MCP-23-log-local.txt), com disputas simultâneas; 21 testes novos; matriz MCP-20 798/0.
+- [ ] Decisão do Kelven: instalar docs/mcp/sql/MCP-23-ultimo-administrador-do-quadro.sql; até lá, rebaixar ou retirar um administrador pelo MCP responde UNSUPPORTED.
+- [ ] Decisão do Kelven: a tela não tem a regra do último administrador nem impede incluir pessoa de outra equipe pela API; levar as duas regras ao banco (gatilho) vale para todos os clientes e fica fora desta issue.
+- [ ] Aguardando publicação autorizada: as três ferramentas no servidor publicado com conta de teste (não exercitado); a tela avisa a pessoa ao incluir/alterar/retirar e o MCP ainda não.
+
 ## MCP-22 — leitura e edição de quadros (29/12/2026)
 - [x] Comparar visibilidade de consulta, função de resumo e tela; matriz por papel (9 contas) sem alterar políticas.
 - [x] create_board pela função do aplicativo, com etapas conferidas e criação única por nome; update_board com versão (updated_at) e CONFLICT; get_board com a forma de acesso.
@@ -427,5 +436,5 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] MCP-19 (código) — validação do token explícita e mais estrita na camada HTTP, conferência de identidade em todas as ferramentas, cliente de dados só com token verificado. Ambiente isolado: 29 testes (credencial adequada 200, inválida/expirada 401, escopo insuficiente 403 com configuração de teste). Evidências em docs/mcp/MCP-19-identidade-e-limites-do-token.md.
 - [x] MCP-19 conferências com token real (29/12/2026) — conta de teste, fluxo de autorização completo, servidor publicado e código atual: 23 conferências, 0 falhas; token traz role authenticated, client_id e escopos de identidade. Roteiros locais repetidos: paginação 103/0, idempotência 61/0. Falta: token real expirado, tela de consentimento no site publicado, lista de clientes na função publicada, homologação por jornada. O servidor publicado já estava na revisão 407f7bdd.
 - [ ] MCP-19 configuração externa (responsável técnico a definir) — destinatário próprio do MCP e escopo próprio do MCP dependem do emissor; lista de clientes permitidos (SOMA_MCP_ALLOWED_CLIENTS) desligada, falta alguém informar os IDs.
-- [ ] MCP-22 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [ ] MCP-24 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

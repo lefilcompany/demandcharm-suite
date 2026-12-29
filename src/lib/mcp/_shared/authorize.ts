@@ -23,6 +23,7 @@ import { noEffect } from "./effect";
 import { stable } from "./pagination";
 import { runtimeEnv } from "./env";
 import { permissionFor, type Locator, type McpRule, type Permission } from "../permissions";
+import { MEMBERSHIP_TOOLS, membershipOutcome, type BoardRole, type MembershipTool } from "../tools/boards/membership";
 
 type Result = { content?: unknown; structuredContent?: Record<string, unknown>; isError?: boolean };
 type Args = Record<string, unknown>;
@@ -191,8 +192,7 @@ export async function decide(rule: McpRule, client: Db, userId: string, target: 
     case "board_manage":
       return manages();
     case "member_add": {
-      // Quem já participa não é "adicionado": seria uma troca de papel escondida.
-      if (target.member?.role && target.member.role !== args.role) return decide("member_role", client, userId, target, args);
+      // Incluir nunca troca papel: quem já participa é respondido por `membershipOutcome`, sem gravação.
       return manages();
     }
     case "member_role": {
@@ -251,11 +251,9 @@ const REACH: Record<string, (args: Args, t: Target) => Reach> = {
   delete_template: () => ({ text: "O modelo é apagado para toda a equipe. Não pode ser desfeito.", reversible: false }),
   delete_recurring: () => ({ text: "A recorrência é apagada e deixa de gerar demandas; as já criadas ficam. Não pode ser desfeito.", reversible: false }),
   archive_note: () => ({ text: "A nota é arquivada e sai da lista ativa.", reversible: true }),
-  add_board_member: (a, t) => t.member?.role
-    ? { text: `A pessoa já participa do quadro como ${roleName(t.member.role)} e passa a ${roleName(a.role)}.`, reversible: true }
-    : { text: `A pessoa passa a acessar o quadro e as demandas dele como ${roleName(a.role)}.`, reversible: true },
+  add_board_member: (a) => ({ text: `A pessoa passa a acessar o quadro e as demandas dele como ${roleName(a.role)}.`, reversible: true }),
   update_board_member_role: (a, t) => ({ text: `O papel da pessoa no quadro muda de ${roleName(t.member?.role ?? "sem participação")} para ${roleName(a.role)}.`, reversible: true }),
-  remove_board_member: () => ({ text: "A pessoa perde o acesso ao quadro e às demandas dele.", reversible: true }),
+  remove_board_member: (_a, t) => ({ text: `A pessoa deixa de participar deste quadro${t.member?.role ? ` (hoje ${roleName(t.member.role)})` : ""} e perde o acesso às demandas dele. A conta, a equipe e os outros quadros dela não mudam.`, reversible: true }),
   create_demand_share_token: (a) => ({
     text: `Link PÚBLICO: qualquer pessoa com o endereço lê a demanda sem login (validade: ${str(a.expires_in) ?? str(a.expires_at) ?? "não informada"}).`
       + (a.auto_join_board === true ? " Ingresso automático LIGADO: integrantes da equipe que abrirem o link entram no quadro como agentes." : " Ingresso automático desligado."),
@@ -379,6 +377,12 @@ export async function authorize(name: string, permission: Permission, args: Args
   const verdict = await decide(permission.mcp, client, userId, target, args);
   if ("response" in verdict) return verdict.response;
   if ("reason" in verdict) return denied(verdict.reason);
+
+  // Participação em quadro: recusa ou estado já aplicado são respondidos aqui, antes de pedir confirmação à pessoa.
+  if (MEMBERSHIP_TOOLS.includes(name)) {
+    const outcome = await membershipOutcome(name as MembershipTool, client, args as { board_id: string; user_id: string; role?: BoardRole });
+    if ("response" in outcome) return outcome.response;
+  }
 
   // Regra do produto: demanda entregue não é editada nem enviada à lixeira, por nenhum papel.
   if (permission.deliveredLock && target.delivered && !target.archived) {

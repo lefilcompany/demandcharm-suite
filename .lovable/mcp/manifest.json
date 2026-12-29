@@ -3553,10 +3553,10 @@
       {
         "name": "add_board_member",
         "title": "Add board member",
-        "description": "Add a team user to a board with a specific role. SENSITIVE: requires the user's confirmation. The first call returns CONFIRMATION_REQUIRED with the target, the reach and a `confirmation.token`; repeat the same call with `confirmation_token` only after the user confirms what was described.",
+        "description": "Add a person of the board's team to a board with a role. It never changes the role of someone who already participates: same role answers `effect: \"already_applied\"` with `already_member: true`; a different role is refused with CONFLICT and nothing is written (use update_board_member_role to change a role). The answer names the board and the person and returns the effective role (external client members always enter as requester). SENSITIVE: requires the user's confirmation. The first call returns CONFIRMATION_REQUIRED with the target, the reach and a `confirmation.token`; repeat the same call with `confirmation_token` only after the user confirms what was described.",
         "annotations": {
           "readOnlyHint": false,
-          "destructiveHint": true,
+          "destructiveHint": false,
           "idempotentHint": true,
           "openWorldHint": false
         },
@@ -3653,16 +3653,52 @@
               "description": "Presente no sucesso."
             },
             "member": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Presente no sucesso."
+            },
+            "effect": {
               "anyOf": [
                 {
-                  "type": "object",
-                  "properties": {},
-                  "additionalProperties": true
+                  "type": "string",
+                  "enum": [
+                    "confirmed",
+                    "already_applied"
+                  ]
                 },
                 {
-                  "type": "null"
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "partial",
+                        "unverified"
+                      ]
+                    }
+                  ]
                 }
               ],
+              "description": "Sucesso e erro."
+            },
+            "already_member": {
+              "type": "boolean",
+              "description": "Presente no sucesso."
+            },
+            "board": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Presente no sucesso."
+            },
+            "person": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
               "description": "Presente no sucesso."
             },
             "error_code": {
@@ -3744,15 +3780,6 @@
               "minLength": 1,
               "description": "Presente no erro de negócio (isError: true)."
             },
-            "effect": {
-              "type": "string",
-              "enum": [
-                "none",
-                "partial",
-                "unverified"
-              ],
-              "description": "Presente no erro de negócio (isError: true)."
-            },
             "attachment_id": {
               "$ref": "#/properties/generated_at",
               "description": "Presente no erro de negócio (isError: true)."
@@ -3762,15 +3789,15 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "steps": {
-              "$ref": "#/properties/member/anyOf/0",
+              "$ref": "#/properties/member",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "resume": {
-              "$ref": "#/properties/member/anyOf/0",
+              "$ref": "#/properties/member",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "confirmation": {
-              "$ref": "#/properties/member/anyOf/0",
+              "$ref": "#/properties/member",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "board_access": {
@@ -3791,7 +3818,7 @@
       {
         "name": "update_board_member_role",
         "title": "Update board member role",
-        "description": "Change a board member's role. SENSITIVE: requires the user's confirmation. The first call returns CONFIRMATION_REQUIRED with the target, the reach and a `confirmation.token`; repeat the same call with `confirmation_token` only after the user confirms what was described.",
+        "description": "Change the role of someone who already participates in a board; it never adds a person. The change is written only if the role is still the one read (otherwise CONFLICT). A board keeps at least one administrator: demoting the only one is refused. The answer names the board and the person and returns `previous_role`. SENSITIVE: requires the user's confirmation. The first call returns CONFIRMATION_REQUIRED with the target, the reach and a `confirmation.token`; repeat the same call with `confirmation_token` only after the user confirms what was described.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -3923,6 +3950,18 @@
               "additionalProperties": true,
               "description": "Presente no sucesso."
             },
+            "previous_role": {
+              "type": "string",
+              "description": "Presente no sucesso."
+            },
+            "board": {
+              "$ref": "#/properties/member",
+              "description": "Presente no sucesso."
+            },
+            "person": {
+              "$ref": "#/properties/member",
+              "description": "Presente no sucesso."
+            },
             "error_code": {
               "type": "string",
               "enum": [
@@ -4040,7 +4079,7 @@
       {
         "name": "remove_board_member",
         "title": "Remove board member",
-        "description": "Remove a user from a board. SENSITIVE: requires the user's confirmation. The first call returns CONFIRMATION_REQUIRED with the target, the reach and a `confirmation.token`; repeat the same call with `confirmation_token` only after the user confirms what was described.",
+        "description": "Remove a person's participation in ONE board. Only that link is removed: the account, the team membership and the person's other boards are untouched. A board keeps at least one administrator: removing the only one is refused. Repeating the call after the removal answers NOT_FOUND and confirms nothing. The answer names the board and the person and returns the role that was removed. SENSITIVE: requires the user's confirmation. The first call returns CONFIRMATION_REQUIRED with the target, the reach and a `confirmation.token`; repeat the same call with `confirmation_token` only after the user confirms what was described.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -4160,6 +4199,29 @@
               ],
               "description": "Sucesso e erro."
             },
+            "membership_id": {
+              "$ref": "#/properties/generated_at",
+              "description": "Presente no sucesso."
+            },
+            "removed_role": {
+              "$ref": "#/properties/generated_at",
+              "description": "Presente no sucesso."
+            },
+            "scope": {
+              "type": "string",
+              "const": "board_membership",
+              "description": "Presente no sucesso."
+            },
+            "board": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Presente no sucesso."
+            },
+            "person": {
+              "$ref": "#/properties/board",
+              "description": "Presente no sucesso."
+            },
             "error_code": {
               "type": "string",
               "enum": [
@@ -4248,17 +4310,15 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "steps": {
-              "type": "object",
-              "properties": {},
-              "additionalProperties": true,
+              "$ref": "#/properties/board",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "resume": {
-              "$ref": "#/properties/steps",
+              "$ref": "#/properties/board",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "confirmation": {
-              "$ref": "#/properties/steps",
+              "$ref": "#/properties/board",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "board_access": {

@@ -173,9 +173,15 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   update_board: updated({ board: record }),
   archive_board: unavailable(),
   list_board_members: pageOf("members"),
-  add_board_member: created({ member: row }),
-  update_board_member_role: updated({ member: record }),
-  remove_board_member: deleted(),
+  add_board_member: created({
+    member: record, effect, already_member: bool.describe("true when the person already participated with this same role; nothing was written."),
+    board: record.describe("Board the link belongs to: id and name."), person: record.describe("Person of the link: user_id and full_name."),
+  }),
+  update_board_member_role: updated({ member: record, previous_role: str.describe("Role before this call."), board: record, person: record }),
+  remove_board_member: deleted({
+    membership_id: str, removed_role: str, scope: z.literal("board_membership").describe("Only the link to this board was removed; account, team and other boards are untouched."),
+    board: record, person: record,
+  }),
   list_board_statuses: listOf("statuses"),
   list_board_services: pageOf("services"),
   attach_service_to_board: created({ attachment: row }),

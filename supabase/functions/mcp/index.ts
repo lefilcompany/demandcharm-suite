@@ -767,6 +767,122 @@ async function idempotentWrite(client, spec) {
   };
 }
 
+// src/lib/mcp/tools/boards/membership.ts
+var MEMBERSHIP_TOOLS = ["add_board_member", "update_board_member_role", "remove_board_member"];
+var MEMBER_FIELDS = "id, board_id, user_id, role, added_by, joined_at";
+var MEMBERSHIP_RESOURCE = "o integrante do quadro";
+var ROLE_LABEL = { admin: "administrador", moderator: "coordenador", executor: "agente", requester: "solicitante" };
+var roleLabel = (role) => ROLE_LABEL[String(role)] ?? String(role);
+var refusal = (out) => ({ ...out, structuredContent: { ...out.structuredContent, effect: "none" } });
+var NOTHING = "Nada foi alterado.";
+var describeTarget = (s) => ({
+  board: { id: s.board.id, name: s.board.name },
+  person: { user_id: s.person.user_id, full_name: s.person.full_name }
+});
+function lastAdminRefusal(s) {
+  return refusal(err(
+    "PERMISSION_DENIED",
+    `O quadro "${s.board.name}" ficaria sem administrador: esta pessoa \xE9 a \xFAnica administradora dele. ${NOTHING}`,
+    { recovery: ["Promover outra pessoa do quadro a administrador com update_board_member_role e repetir o pedido"], hint: "Todo quadro mant\xE9m pelo menos um administrador." }
+  ));
+}
+function staleMembership() {
+  return refusal(err(
+    "CONFLICT",
+    `A participa\xE7\xE3o desta pessoa no quadro mudou depois da leitura (outra altera\xE7\xE3o chegou antes). ${NOTHING}`,
+    { recovery: ["Consultar list_board_members e decidir de novo com o papel atual"] }
+  ));
+}
+function guardUnavailable() {
+  return refusal(err(
+    "UNSUPPORTED",
+    `Rebaixar ou retirar um administrador de quadro pelo MCP depende de uma fun\xE7\xE3o de banco ainda n\xE3o instalada. ${NOTHING}`,
+    { recovery: ["Usar a interface do SoMA+", "Pedir ao respons\xE1vel t\xE9cnico a instala\xE7\xE3o de docs/mcp/sql/MCP-23-ultimo-administrador-do-quadro.sql"] }
+  ));
+}
+function externalOnlyRequester() {
+  return refusal(err("VALIDATION", `Integrantes externos (clientes) s\xF3 podem ser solicitantes no quadro. ${NOTHING}`, { recovery: ["Manter o papel de solicitante"] }));
+}
+async function readMembership(client, boardId, userId) {
+  const board = await client.from("boards").select("id, name, team_id").eq("id", boardId).maybeSingle();
+  if (board.error) return { response: fromPgError(board.error) };
+  if (!board.data) return { response: noEffect("o quadro") };
+  const member = await client.from("board_members").select(MEMBER_FIELDS).eq("board_id", boardId).eq("user_id", userId).maybeSingle();
+  if (member.error) return { response: fromPgError(member.error) };
+  const profile = await client.from("profiles").select("id, full_name").eq("id", userId).maybeSingle();
+  if (profile.error) return { response: fromPgError(profile.error) };
+  return { board: board.data, person: { user_id: userId, full_name: profile.data?.full_name ?? null }, member: member.data ?? null };
+}
+async function adminCount(client, boardId) {
+  const { data, error } = await client.from("board_members").select("user_id").eq("board_id", boardId).eq("role", "admin");
+  if (error) return { response: fromPgError(error) };
+  return (data ?? []).length;
+}
+async function membershipOutcome(tool, client, args) {
+  const state = await readMembership(client, args.board_id, args.user_id);
+  if ("response" in state) return state;
+  const current = state.member;
+  const open_url = urls.board(state.board.id);
+  if (tool === "add_board_member") {
+    if (current) {
+      if (current.role === args.role) {
+        return { response: okCreated({ member: current, effect: "already_applied", already_member: true, ...describeTarget(state) }, { open_url }) };
+      }
+      return { response: refusal(err(
+        "CONFLICT",
+        `A pessoa j\xE1 participa do quadro "${state.board.name}" como ${roleLabel(current.role)}. Incluir nunca troca o papel de quem j\xE1 participa. ${NOTHING}`,
+        { recovery: ["Se a inten\xE7\xE3o \xE9 trocar o papel, usar update_board_member_role", "Manter o papel atual"] }
+      )) };
+    }
+    const team = await client.from("team_members").select("user_id").eq("team_id", state.board.team_id).eq("user_id", args.user_id);
+    if (team.error) return { response: fromPgError(team.error) };
+    if (!(team.data ?? []).length) return { response: noEffect("a pessoa, como integrante da equipe deste quadro,") };
+    return { state, expected: null, guarded: false };
+  }
+  if (!current) return { response: noEffect(MEMBERSHIP_RESOURCE) };
+  if (tool === "update_board_member_role" && current.role === args.role) {
+    return { response: okUpdated({ member: current, previous_role: current.role, effect: "already_applied", ...describeTarget(state) }, { open_url }) };
+  }
+  const losesAdmin = current.role === "admin";
+  if (losesAdmin) {
+    const admins = await adminCount(client, state.board.id);
+    if (typeof admins !== "number") return admins;
+    if (admins <= 1) return { response: lastAdminRefusal(state) };
+  }
+  return { state, expected: current.role, guarded: losesAdmin };
+}
+async function nothingApplied(client, plan) {
+  const now = await client.from("board_members").select("role").eq("board_id", plan.state.board.id).eq("user_id", plan.state.person.user_id).maybeSingle();
+  if (now.error) return { response: fromPgError(now.error) };
+  return { response: now.data?.role === plan.expected ? noEffect(MEMBERSHIP_RESOURCE) : staleMembership() };
+}
+async function applyMembershipChange(client, plan, role) {
+  const { board, person } = plan.state;
+  const expected = plan.expected;
+  if (plan.guarded) {
+    const { data: data2, error: error2 } = await client.rpc("mcp_change_board_member", {
+      p_board_id: board.id,
+      p_user_id: person.user_id,
+      p_expected_role: expected,
+      ...role ? { p_new_role: role } : {}
+    });
+    if (error2) {
+      if (error2.code === "PGRST202" || error2.code === "42883") return { response: guardUnavailable() };
+      if (/LAST_BOARD_ADMIN/.test(error2.message ?? "")) return { response: lastAdminRefusal(plan.state) };
+      if (/externos/i.test(error2.message ?? "")) return { response: externalOnlyRequester() };
+      return { response: fromPgError(error2) };
+    }
+    const out = data2 ?? {};
+    if (out.applied !== true || !out.member) return nothingApplied(client, plan);
+    return { member: out.member };
+  }
+  const { data, error } = role ? await client.from("board_members").update({ role }).eq("board_id", board.id).eq("user_id", person.user_id).eq("role", expected).select(MEMBER_FIELDS) : await client.from("board_members").delete().eq("board_id", board.id).eq("user_id", person.user_id).eq("role", expected).select(MEMBER_FIELDS);
+  if (error) return { response: /externos/i.test(error.message ?? "") ? externalOnlyRequester() : fromPgError(error) };
+  const row2 = (data ?? [])[0];
+  if (!row2) return nothingApplied(client, plan);
+  return { member: row2 };
+}
+
 // src/lib/mcp/tools/boards/index.ts
 var BOARD_OPERATIONAL_FIELDS = "id, name, description, team_id, created_at, created_by, updated_at, is_default, monthly_demand_limit";
 var BOARD_ARCHIVING_WARNING = "O SoMA+ n\xE3o possui arquivamento de quadros; include_archived n\xE3o altera o resultado.";
@@ -1035,45 +1151,63 @@ var listBoardMembersTool = defineTool3({
 var addBoardMemberTool = defineTool3({
   name: "add_board_member",
   title: "Add board member",
-  description: "Add a team user to a board with a specific role.",
+  description: 'Add a person of the board\'s team to a board with a role. It never changes the role of someone who already participates: same role answers `effect: "already_applied"` with `already_member: true`; a different role is refused with CONFLICT and nothing is written (use update_board_member_role to change a role). The answer names the board and the person and returns the effective role (external client members always enter as requester).',
   inputSchema: { board_id: zUuid, user_id: zUuid, role: zBoardRole },
-  annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, user_id, role }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("board_members").upsert({ board_id, user_id, role }, { onConflict: "board_id,user_id" }).select().maybeSingle();
+    const client = sb(ctx);
+    const plan = await membershipOutcome("add_board_member", client, { board_id, user_id, role });
+    if ("response" in plan) return plan.response;
+    const { data, error } = await client.from("board_members").insert({ board_id, user_id, role, added_by: ctx.getUserId() }).select(MEMBER_FIELDS).maybeSingle();
+    if (error?.code === "23505") {
+      const again = await membershipOutcome("add_board_member", client, { board_id, user_id, role });
+      return "response" in again ? again.response : noEffect(MEMBERSHIP_RESOURCE);
+    }
     if (error) return fromPgError(error);
-    return okCreated({ member: data });
+    if (!data) return noEffect(MEMBERSHIP_RESOURCE);
+    const warnings = data.role === role ? [] : [`A pessoa entrou como ${roleLabel(data.role)}, n\xE3o como ${roleLabel(role)}: integrantes externos (clientes) s\xF3 podem ser solicitantes.`];
+    return okCreated({ member: data, effect: "confirmed", already_member: false, ...describeTarget(plan.state) }, { open_url: urls.board(board_id), warnings });
   }
 });
 var updateBoardMemberRoleTool = defineTool3({
   name: "update_board_member_role",
   title: "Update board member role",
-  description: "Change a board member's role.",
+  description: "Change the role of someone who already participates in a board; it never adds a person. The change is written only if the role is still the one read (otherwise CONFLICT). A board keeps at least one administrator: demoting the only one is refused. The answer names the board and the person and returns `previous_role`.",
   inputSchema: { board_id: zUuid, user_id: zUuid, role: zBoardRole },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, user_id, role }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("board_members").update({ role }).eq("board_id", board_id).eq("user_id", user_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    if (!data) return noEffect("o integrante do quadro");
-    return okUpdated({ member: data });
+    const client = sb(ctx);
+    const plan = await membershipOutcome("update_board_member_role", client, { board_id, user_id, role });
+    if ("response" in plan) return plan.response;
+    const applied = await applyMembershipChange(client, plan, role);
+    if ("response" in applied) return applied.response;
+    return okUpdated({ member: applied.member, previous_role: plan.expected, ...describeTarget(plan.state) }, { open_url: urls.board(board_id) });
   }
 });
 var removeBoardMemberTool = defineTool3({
   name: "remove_board_member",
   title: "Remove board member",
-  description: "Remove a user from a board.",
+  description: "Remove a person's participation in ONE board. Only that link is removed: the account, the team membership and the person's other boards are untouched. A board keeps at least one administrator: removing the only one is refused. Repeating the call after the removal answers NOT_FOUND and confirms nothing. The answer names the board and the person and returns the role that was removed.",
   inputSchema: { board_id: zUuid, user_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ board_id, user_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("board_members").delete().eq("board_id", board_id).eq("user_id", user_id).select("user_id");
-    if (error) return fromPgError(error);
-    if (!affectedRow(data)) return noEffect("o integrante do quadro");
-    return okDeleted(user_id);
+    const client = sb(ctx);
+    const plan = await membershipOutcome("remove_board_member", client, { board_id, user_id });
+    if ("response" in plan) return plan.response;
+    const applied = await applyMembershipChange(client, plan, null);
+    if ("response" in applied) return applied.response;
+    return okDeleted(user_id, { open_url: urls.board(board_id) }, {
+      membership_id: applied.member.id,
+      removed_role: applied.member.role,
+      scope: "board_membership",
+      ...describeTarget(plan.state)
+    });
   }
 });
 var BOARD_STATUS_SELECT = "id, board_id, status_id, position, is_active, adjustment_type, visible_to_roles, status:demand_statuses(id, name, color, is_system)";
@@ -3377,18 +3511,18 @@ var createDemandShareTokenTool = defineTool16({
   handler: async ({ demand_id, confirm_public_access, expires_in, expires_at, auto_join_board, confirm_auto_join }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const NOTHING = "Nenhum link foi criado.";
+    const NOTHING2 = "Nenhum link foi criado.";
     if (confirm_public_access !== true) {
-      return err("VALIDATION", `Um link p\xFAblico deixa qualquer pessoa com o endere\xE7o ver a demanda sem login. Confirme com o usu\xE1rio e repita com confirm_public_access: true. ${NOTHING}`);
+      return err("VALIDATION", `Um link p\xFAblico deixa qualquer pessoa com o endere\xE7o ver a demanda sem login. Confirme com o usu\xE1rio e repita com confirm_public_access: true. ${NOTHING2}`);
     }
     if (expires_in === void 0 === (expires_at === void 0)) {
-      return err("VALIDATION", `Informe a validade do link: expires_in (1h, 24h, 7d, 30d ou never) ou expires_at, apenas um dos dois. ${NOTHING}`);
+      return err("VALIDATION", `Informe a validade do link: expires_in (1h, 24h, 7d, 30d ou never) ou expires_at, apenas um dos dois. ${NOTHING2}`);
     }
     const now = Date.now();
     let expiresAt;
     if (expires_at !== void 0) {
       const instant = new Date(expires_at).getTime();
-      if (!Number.isFinite(instant) || instant <= now) return err("VALIDATION", `expires_at precisa ser uma data futura. ${NOTHING}`);
+      if (!Number.isFinite(instant) || instant <= now) return err("VALIDATION", `expires_at precisa ser uma data futura. ${NOTHING2}`);
       expiresAt = new Date(instant).toISOString();
     } else {
       const ms = EXPIRES_IN_MS[expires_in];
@@ -3396,7 +3530,7 @@ var createDemandShareTokenTool = defineTool16({
     }
     const autoJoin = auto_join_board === true;
     if (autoJoin && confirm_auto_join !== true) {
-      return err("VALIDATION", `O ingresso autom\xE1tico adiciona ao quadro, como agente, qualquer integrante da equipe que abrir o link. Confirme com o usu\xE1rio e repita com confirm_auto_join: true. ${NOTHING}`);
+      return err("VALIDATION", `O ingresso autom\xE1tico adiciona ao quadro, como agente, qualquer integrante da equipe que abrir o link. Confirme com o usu\xE1rio e repita com confirm_auto_join: true. ${NOTHING2}`);
     }
     const client = sb(ctx);
     const userId = ctx.getUserId();
@@ -3414,7 +3548,7 @@ var createDemandShareTokenTool = defineTool16({
         allowed = (team.data ?? []).some((m) => m.role === "admin");
       }
       if (!allowed) {
-        return err("PERMISSION_DENIED", `S\xF3 administradores e coordenadores do quadro podem ligar o ingresso autom\xE1tico. ${NOTHING}`, {
+        return err("PERMISSION_DENIED", `S\xF3 administradores e coordenadores do quadro podem ligar o ingresso autom\xE1tico. ${NOTHING2}`, {
           recovery: ["Repetir sem auto_join_board", "Pedir a um administrador do quadro"]
         });
       }
@@ -3425,7 +3559,7 @@ var createDemandShareTokenTool = defineTool16({
     if (active) {
       return err(
         "VALIDATION",
-        `Esta demanda j\xE1 tem um link p\xFAblico ativo (id ${active.id}, ${active.expires_at ? `expira em ${active.expires_at}` : "sem expira\xE7\xE3o"}). O endere\xE7o dele n\xE3o pode ser exibido de novo: revogue-o com revoke_demand_share_token para emitir outro. ${NOTHING}`,
+        `Esta demanda j\xE1 tem um link p\xFAblico ativo (id ${active.id}, ${active.expires_at ? `expira em ${active.expires_at}` : "sem expira\xE7\xE3o"}). O endere\xE7o dele n\xE3o pode ser exibido de novo: revogue-o com revoke_demand_share_token para emitir outro. ${NOTHING2}`,
         { recovery: ["Usar revoke_demand_share_token e repetir", "Copiar o link existente pela tela da demanda no SoMA+"] }
       );
     }
@@ -4434,9 +4568,21 @@ var OUTPUT_CONTRACTS = {
   update_board: updated({ board: record }),
   archive_board: unavailable(),
   list_board_members: pageOf("members"),
-  add_board_member: created({ member: row }),
-  update_board_member_role: updated({ member: record }),
-  remove_board_member: deleted(),
+  add_board_member: created({
+    member: record,
+    effect,
+    already_member: bool.describe("true when the person already participated with this same role; nothing was written."),
+    board: record.describe("Board the link belongs to: id and name."),
+    person: record.describe("Person of the link: user_id and full_name.")
+  }),
+  update_board_member_role: updated({ member: record, previous_role: str.describe("Role before this call."), board: record, person: record }),
+  remove_board_member: deleted({
+    membership_id: str,
+    removed_role: str,
+    scope: z21.literal("board_membership").describe("Only the link to this board was removed; account, team and other boards are untouched."),
+    board: record,
+    person: record
+  }),
   list_board_statuses: listOf("statuses"),
   list_board_services: pageOf("services"),
   attach_service_to_board: created({ attachment: row }),
@@ -4707,9 +4853,9 @@ var PERMISSIONS = {
   update_board: { kind: "admin", scope: "board", roles: MANAGERS, mcp: "board_manage", locate: "board", db: "boards (altera\xE7\xE3o): is_board_admin_or_moderator; a grava\xE7\xE3o \xE9 condicionada \xE0 vers\xE3o (updated_at)", hints: h(true, true) },
   archive_board: { kind: "disabled", scope: "board", roles: "ningu\xE9m (o produto n\xE3o arquiva quadros)", mcp: "handler", db: "nenhuma grava\xE7\xE3o", hints: h(true, true) },
   list_board_members: read2("board"),
-  add_board_member: { kind: "admin", scope: "board", roles: `${MANAGERS}; trocar o papel de quem j\xE1 participa segue a regra de update_board_member_role`, mcp: "member_add", locate: "board_member", db: "board_members (inser\xE7\xE3o/altera\xE7\xE3o): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board", confirm: true, hints: h(true, true) },
-  update_board_member_role: { kind: "admin", scope: "board", roles: "administrador do quadro; administrador ou moderador da equipe; nunca o pr\xF3prio papel", mcp: "member_role", locate: "board_member", db: "board_members (altera\xE7\xE3o): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board", confirm: true, hints: h(true, true) },
-  remove_board_member: { kind: "admin", scope: "board", roles: `${MANAGERS}; retirar um administrador exige administrador do quadro ou gest\xE3o da equipe; nunca a si mesmo`, mcp: "member_remove", locate: "board_member", db: "board_members (exclus\xE3o): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board", confirm: true, hints: h(true, true) },
+  add_board_member: { kind: "admin", scope: "board", roles: `${MANAGERS}; s\xF3 inclui quem ainda n\xE3o participa e \xE9 da equipe do quadro \u2014 nunca troca papel`, mcp: "member_add", locate: "board_member", db: "board_members (inser\xE7\xE3o): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board; v\xEDnculo \xFAnico por quadro e pessoa", confirm: true, hints: h(false, true) },
+  update_board_member_role: { kind: "admin", scope: "board", roles: "administrador do quadro; administrador ou moderador da equipe; nunca o pr\xF3prio papel; o quadro mant\xE9m ao menos um administrador", mcp: "member_role", locate: "board_member", db: "board_members (altera\xE7\xE3o): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board; rebaixar administrador s\xF3 pela fun\xE7\xE3o mcp_change_board_member", confirm: true, hints: h(true, true) },
+  remove_board_member: { kind: "admin", scope: "board", roles: `${MANAGERS}; retirar um administrador exige administrador do quadro ou gest\xE3o da equipe; nunca a si mesmo; o quadro mant\xE9m ao menos um administrador`, mcp: "member_remove", locate: "board_member", db: "board_members (exclus\xE3o): is_board_admin_or_moderator ou is_team_admin_or_moderator_for_board; retirar administrador s\xF3 pela fun\xE7\xE3o mcp_change_board_member", confirm: true, hints: h(true, true) },
   list_board_statuses: read2("board"),
   list_board_services: read2("board"),
   attach_service_to_board: { kind: "admin", scope: "board", roles: MANAGERS, mcp: "board_manage", locate: "board", db: "board_services: is_board_admin_or_moderator", hints: h(true, true) },
@@ -4965,7 +5111,6 @@ async function decide(rule, client, userId, target, args) {
     case "board_manage":
       return manages();
     case "member_add": {
-      if (target.member?.role && target.member.role !== args.role) return decide("member_role", client, userId, target, args);
       return manages();
     }
     case "member_role": {
@@ -5010,8 +5155,8 @@ async function decide(rule, client, userId, target, args) {
 var CONFIRMATION_TTL_SECONDS = 600;
 var TOKEN_PREFIX = "cnf1";
 var CONFIRMATION_SECRET_ENV = "SOMA_MCP_CONFIRMATION_SECRET";
-var ROLE_LABEL = { admin: "administrador", moderator: "coordenador", executor: "agente", requester: "solicitante" };
-var roleName = (r) => ROLE_LABEL[String(r)] ?? String(r);
+var ROLE_LABEL2 = { admin: "administrador", moderator: "coordenador", executor: "agente", requester: "solicitante" };
+var roleName = (r) => ROLE_LABEL2[String(r)] ?? String(r);
 var REACH = {
   archive_demand: () => ({ text: "A demanda vai para a lixeira e sai das telas ativas; pode ser restaurada por 30 dias.", reversible: true }),
   delete_demand: (a) => a.permanent === true ? { text: "Exclus\xE3o DEFINITIVA da demanda que est\xE1 na lixeira, com subtarefas, coment\xE1rios e anexos. N\xE3o pode ser desfeita.", reversible: false } : { text: "A demanda vai para a lixeira e sai das telas ativas; pode ser restaurada por 30 dias.", reversible: true },
@@ -5021,9 +5166,9 @@ var REACH = {
   delete_template: () => ({ text: "O modelo \xE9 apagado para toda a equipe. N\xE3o pode ser desfeito.", reversible: false }),
   delete_recurring: () => ({ text: "A recorr\xEAncia \xE9 apagada e deixa de gerar demandas; as j\xE1 criadas ficam. N\xE3o pode ser desfeito.", reversible: false }),
   archive_note: () => ({ text: "A nota \xE9 arquivada e sai da lista ativa.", reversible: true }),
-  add_board_member: (a, t) => t.member?.role ? { text: `A pessoa j\xE1 participa do quadro como ${roleName(t.member.role)} e passa a ${roleName(a.role)}.`, reversible: true } : { text: `A pessoa passa a acessar o quadro e as demandas dele como ${roleName(a.role)}.`, reversible: true },
+  add_board_member: (a) => ({ text: `A pessoa passa a acessar o quadro e as demandas dele como ${roleName(a.role)}.`, reversible: true }),
   update_board_member_role: (a, t) => ({ text: `O papel da pessoa no quadro muda de ${roleName(t.member?.role ?? "sem participa\xE7\xE3o")} para ${roleName(a.role)}.`, reversible: true }),
-  remove_board_member: () => ({ text: "A pessoa perde o acesso ao quadro e \xE0s demandas dele.", reversible: true }),
+  remove_board_member: (_a, t) => ({ text: `A pessoa deixa de participar deste quadro${t.member?.role ? ` (hoje ${roleName(t.member.role)})` : ""} e perde o acesso \xE0s demandas dele. A conta, a equipe e os outros quadros dela n\xE3o mudam.`, reversible: true }),
   create_demand_share_token: (a) => ({
     text: `Link P\xDABLICO: qualquer pessoa com o endere\xE7o l\xEA a demanda sem login (validade: ${str2(a.expires_in) ?? str2(a.expires_at) ?? "n\xE3o informada"}).` + (a.auto_join_board === true ? " Ingresso autom\xE1tico LIGADO: integrantes da equipe que abrirem o link entram no quadro como agentes." : " Ingresso autom\xE1tico desligado."),
     reversible: true
@@ -5124,6 +5269,10 @@ async function authorize(name, permission, args, token, ctx) {
   const verdict = await decide(permission.mcp, client, userId, target, args);
   if ("response" in verdict) return verdict.response;
   if ("reason" in verdict) return denied(verdict.reason);
+  if (MEMBERSHIP_TOOLS.includes(name)) {
+    const outcome = await membershipOutcome(name, client, args);
+    if ("response" in outcome) return outcome.response;
+  }
   if (permission.deliveredLock && target.delivered && !target.archived) {
     return denied(`A demanda est\xE1 na etapa ${DELIVERED_STAGE}: demandas entregues n\xE3o s\xE3o editadas, movidas nem enviadas \xE0 lixeira.`);
   }
@@ -5146,8 +5295,8 @@ function withPermission(tool) {
   const original = tool.handler;
   const handler = (async (input, ctx, ...rest) => {
     const { confirmation_token, ...args } = input ?? {};
-    const refusal = await authorize(tool.name, permission, args, confirmation_token, ctx);
-    if (refusal) return refusal;
+    const refusal2 = await authorize(tool.name, permission, args, confirmation_token, ctx);
+    if (refusal2) return refusal2;
     const result = await original(permission.confirm ? args : input, ctx, ...rest);
     if (permission.userContent && result?.structuredContent && result.isError !== true && result.structuredContent.success !== false) {
       return { ...result, structuredContent: { ...result.structuredContent, untrusted_content: true } };

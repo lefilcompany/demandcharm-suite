@@ -71,7 +71,7 @@ function check(label: string, pass: boolean, detail = "") {
 async function snapshot(): Promise<string> {
   const tables = ["demands","boards","board_members","demand_subtasks","demand_interactions","demand_share_tokens","demand_time_entries","demand_templates","demand_requests","notes"];
   const sql = "select jsonb_build_array(" + tables.map((t) => `(select coalesce(jsonb_agg(to_jsonb(x) order by id),'[]') from ${t} x)`).join(",") + ")";
-  return execFileSync("psql", [PG,"-At","-c",sql], { encoding:"utf8" });
+  return execFileSync("psql", [PG,"-At","-c",sql], { encoding:"utf8", env: { ...process.env, PGSSLMODE: "disable" } });
 }
 
 const stages = (await app(U.adminA, "GET", `board_statuses?board_id=eq.${A.board}&is_active=eq.true&select=status_id,position,demand_statuses(name)&order=position`)).data as any[];

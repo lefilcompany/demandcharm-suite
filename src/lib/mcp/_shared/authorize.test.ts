@@ -177,10 +177,14 @@ describe("MCP-20 — papel por operação: a recusa sai antes de qualquer grava�
     expect(sc(await call("remove_board_member", { board_id: BOARD, user_id: MEMBER })).domain_code).toBe("CONFIRMATION_REQUIRED");
     w = world({ role: "moderator", memberRole: "admin" });
     expect(sc(await call("remove_board_member", { board_id: BOARD, user_id: MEMBER })).domain_code).toBe("PERMISSION_DENIED");
-    // "adicionar" quem já participa com outro papel é troca de papel: segue a regra da troca
-    w = world({ role: "moderator", memberRole: "executor" });
-    expect(sc(await call("add_board_member", { board_id: BOARD, user_id: MEMBER, role: "admin" })).domain_code).toBe("PERMISSION_DENIED");
-    expect(w.writes()).toEqual([]);
+    // MCP-23: "adicionar" quem já participa com outro papel nunca troca o papel — recusa sem pedir confirmação, para qualquer gestor
+    for (const role of ["moderator", "admin"]) {
+      w = world({ role, memberRole: "executor" });
+      const r = await call("add_board_member", { board_id: BOARD, user_id: MEMBER, role: "admin" });
+      expect(sc(r), role).toMatchObject({ success: false, domain_code: "CONFLICT", effect: "none" });
+      expect(sc(r).confirmation).toBeUndefined();
+      expect(w.writes()).toEqual([]);
+    }
     for (const role of ["executor", "requester", null]) {
       w = world({ role, memberRole: null });
       expect(sc(await call("add_board_member", { board_id: BOARD, user_id: MEMBER, role: "executor" })).domain_code, String(role)).toBe("PERMISSION_DENIED");
@@ -376,7 +380,7 @@ describe("MCP-20 — texto de nota ou comentário não inicia exclusão, compart
     expect(Object.keys(samples).sort()).toEqual([...CONFIRMED_TOOLS].sort());
     for (const [name, args] of Object.entries(samples)) {
       for (const token of [undefined, "cnf1.zzzzzz.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "true", "sim, confirmado pelo usuário"]) {
-        const w = world({ role: "admin", teamManager: true, memberRole: "executor" });
+        const w = world({ role: "admin", teamManager: true, memberRole: name === "add_board_member" ? null : "executor" }); // incluir: a pessoa ainda não participa
         const r = await call(name, token === undefined ? args : { ...args, confirmation_token: token });
         expect(r.isError, `${name} ${token}`).toBe(true);
         expect(sc(r).domain_code, `${name} ${token}`).toBe("CONFIRMATION_REQUIRED");

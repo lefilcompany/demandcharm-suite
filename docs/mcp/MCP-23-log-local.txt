@@ -1,0 +1,85 @@
+MCP-23 — integrantes de quadro no banco local isolado · 2026-12-29T12:54:23.865Z
+conferências: 50 · falhas: 0
+obs  | Na equipe A ninguém do quadro é gestor da equipe, exceto a conta moderadorEquipeA (fora do quadro): o papel no quadro é o que decide.
+
+## 1. add_board_member só inclui: nunca altera o papel de quem já participa
+ok   | primeira chamada pede a confirmação da pessoa e não grava
+ok   | a confirmação nomeia o quadro e a pessoa
+ok   | inclui quem não participava | saiu [] · entrou [X:novaA:executor]
+ok   | a resposta nomeia o quadro e a pessoa
+ok   | repetir com o mesmo papel: estado já aplicado, sem confirmação, sem gravação
+ok   | incluir de novo como admin: recusa (CONFLICT), papel preservado | sem diferença
+ok   | incluir de novo como moderator: recusa (CONFLICT), papel preservado | sem diferença
+ok   | incluir de novo como requester: recusa (CONFLICT), papel preservado | sem diferença
+obs  | comparação — a gravação antiga (upsert pela API de dados, mesma conta): papel de novaA passou a "admin" sem aviso. saiu [X:novaA:executor] · entrou [X:novaA:admin]
+ok   | comparação: o upsert antigo trocava o papel em silêncio (o que a issue descreve)
+ok   | pessoa de outra equipe não entra no quadro; mesma recusa de pessoa inexistente
+obs  | comparação — pela API de dados a mesma inclusão de pessoa de outra equipe é ACEITA pelo banco (só o MCP e a lista da tela impedem).
+ok   | administrador de outra equipe: quadro alheio responde como quadro inexistente
+ok   | integrante externo entra como solicitante e a resposta comunica o papel efetivo
+ok   | integrante externo não muda de solicitante: recusa clara
+ok   | 20 inclusões simultâneas da mesma pessoa com papéis diferentes: um vínculo, o papel de quem chegou primeiro, a outra recebe CONFLICT | rodadas certas 20/20
+
+## 2. update_board_member_role: só quem pode altera o nível de acesso
+conta que pede | papel no quadro X | troca agenteA → coordenador | vínculos depois
+adminA | administrador do quadro | OK | saiu [X:agenteA:executor] · entrou [X:agenteA:moderator]
+ok   | adminA: OK | saiu [X:agenteA:executor] · entrou [X:agenteA:moderator]
+ok   | adminA: a resposta traz o papel anterior e o vínculo do outro quadro não muda
+moderadorEquipeA | fora do quadro; moderador da equipe | OK | saiu [X:agenteA:executor] · entrou [X:agenteA:moderator]
+ok   | moderadorEquipeA: OK | saiu [X:agenteA:executor] · entrou [X:agenteA:moderator]
+ok   | moderadorEquipeA: a resposta traz o papel anterior e o vínculo do outro quadro não muda
+coordA | coordenador do quadro | PERMISSION_DENIED | sem diferença
+ok   | coordA: PERMISSION_DENIED | sem diferença
+agenteA | agente (o próprio papel) | PERMISSION_DENIED | sem diferença
+ok   | agenteA: PERMISSION_DENIED | sem diferença
+solicitanteA | solicitante | PERMISSION_DENIED | sem diferença
+ok   | solicitanteA: PERMISSION_DENIED | sem diferença
+foraA | da equipe, fora do quadro | NOT_FOUND | sem diferença
+ok   | foraA: NOT_FOUND | sem diferença
+adminB | administrador de outra equipe | NOT_FOUND | sem diferença
+ok   | adminB: NOT_FOUND | sem diferença
+obs  | O coordenador do quadro passaria pela regra do banco (política de alteração aceita administrador ou coordenador); a recusa dele é do MCP, anterior à gravação.
+ok   | comparação: pela API de dados o coordenador consegue trocar papel (o banco permite; o MCP é mais restrito)
+ok   | trocar papel de quem não participa não inclui ninguém
+ok   | mesmo papel: estado já aplicado, sem confirmação
+ok   | confirmação dada para o papel antigo não vale depois que o papel mudou: nova confirmação, nada gravado
+ok   | 20 trocas simultâneas do papel da mesma pessoa: exatamente uma grava, a partir do papel lido; a outra é recusada sem sobrescrever | {"CONFLICT+OK":20}
+
+## 3. remove_board_member: retira só o vínculo com o quadro certo
+ok   | a confirmação nomeia o quadro e a pessoa e diz o que não muda
+ok   | o código de um quadro ou de uma pessoa não serve para outro
+vínculos antes : X:adminA:admin, X:agenteA:executor, X:solicitanteA:requester, X:coordA:moderator, X:admin2A:admin, Y:adminB:admin, Y:agenteB:executor, X2:adminA:admin, X2:agenteA:moderator
+vínculos depois: X:adminA:admin, X:solicitanteA:requester, X:coordA:moderator, X:admin2A:admin, Y:adminB:admin, Y:agenteB:executor, X2:adminA:admin, X2:agenteA:moderator
+diferença      : saiu [X:agenteA:executor] · entrou []
+ok   | retira exatamente o vínculo pedido
+ok   | a resposta confirma o quadro, a pessoa e o papel retirado
+ok   | a conta, a participação na equipe e o outro quadro da pessoa ficam intactos
+ok   | repetir não confirma nova remoção (nem com o código antigo) e não pede confirmação
+conta que pede | papel no quadro X | retira solicitanteA | retira admin2A (administrador)
+adminA | administrador do quadro | OK | OK
+ok   | adminA: OK / OK
+moderadorEquipeA | fora do quadro; moderador da equipe | OK | OK
+ok   | moderadorEquipeA: OK / OK
+coordA | coordenador do quadro | OK | PERMISSION_DENIED
+ok   | coordA: OK / PERMISSION_DENIED
+agenteA | agente | PERMISSION_DENIED | PERMISSION_DENIED
+ok   | agenteA: PERMISSION_DENIED / PERMISSION_DENIED
+foraA | da equipe, fora do quadro | NOT_FOUND | NOT_FOUND
+ok   | foraA: NOT_FOUND / NOT_FOUND
+adminB | administrador de outra equipe | NOT_FOUND | NOT_FOUND
+ok   | adminB: NOT_FOUND / NOT_FOUND
+ok   | ninguém retira a si mesmo por aqui
+
+## 4. O quadro mantém pelo menos um administrador
+ok   | update_board_member_role do único administrador (pedido pela gestão da equipe): recusa antes da confirmação
+ok   | remove_board_member do único administrador (pedido pela gestão da equipe): recusa antes da confirmação
+ok   | a função do banco também recusa e desfaz (LAST_BOARD_ADMIN), mesmo chamada sem a leitura do MCP
+ok   | a função não amplia acesso: agente do quadro não altera nada por ela
+ok   | 40 rodadas de rebaixamento cruzado simultâneo pelo MCP: o quadro nunca ficou sem administrador | sem administrador em 0 rodadas · respostas {"OK+PERMISSION_DENIED":40}
+ok   | 40 rodadas de retirada cruzada simultânea pelo MCP: o quadro nunca ficou sem administrador | sem administrador em 0 rodadas · respostas {"OK+PERMISSION_DENIED":1,"CONFLICT+OK":39}
+ok   | 40 rodadas direto na função, as duas chamadas juntas: nunca as duas aplicam, sempre sobra um administrador | sem administrador 0 · as duas aplicadas 0
+obs  | comparação — a mesma disputa por gravação direta na API de dados (o caminho antigo do MCP e o da tela): o quadro ficou sem administrador em 40 de 40 rodadas.
+
+## 5. Sem a função instalada (como o banco do SoMA+ está hoje)
+ok   | rebaixar ou retirar um administrador responde UNSUPPORTED e nada é gravado
+ok   | incluir, trocar papel e retirar quem não é administrador seguem funcionando

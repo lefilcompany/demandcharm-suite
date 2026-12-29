@@ -27,9 +27,9 @@
 | update_board | alteração | success, operation, effect, board | 2 |
 | archive_board | indisponível | — | 0 |
 | list_board_members | lista | members, count | 1 |
-| add_board_member | criação | success, operation, member | 1 |
-| update_board_member_role | alteração | success, operation, effect, member | 1 |
-| remove_board_member | exclusão | success, operation, deleted_id, effect | 1 |
+| add_board_member | criação | success, operation, member, effect, already_member, board, person | 1 |
+| update_board_member_role | alteração | success, operation, effect, member, previous_role, board, person | 1 |
+| remove_board_member | exclusão | success, operation, deleted_id, effect, membership_id, removed_role, scope, board, person | 1 |
 | list_board_statuses | lista | statuses, count | 1 |
 | list_board_services | lista | services, count | 1 |
 | attach_service_to_board | criação | success, operation, attachment | 1 |
