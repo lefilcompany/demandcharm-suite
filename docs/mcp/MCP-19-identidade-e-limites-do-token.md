@@ -110,9 +110,34 @@ Não repetidos nesta issue: os roteiros com banco local (`paginacao.ts`, `idempo
 1. **Destinatário específico.** O emissor grava `aud: authenticated` para o projeto inteiro. Qualquer token OAuth de qualquer aplicativo registrado no projeto é aceito por este servidor, e o mesmo token vale direto na API de dados. Um destinatário próprio do MCP depende do emissor. Enquanto isso, o limite disponível é a lista de clientes (item 3).
 2. **Escopos.** O emissor só anuncia escopos de identidade. Para exigir um escopo do MCP (403 real), o emissor precisa concedê-lo; então basta preencher `REQUIRED_SCOPES` e publicar. Teste ainda necessário: token real com e sem o escopo.
 3. **Lista de clientes permitidos.** Desligada. Para ligar: definir o segredo `SOMA_MCP_ALLOWED_CLIENTS` com os IDs dos aplicativos (Marketing OS e outros). Teste ainda necessário: cliente registrado fora da lista é recusado no servidor publicado.
-4. **Fluxo real.** Autorização com um cliente de teste, token real no servidor publicado: confirmar `role`, `client_id` e validade do token, 401 para token real expirado e a leitura do ambiente na função publicada. **Atenção:** se o token real não trouxer `role: authenticated`, a nova conferência recusa todas as chamadas — é o primeiro item a conferir depois de publicar.
+4. **Fluxo real.** Feito em 29/12/2026 com conta de teste (seção 9): o token traz `role: authenticated` e `client_id`, e o código atual o aceita. Falta: token real expirado e a leitura do ambiente na função publicada desta revisão.
 5. **Publicação.** O servidor publicado continua na revisão anterior até o aplicativo ser publicado de novo.
 
 ## 8. Reversão
 
 Código: desfazer o commit e publicar. Parcial: retirar `.map(withIdentity)` de `index.ts` (volta a valer só a camada HTTP) ou voltar `mcpAuth` aos dois campos originais. Sem publicar: a lista de clientes sai apagando o segredo; qualquer rota pode ser suspensa pela MCP-14. Não há migração.
+
+## 9. Conferências feitas depois, a pedido (29/12/2026)
+
+Fluxo real com uma conta de teste temporária, sem equipe nem dados, removida pela plataforma ao fim da rodada: registro dinâmico de um aplicativo de teste, pedido de autorização com PKCE, consentimento, troca do código e uso do token — só leituras. Roteiro: `e2e/mcp/token-real.ts`; resultado em `MCP-19-log-token-real.txt` (**23 conferências, 0 falhas**).
+
+| Conferência | Resultado |
+|---|---|
+| Configuração do emissor (leitura) | Servidor OAuth ligado, registro dinâmico ligado, tela de consentimento no endereço do site; nenhum problema apontado |
+| Conteúdo do token real | `role: authenticated`, `aud: authenticated`, `client_id` igual ao aplicativo registrado, não anônima, ES256, validade de 3.600 s. **O token traz o campo de escopos**: `openid email profile` |
+| Servidor publicado com o token real | 200: 101 ferramentas, `whoami` devolve a conta, `list_my_teams` vazio; adulterado 401; sem credencial 401; sessão comum da mesma conta (sem cliente OAuth) 401 |
+| Código atual, montado como a função publicada, com emissor e dados reais | Os mesmos seis resultados. A nova conferência de identidade **não** recusa o token real |
+| Escopo, com o token real | exigindo `soma:mcp`: 403 `insufficient_scope`; exigindo `openid`: 200 |
+| Lista de clientes, com o token real | fora da lista: recusado; na lista: aceito |
+| API de dados direta com o mesmo token | aceito (lê o próprio perfil) e as políticas por linha valem (nenhuma equipe visível) — confirma que o destinatário é do projeto inteiro |
+| Roteiros com banco local | paginação 103 conferências, 0 falhas; idempotência 61 conferências, 0 falhas |
+
+Ressalvas:
+
+- A tela de consentimento não pôde ser clicada a partir do ambiente de teste: o emissor recusa pedidos de origem não autorizada (proteção correta). O consentimento foi dado pela mesma chamada que a tela faz, com a sessão da conta de teste. A tela em si, no site publicado, não foi exercitada.
+- Não foi possível saber daqui se o servidor publicado já está na revisão desta issue; por isso o código atual foi exercitado à parte, com o emissor e os dados reais.
+- Ficaram registrados no emissor dois aplicativos de teste chamados "MCP-19 teste de autorizacao (pode remover)". Não tenho como removê-los; não dão acesso a nada sem o consentimento de uma conta.
+
+Ainda não exercitado: token real **expirado** (vale uma hora; só o adulterado e o expirado sintético foram testados), a lista de clientes e a leitura do ambiente **na função publicada**, e a homologação por jornada com as seis contas.
+
+Atualização dos critérios: "credencial adequada funciona" e "inválida recebe 401" passam também com token real, no servidor publicado e no código atual. "Escopo insuficiente recebe 403" passa com token real quando um escopo é exigido; a configuração publicada continua sem exigir escopo (decisão pendente: exigir `openid`, que todo cliente pode pedir, não limita nada; um escopo próprio do MCP depende do emissor).

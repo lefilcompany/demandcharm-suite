@@ -1,0 +1,40 @@
+MCP-19 — conferência com token real de conta de teste — 2026-12-29T11:23Z
+
+## Token real: conteúdo (valores pessoais omitidos)
+ok   | emissor é a autenticação do projeto
+ok   | destinatário é o do projeto inteiro | aud=authenticated
+ok   | papel de conta comum | role=authenticated
+ok   | cliente OAuth presente e igual ao registrado
+ok   | não é conta anônima
+info | escopos no token | openid email profile
+info | validade | 3600 s
+
+## Servidor publicado
+ok   | token real lista as ferramentas | HTTP 200, 101 ferramentas
+ok   | whoami devolve a conta do token | HTTP 200
+ok   | list_my_teams responde com as equipes da conta (nenhuma: conta de teste nova) | HTTP 200, 0 equipe(s)
+ok   | token real adulterado recebe 401 | HTTP 401 invalid_token
+ok   | sem credencial recebe 401 | HTTP 401
+ok   | sessão comum da mesma conta (sem cliente OAuth) recebe 401 | HTTP 401 invalid_token
+
+## Código atual, montado como a função publicada (emissor e dados reais)
+ok   | token real lista as ferramentas | HTTP 200, 101 ferramentas
+ok   | whoami devolve a conta do token | HTTP 200
+ok   | list_my_teams responde com as equipes da conta (nenhuma: conta de teste nova) | HTTP 200, 0 equipe(s)
+ok   | token real adulterado recebe 401 | HTTP 401 invalid_token
+ok   | sem credencial recebe 401 | HTTP 401
+ok   | sessão comum da mesma conta (sem cliente OAuth) recebe 401 | HTTP 401 invalid_token
+
+## Código atual: escopo exigido na camada HTTP, com o token real
+ok   | exigindo um escopo do MCP que o emissor não concede: 403 | HTTP 403 insufficient_scope
+ok   | exigindo um escopo que o token traz (openid): 200 | HTTP 200
+
+## Código atual: lista de clientes permitidos, com o token real
+ok   | aplicativo fora da lista é recusado | HTTP 200, PERMISSION_DENIED
+ok   | aplicativo na lista é aceito
+
+## API de dados direta, com o mesmo token (destinatário do projeto inteiro)
+ok   | o token do MCP também é aceito direto pela API de dados (lê o próprio perfil) | HTTP 200, 1 linha
+ok   | as políticas por linha valem para esse token: conta sem equipe não lê equipe alguma | HTTP 200, 0 equipe(s)
+
+23 conferências, 0 falha(s)
