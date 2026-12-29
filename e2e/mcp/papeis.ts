@@ -22,7 +22,7 @@ import { RESTRICTED_TOOLS } from "../../src/lib/mcp/_shared/restrictions";
 type User = { id: string; token: string };
 const env = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const tools = new Map((mcp as any).tools.map((t: any) => [t.name, t]));
-const ctx = (u: User) => ({ isAuthenticated: () => true, getUserId: () => u.id, getToken: () => u.token });
+const ctx = (u: User) => ({ isAuthenticated: () => true, getUserId: () => u.id, getToken: () => u.token, getClientId: () => 'cliente-de-teste', getClaims: () => ({ role: 'authenticated' }) });
 const call = async (u: User, name: string, input: Record<string, unknown> = {}) =>
   (tools.get(name) as any).handler(input, ctx(u));
 

@@ -12,7 +12,7 @@ export const fakeCtx = {
   getUserEmail: () => "pessoa.ficticia@example.invalid",
   getToken: () => "token-sintetico",
   getClientId: () => "cliente-de-teste",
-  getClaims: () => ({}),
+  getClaims: () => ({ role: "authenticated", sub: USER, client_id: "cliente-de-teste" }),
 } as any;
 
 export function fakeRow(overrides: Record<string, unknown> = {}) {

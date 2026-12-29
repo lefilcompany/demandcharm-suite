@@ -400,5 +400,7 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] MCP-18 no servidor publicado — concorrência real (duas chamadas simultâneas) e repetição pelo Marketing OS com OAuth de teste, após publicação autorizada; no banco do SoMA+ só a repetição em sequência foi conferida. create_demand com chave segue na trava até a MCP-09.
 - [ ] MCP-18 próxima leva — create_note, create_template, create_recurring_demand, create_project, create_board e confirm_attachment_upload ainda duplicam se repetidos.
 - [ ] Origem AEIOU em solicitações — demand_requests não tem a coluna; a demanda criada pela aprovação fica sem origem.
-- [ ] MCP-19 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [x] MCP-19 (código) — validação do token explícita e mais estrita na camada HTTP, conferência de identidade em todas as ferramentas, cliente de dados só com token verificado. Ambiente isolado: 29 testes (credencial adequada 200, inválida/expirada 401, escopo insuficiente 403 com configuração de teste). Evidências em docs/mcp/MCP-19-identidade-e-limites-do-token.md.
+- [ ] MCP-19 configuração externa (responsável técnico a definir) — destinatário próprio do MCP e escopo do MCP dependem do emissor; lista de clientes permitidos (SOMA_MCP_ALLOWED_CLIENTS) desligada; fluxo com token real no servidor publicado não exercitado (conferir primeiro se o token traz role authenticated). Fluxo não declarado verificado.
+- [ ] MCP-20 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

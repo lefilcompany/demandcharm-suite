@@ -15,7 +15,7 @@ const entry = '// lovable-mcp-supabase-entry.ts'
 if (!source.includes(entry)) throw Error('Bundle diferente do esperado. Confira a montagem dos testes.')
 const body = source.split(entry)[0].replace(/^import .*;$/gm, '')
 const schema = new Proxy(() => {}, { get: () => schema, apply: () => schema })
-const ctx = { isAuthenticated: () => true, getUserId: () => '10000000-0000-4000-8000-000000000001', getToken: () => 'simulado' }
+const ctx = { isAuthenticated: () => true, getUserId: () => '10000000-0000-4000-8000-000000000001', getToken: () => 'simulado', getClientId: () => 'cliente-de-teste', getClaims: () => ({ role: 'authenticated' }) }
 const RESTRICTED = ['archive_board', 'assign_demand', 'create_demand']
 
 function setup(env = {}) {
@@ -29,7 +29,7 @@ function setup(env = {}) {
     return chain
   }
   const client = { from: make, storage: { from: make }, rpc: (name) => make('rpc/' + name) }
-  const context = { process: { env }, createClient: () => client, defineMcp: x => x,
+  const context = { process: { env: { SUPABASE_URL: 'http://simulado.invalid', SUPABASE_ANON_KEY: 'chave-simulada', ...env } }, createClient: () => client, defineMcp: x => x,
     auth: { oauth: { issuer: x => x } }, defineTool: x => x, z: schema }
   for (let n = 2; n <= 32; n++) { context['defineTool' + n] = context.defineTool; context['z' + n] = schema }
   const registry = vm.runInNewContext(body + '\nmcp_default.tools', context, { timeout: 2000 })

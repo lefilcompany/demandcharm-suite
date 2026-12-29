@@ -3,7 +3,7 @@
 // supabase function: mcp
 // Bundled from src/lib/mcp/index.ts by @lovable.dev/mcp-js.
 // src/lib/mcp/index.ts
-import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@0.22.2";
+import { defineMcp } from "npm:@lovable.dev/mcp-js@0.22.2";
 
 // src/lib/mcp/tools/session/index.ts
 import { defineTool } from "npm:@lovable.dev/mcp-js@0.22.2";
@@ -11,6 +11,24 @@ import { z as z2 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/_shared/supabase.ts
 import { createClient } from "npm:@supabase/supabase-js@^2.110.7";
+
+// src/lib/mcp/_shared/env.ts
+function runtimeEnv(name) {
+  const runtime = globalThis;
+  try {
+    const fromDeno = runtime.Deno?.env?.get?.(name);
+    if (fromDeno !== void 0) return fromDeno;
+  } catch {
+  }
+  return runtime.process?.env?.[name];
+}
+function configuredEnv(names) {
+  for (const name of names) {
+    const value = runtimeEnv(name)?.trim();
+    if (value) return value;
+  }
+  return void 0;
+}
 
 // src/lib/mcp/_shared/envelope.ts
 function envelope(payload, extras = {}) {
@@ -156,16 +174,37 @@ function requireAuth(ctx) {
 }
 
 // src/lib/mcp/_shared/supabase.ts
+function projectUrl() {
+  const url = configuredEnv(["SUPABASE_URL", "VITE_SUPABASE_URL"]);
+  if (!url) throw new Error("SUPABASE_URL n\xE3o configurada");
+  return url;
+}
+function publishableKey() {
+  const direct = configuredEnv(["SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY"]);
+  if (direct) return direct;
+  const keyset = runtimeEnv("SUPABASE_PUBLISHABLE_KEYS");
+  if (keyset) {
+    try {
+      const parsed = JSON.parse(keyset);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const keys = parsed;
+        const key = [keys.default, ...Object.values(keys)].find((v) => typeof v === "string" && v.trim().startsWith("sb_publishable_"))?.trim();
+        if (key) return key;
+      }
+    } catch {
+    }
+  }
+  const legacy = configuredEnv(["SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY"]);
+  if (legacy) return legacy;
+  throw new Error("Chave p\xFAblica do projeto n\xE3o configurada");
+}
 function sb(ctx) {
   const token = ctx?.getToken?.();
-  return createClient(
-    process.env.SUPABASE_URL,
-    process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY,
-    {
-      global: token ? { headers: { Authorization: `Bearer ${token}` } } : void 0,
-      auth: { persistSession: false, autoRefreshToken: false }
-    }
-  );
+  if (!token) throw new Error("sb exige um token OAuth verificado");
+  return createClient(projectUrl(), publishableKey(), {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
 }
 
 // src/lib/mcp/_shared/zod-common.ts
@@ -3873,7 +3912,7 @@ var RESTRICTED_TOOLS = {
 var RELEASE_ENV = "SOMA_MCP_RELEASED_TOOLS";
 var SUSPEND_ENV = "SOMA_MCP_SUSPENDED_TOOLS";
 function readEnv(name) {
-  return typeof process !== "undefined" ? process.env?.[name] : void 0;
+  return runtimeEnv(name);
 }
 function readReleaseEnv() {
   return readEnv(RELEASE_ENV);
@@ -4307,6 +4346,70 @@ function contractFor(name) {
   return { success, error: { ...ERROR_SHAPE, ...ERROR_EXTRA_SHAPE }, errorKeys: ERROR_KEYS, published: publishedShape(success) };
 }
 
+// src/lib/mcp/_shared/auth.ts
+import { auth } from "npm:@lovable.dev/mcp-js@0.22.2";
+var TOKEN_AUDIENCE = "authenticated";
+var REQUIRED_SCOPES = [];
+var TOKEN_ALGORITHMS = ["ES256", "RS256"];
+function issuerOf(projectRef2) {
+  return `https://${projectRef2}.supabase.co/auth/v1`;
+}
+function mcpAuth(projectRef2, overrides = {}) {
+  const requiredScopes = overrides.requiredScopes ?? REQUIRED_SCOPES;
+  return auth.oauth.issuer({
+    issuer: issuerOf(projectRef2),
+    acceptedAudiences: TOKEN_AUDIENCE,
+    // `aud` precisa vir preenchido e bater: a alternativa pelo campo `resource` não é usada por este emissor.
+    acceptResourceClaim: false,
+    // Token de sessão copiado do navegador não tem cliente OAuth e é recusado.
+    requireOAuthClientClaim: true,
+    algorithms: [...TOKEN_ALGORITHMS],
+    ...requiredScopes.length > 0 ? { requiredScopes: [...requiredScopes] } : {}
+  });
+}
+var ALLOWED_CLIENTS_ENV = "SOMA_MCP_ALLOWED_CLIENTS";
+var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+var RECONNECT = ["Reconectar o cliente MCP e aprovar o acesso na tela de consentimento do SoMA+"];
+function allowedClients(value = runtimeEnv(ALLOWED_CLIENTS_ENV)) {
+  const ids = (value ?? "").split(",").map((v) => v.trim()).filter(Boolean);
+  return ids.length > 0 ? new Set(ids) : null;
+}
+function identityProblem(ctx, clients = allowedClients()) {
+  const denied = (message, recovery = RECONNECT) => err("PERMISSION_DENIED", message, { recovery });
+  if (!ctx?.isAuthenticated?.() || !ctx.getToken?.()) {
+    return denied("Autentica\xE7\xE3o necess\xE1ria: conecte-se ao SoMA+ via OAuth para usar esta ferramenta.");
+  }
+  const claims = ctx.getClaims?.();
+  const sub = ctx.getUserId?.();
+  if (!claims || !sub || !UUID.test(sub)) {
+    return denied("A credencial n\xE3o identifica uma conta do SoMA+.");
+  }
+  if (claims.role !== "authenticated") {
+    return denied("Esta credencial n\xE3o \xE9 de uma conta de pessoa do SoMA+ e n\xE3o pode usar o MCP.");
+  }
+  if (claims.is_anonymous === true) {
+    return denied("Contas an\xF4nimas n\xE3o usam o MCP do SoMA+.");
+  }
+  const clientId = ctx.getClientId?.();
+  if (!clientId) {
+    return denied("A credencial n\xE3o foi emitida para um cliente OAuth.");
+  }
+  if (clients && !clients.has(clientId)) {
+    return denied("Este aplicativo n\xE3o est\xE1 entre os clientes permitidos para o MCP do SoMA+.", [
+      "Pedir ao respons\xE1vel pelo SoMA+ a libera\xE7\xE3o do aplicativo"
+    ]);
+  }
+  return null;
+}
+function withIdentity(tool) {
+  const original = tool.handler;
+  const handler = ((args, ctx, ...rest) => {
+    const problem = identityProblem(ctx);
+    return problem ?? original(args, ctx, ...rest);
+  });
+  return { ...tool, handler };
+}
+
 // src/lib/mcp/index.ts
 var projectRef = "erxhxmetrvkigjwxchbj";
 var mcp_default = defineMcp({
@@ -4356,10 +4459,7 @@ var mcp_default = defineMcp({
     "",
     "Documenta\xE7\xE3o completa: /mcp-docs no SoMA+."
   ].join("\n"),
-  auth: auth.oauth.issuer({
-    issuer: `https://${projectRef}.supabase.co/auth/v1`,
-    acceptedAudiences: "authenticated"
-  }),
+  auth: mcpAuth(projectRef),
   tools: [
     // session
     whoamiTool,
@@ -4480,7 +4580,7 @@ var mcp_default = defineMcp({
     pingTool,
     getServerVersionTool,
     listCapabilitiesTool
-  ].map(withRestriction).map((tool) => withContract(tool, contractFor(tool.name)))
+  ].map(withRestriction).map(withIdentity).map((tool) => withContract(tool, contractFor(tool.name)))
 });
 
 // lovable-mcp-supabase-entry.ts

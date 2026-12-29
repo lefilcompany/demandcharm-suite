@@ -38,7 +38,7 @@ const jwt = (sub: string) => {
   const body = `${b64(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64(JSON.stringify({ role: "authenticated", sub, exp: Math.floor(Date.now() / 1000) + 3600 }))}`;
   return `${body}.${createHmac("sha256", "segredo-local-de-teste-com-mais-de-32-caracteres").update(body).digest("base64url")}`;
 };
-const ctxOf = (id: string) => ({ isAuthenticated: () => true, getUserId: () => id, getToken: () => jwt(id) });
+const ctxOf = (id: string) => ({ isAuthenticated: () => true, getUserId: () => id, getToken: () => jwt(id), getClientId: () => 'cliente-de-teste', getClaims: () => ({ role: 'authenticated' }) });
 const call = async (user: string, name: string, input: Record<string, unknown>) => (tools.get(name) as any).handler(input, ctxOf(user));
 const direct = (user: string) => createClient("http://mcp17.local", "chave-local", { global: { headers: { Authorization: `Bearer ${jwt(user)}` } }, auth: { persistSession: false } });
 const sql = (q: string) => execFileSync("psql", ["-q", "-At", "-v", "ON_ERROR_STOP=1", PG, "-c", q], { encoding: "utf8", env: { PATH: process.env.PATH!, PGSSLMODE: "disable" } }).trim();

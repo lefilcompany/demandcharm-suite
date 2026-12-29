@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { ToolContext } from "@lovable.dev/mcp-js";
 import type { Database } from "../../../integrations/supabase/types";
+import { configuredEnv, runtimeEnv } from "./env";
 
 type Json = Database["public"]["Tables"]["demands"]["Row"]["aeiou_origin"];
 
@@ -45,20 +46,48 @@ export type RpcArgs<F extends RpcName> = Public["Functions"][F]["Args"];
 export type RpcReturns<F extends RpcName> = Public["Functions"][F]["Returns"];
 export type Enum<E extends keyof Public["Enums"]> = Public["Enums"][E];
 
+function projectUrl(): string {
+  const url = configuredEnv(["SUPABASE_URL", "VITE_SUPABASE_URL"]);
+  if (!url) throw new Error("SUPABASE_URL não configurada");
+  return url;
+}
+
+/** Chave pública do projeto. A Edge Function recebe o dicionário SUPABASE_PUBLISHABLE_KEYS e a chave anon antiga. */
+function publishableKey(): string {
+  const direct = configuredEnv(["SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY"]);
+  if (direct) return direct;
+  const keyset = runtimeEnv("SUPABASE_PUBLISHABLE_KEYS");
+  if (keyset) {
+    try {
+      const parsed: unknown = JSON.parse(keyset);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const keys = parsed as Record<string, unknown>;
+        const key = [keys.default, ...Object.values(keys)]
+          .find((v): v is string => typeof v === "string" && v.trim().startsWith("sb_publishable_"))
+          ?.trim();
+        if (key) return key;
+      }
+    } catch {
+      // Dicionário malformado pode conviver com a chave antiga válida.
+    }
+  }
+  const legacy = configuredEnv(["SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY"]);
+  if (legacy) return legacy;
+  throw new Error("Chave pública do projeto não configurada");
+}
+
 /**
- * Supabase client autenticado como o usuário do token OAuth verificado.
- * O token é encaminhado para que o RLS rode como esse usuário.
+ * Cliente da API de dados do próprio projeto, com o token OAuth verificado de quem chama: as
+ * políticas por linha rodam como essa pessoa. Sem token verificado não há cliente — nunca há
+ * consulta anônima no lugar. O token só é enviado a este endereço.
  */
 export function sb(ctx: ToolContext): Db {
   const token = ctx?.getToken?.();
-  return createClient<McpDatabase>(
-    process.env.SUPABASE_URL!,
-    process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY!,
-    {
-      global: token ? { headers: { Authorization: `Bearer ${token}` } } : undefined,
-      auth: { persistSession: false, autoRefreshToken: false },
-    },
-  );
+  if (!token) throw new Error("sb exige um token OAuth verificado");
+  return createClient<McpDatabase>(projectUrl(), publishableKey(), {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 // Re-export for backwards compatibility with older tool files.

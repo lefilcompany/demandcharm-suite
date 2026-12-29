@@ -1,0 +1,37 @@
+camada | caso | status HTTP | erro OAuth | observação
+HTTP | credencial adequada: tools/list | 200 | - | 101 ferramentas
+HTTP | credencial adequada: tools/call whoami | 200 | - | 1 chamada(s) à API de dados, 0 fora dela
+HTTP | sem credencial | 401 | -
+HTTP | texto que não é token | 401 | invalid_token
+HTTP | assinado por outra chave | 401 | invalid_token
+HTTP | chave desconhecida do emissor | 401 | invalid_token
+HTTP | expirado | 401 | invalid_token
+HTTP | ainda não válido | 401 | invalid_token
+HTTP | de outro emissor | 401 | invalid_token
+HTTP | sem emissor | 401 | invalid_token
+HTTP | para outro destinatário | 401 | invalid_token
+HTTP | sem destinatário, só com o campo resource | 401 | invalid_token
+HTTP | sem identificação da conta | 401 | invalid_token
+HTTP | sessão copiada do navegador (sem cliente OAuth) | 401 | invalid_token
+HTTP | assinado com segredo compartilhado | 401 | invalid_token
+HTTP | tipo de token não aceito | 401 | invalid_token
+HTTP | expirado em /.mcp/list-tools | 401 | invalid_token
+HTTP | expirado em /.mcp/invoke-tool/whoami | 401 | invalid_token
+HTTP (escopo exigido) | sem escopo | 403 | insufficient_scope
+HTTP (escopo exigido) | só com escopos de identidade | 403 | insufficient_scope
+HTTP (escopo exigido) | com o escopo | 200 | -
+HTTP (escopo exigido) | expirado com o escopo | 401 | invalid_token
+Ferramenta | papel de serviço | 200 | - | PERMISSION_DENIED, 0 chamada(s) à API de dados
+Ferramenta | papel de visitante | 200 | - | PERMISSION_DENIED, 0 chamada(s) à API de dados
+Ferramenta | sem papel | 200 | - | PERMISSION_DENIED, 0 chamada(s) à API de dados
+Ferramenta | conta anônima | 200 | - | PERMISSION_DENIED, 0 chamada(s) à API de dados
+Ferramenta | conta que não é um identificador do SoMA+ | 200 | - | PERMISSION_DENIED, 0 chamada(s) à API de dados
+Ferramenta | cliente fora da lista de permitidos | 200 | - | PERMISSION_DENIED, 0 chamada(s) à API de dados
+Ferramenta | cliente na lista de permitidos | 200 | - | aceito
+
+# Servidor publicado (revisão anterior a esta issue), sondado sem credencial em 29/12/2026
+publicado | sem credencial | 401 | - | desafio aponta os metadados do recurso
+publicado | texto que não é token | 401 | invalid_token
+publicado | token sintético com assinatura falsa | 401 | invalid_token
+publicado | chave pública do aplicativo no lugar do token | 401 | invalid_token
+publicado | metadados do recurso (sem credencial) | 200 | - | recurso = endereço da função; emissor = autenticação do projeto

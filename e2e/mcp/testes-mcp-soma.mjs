@@ -62,7 +62,7 @@ const body = source.split(entry)[0].replace(/^import .*;$/gm, '')
 const schema = new Proxy(()=>{}, {get:()=>schema,apply:()=>schema})
 const mockId = n => '10000000-0000-4000-8000-' + String(n).padStart(12,'0')
 const user = mockId(1), board = mockId(2), demand = mockId(3), team = mockId(4)
-const profile = {isAuthenticated:()=>true, getUserId:()=>user, getToken:()=> 'simulado'}
+const profile = {isAuthenticated:()=>true, getUserId:()=>user, getToken:()=> 'simulado', getClientId: () => 'cliente-de-teste', getClaims: () => ({ role: 'authenticated' })}
 const ok = data => ({data, error:null})
 const failed = {data:null,error:{code:'SIM',message:'falha simulada'}}
 const missing = {data:null,error:null,count:0}
@@ -84,7 +84,7 @@ function setup(plan=[]) {
     return chain
   }
   const client={from:make,storage:{from:make},rpc:(name,args)=>make('rpc/'+name).rpc(args)}
-  const context = {process:{env:{SOMA_MCP_RELEASED_TOOLS:'all'}}, createClient:()=>client, defineMcp:x=>x,
+  const context = {process:{env:{SUPABASE_URL:'http://simulado.invalid',SUPABASE_ANON_KEY:'chave-simulada',SOMA_MCP_RELEASED_TOOLS:'all'}}, createClient:()=>client, defineMcp:x=>x,
     auth:{oauth:{issuer:x=>x}},defineTool:x=>x,z:schema}
   for(let n=2;n<=32;n++) {context['defineTool'+n]=context.defineTool;context['z'+n]=schema}
   const registry=vm.runInNewContext(body+'\nmcp_default.tools',context,{timeout:2000})

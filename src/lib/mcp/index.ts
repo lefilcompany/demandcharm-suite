@@ -1,4 +1,4 @@
-import { auth, defineMcp } from "@lovable.dev/mcp-js";
+import { defineMcp } from "@lovable.dev/mcp-js";
 
 // Session
 import { whoamiTool, getProfileTool, updateProfileTool } from "./tools/session";
@@ -82,6 +82,8 @@ import { withRestriction } from "./_shared/restrictions";
 // MCP-16: contrato de saída por ferramenta, request_id e falhas padronizadas em toda chamada.
 import { withContract } from "./_shared/contract";
 import { contractFor } from "./contracts";
+// MCP-19: validação do token (camada HTTP) e conferência da identidade em toda chamada.
+import { mcpAuth, withIdentity } from "./_shared/auth";
 
 // Servidor MCP autenticado via OAuth 2.1 (Supabase como authorization server).
 const projectRef = import.meta.env.VITE_SUPABASE_PROJECT_ID ?? "project-ref-unset";
@@ -134,10 +136,7 @@ export default defineMcp({
     "",
     "Documentação completa: /mcp-docs no SoMA+.",
   ].join("\n"),
-  auth: auth.oauth.issuer({
-    issuer: `https://${projectRef}.supabase.co/auth/v1`,
-    acceptedAudiences: "authenticated",
-  }),
+  auth: mcpAuth(projectRef),
 
   tools: [
     // session
@@ -184,5 +183,5 @@ export default defineMcp({
     getOperationalSnapshotTool, riskOfDelayTool, userProductivityStatsTool,
     // meta
     pingTool, getServerVersionTool, listCapabilitiesTool,
-  ].map(withRestriction).map((tool) => withContract(tool, contractFor(tool.name))),
+  ].map(withRestriction).map(withIdentity).map((tool) => withContract(tool, contractFor(tool.name))),
 });

@@ -12,6 +12,7 @@
  *     um erro de digitação nunca libera uma rota.
  */
 import { err } from "./envelope";
+import { runtimeEnv } from "./env";
 
 export type Restriction = { issue: string; reason: string };
 
@@ -33,7 +34,7 @@ export const RELEASE_ENV = "SOMA_MCP_RELEASED_TOOLS";
 export const SUSPEND_ENV = "SOMA_MCP_SUSPENDED_TOOLS";
 
 function readEnv(name: string): string | undefined {
-  return typeof process !== "undefined" ? process.env?.[name] : undefined;
+  return runtimeEnv(name);
 }
 function readReleaseEnv(): string | undefined {
   return readEnv(RELEASE_ENV);

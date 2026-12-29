@@ -5,8 +5,14 @@
   "auth": {
     "type": "oauth",
     "issuer": "https://erxhxmetrvkigjwxchbj.supabase.co/auth/v1",
+    "require_oauth_client_claim": true,
+    "accept_resource_claim": false,
     "accepted_audiences": [
       "authenticated"
+    ],
+    "algorithms": [
+      "ES256",
+      "RS256"
     ]
   },
   "mcp": {
