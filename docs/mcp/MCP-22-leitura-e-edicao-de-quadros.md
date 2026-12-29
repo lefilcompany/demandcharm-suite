@@ -66,7 +66,7 @@ Acessos parciais registrados, não alterados: o solicitante recebe resumo e cont
 | `src/lib/mcp/contracts.ts`, `permissions.ts` | contratos novos; `board_access` nos extras de erro; regra de criação |
 | `src/lib/mcp/tools/boards/read-write.test.ts` | 22 testes novos |
 | `_shared/idempotency.test.ts`, `contracts.test.ts` | `create_board` incluído (3 testes a mais), respostas fictícias da função protegida |
-| `docs/mcp/sql/MCP-22-criacao-unica-de-quadro.sql` | migração preparada, **não instalada** |
+| `docs/mcp/sql/MCP-22-criacao-unica-de-quadro.sql` | migração instalada em 29/12/2026 como `drizzle/migrations/0165_mcp22_create_board_once.sql` (arquivos idênticos) |
 | `e2e/mcp/quadros.ts`, `fixtures/quadros-apoio.sql` | roteiro e banco local desta issue |
 | `e2e/mcp/fixtures/idempotencia-apoio.sql`, `permissoes-seed.ts` | banco local do roteiro de repetição atualizado para a conferência de permissão da MCP-20 (o roteiro falhava em dois comandos desde então; não tinha sido repetido); conexão local do seed |
 | `supabase/functions/mcp/index.ts`, manifesto | gerados pelo build e pelo extrator |
@@ -119,5 +119,10 @@ Banco local: `create_board_with_services`, o gatilho de limite de quadros, a lei
 
 ## Pendências
 
-- Instalar a migração da MCP-22 (decisão do Kelven) e repetir no banco, em operação desfeita, criação com chave e fila por nome.
+- Migração da MCP-22 instalada em 29/12/2026 a pedido do Kelven; conferida só no catálogo (função sem SECURITY DEFINER, ramo `create_board` presente). Falta exercitar no servidor publicado criação com chave e fila por nome.
 - Após publicar: as três ferramentas com conta de teste pelo servidor publicado; a homologação por jornada (`jornadas.ts`) não foi repetida.
+
+
+## Atualização de 29/12/2026 — migração instalada
+
+A pedido do Kelven, a migração foi aplicada ao banco como `0165_mcp22_create_board_once.sql`, byte a byte igual ao arquivo preparado. Nenhum dado foi gravado para teste. Reversão: reaplicar a função do arquivo da MCP-18 (`0164`).

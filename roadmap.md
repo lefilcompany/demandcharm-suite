@@ -20,7 +20,7 @@
 - [x] Comparar visibilidade de consulta, função de resumo e tela; matriz por papel (9 contas) sem alterar políticas.
 - [x] create_board pela função do aplicativo, com etapas conferidas e criação única por nome; update_board com versão (updated_at) e CONFLICT; get_board com a forma de acesso.
 - [x] Banco local isolado: 44 conferências, 0 falhas (docs/mcp/MCP-22-log-local.txt); 25 testes novos; matriz MCP-20 798/0; repetição 61/0.
-- [ ] Decisão do Kelven: instalar docs/mcp/sql/MCP-22-criacao-unica-de-quadro.sql (fila por nome e idempotency_key em create_board); até lá, com chave responde UNSUPPORTED e sem chave não há fila para criações simultâneas.
+- [x] Migração da MCP-22 instalada em 29/12/2026 a pedido do Kelven (drizzle/migrations/0165_mcp22_create_board_once.sql, idêntica a docs/mcp/sql/MCP-22-criacao-unica-de-quadro.sql); conferido no catálogo. Criação com chave e fila por nome ainda não exercitadas no servidor publicado.
 - [ ] Aguardando publicação autorizada: as três ferramentas no servidor publicado com conta de teste (não exercitado).
 - [ ] Pendência herdada: migração da MCP-14 (função de resumo aceita qualquer quadro quando chamada fora do MCP) segue não instalada.
 
