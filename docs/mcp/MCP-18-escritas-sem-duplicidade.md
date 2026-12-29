@@ -136,3 +136,7 @@ Feita no banco do SoMA+ em uma única operação desfeita ao final, com uma subt
 Estrutura conferida: regras por linha ligadas, 3 políticas, função com a identidade de quem chama, sem execução para visitante. Tipos gerados de novo; `mcp_idempotent_write` saiu de `PendingFunctions`.
 
 Não exercitado no banco do SoMA+: duas chamadas simultâneas (só no banco local, onde passou) e o percurso pelo servidor publicado com o Marketing OS. `create_demand` com chave continua na trava até a MCP-09.
+
+## Atualização da MCP-26 (29/12/2026)
+
+`reschedule_demand` entrou na lista de comandos protegidos: com `idempotency_key`, a mudança de prazo passa por `mcp_idempotent_write` (ramo novo em `docs/mcp/sql/MCP-26-reagendamento-sem-evento-repetido.sql`, ainda não instalado). É o primeiro comando protegido que não é criação: o efeito é a função `reschedule_demand` do aplicativo, sem alteração.

@@ -23,6 +23,7 @@ import { stable } from "./pagination";
 export const IDEMPOTENT_OPERATIONS = [
   "create_demand", "create_demand_with_subdemands", "create_demand_request", "post_comment", "log_time_entry", "create_subtask",
   "create_board", // MCP-22
+  "reschedule_demand", // MCP-26
 ] as const;
 export type IdempotentOperation = (typeof IDEMPOTENT_OPERATIONS)[number];
 

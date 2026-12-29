@@ -114,6 +114,7 @@ describe("MCP-18 — comandos protegidos", () => {
     log_time_entry: { demand_id: ID, started_at: "2026-12-01T10:00:00+00:00", ended_at: "2026-12-01T11:00:00+00:00" },
     create_subtask: { demand_id: ID, title: "Item" },
     create_board: { team_id: TEAM, name: "Quadro" }, // MCP-22
+    reschedule_demand: { demand_id: ID, new_due_date: "2099-03-01", reason: "Motivo fictício" }, // MCP-26
   };
   // Funções de conferência de papel (is_*, can_*, has_*) só leem: não contam como gravação.
   const writes = (calls: Array<[string, ...unknown[]]>) => calls.filter(([c]) => /\.(insert|update|upsert|delete)$/.test(c) || (/^rpc:/.test(c) && !/^rpc:(is|can|has)_/.test(c))).map(([c]) => c);

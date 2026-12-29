@@ -35,7 +35,7 @@
 | attach_service_to_board | criação | success, operation, attachment, effect, already_attached, limit_change, previous_monthly_limit, unlimited, board, service | 1 |
 | list_demands | lista | demands, count, reference (MCP-25) | 1 |
 | search_demands | lista | demands, count, reference (MCP-25) | 1 |
-| get_demand | leitura | demand, assignees | 1 |
+| get_demand | leitura | demand, assignees, responsible, assignees_status, reference | 1 |
 | create_demand | criação | success, operation, effect, demand, assignees, responsible_user_id | 1 |
 | update_demand | alteração | success, operation, effect, demand, deadline | 3 |
 | move_demand | alteração | success, operation, effect, demand | 1 |
@@ -46,8 +46,8 @@
 | archive_demand | alteração | success, operation, effect, demand | 1 |
 | delete_demand | exclusão | success, operation, deleted_id, effect, mode, restorable_until | 3 |
 | create_demand_with_subdemands | criação | success, operation, result | 1 |
-| reschedule_demand | alteração | success, operation, effect, result | 2 |
-| demand_deadline_history | leitura | demand, original_due_date, current_due_date, reschedule_count, changes | 1 |
+| reschedule_demand | alteração | success, operation, effect, result, idempotency | 4 |
+| demand_deadline_history | leitura | demand, original_due_date, current_due_date, reschedule_count, event_count, unjustified_count, changes, history_status, checks, is_overdue, reference | 1 |
 | list_subtasks | lista | subtasks, count | 1 |
 | create_subtask | criação | success, operation, subtask | 1 |
 | toggle_subtask | alteração | success, operation, effect, subtask | 1 |

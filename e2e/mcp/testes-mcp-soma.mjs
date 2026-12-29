@@ -57,6 +57,10 @@
  * asserções olham as mesmas chamadas de antes, que ficaram duas posições adiante. Valores esperados e
  * mensagens são os originais. E01 e E02 não mudaram: sem linha visível, a recusa agora sai na leitura
  * do alvo, com a mesma resposta.
+ *
+ * Adaptação MCP-26 (roteiro de E06): get_demand passou a informar o atraso pela regra do resumo do quadro,
+ * lida depois da demanda. O roteiro simulado ganhou essa resposta, e com sucesso (demanda em dia), para que
+ * o único sinal possível na resposta seja o da falha simulada dos responsáveis. A asserção é a original.
  */
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -146,7 +150,7 @@ test('E05 | histórico indisponível não equivale a zero reagendamentos',async(
   assert.ok(visible(r),'Falha no histórico não sinalizada')
 })
 test('E06 | falha ao buscar responsáveis precisa aparecer',async()=>{
-  const t=setup([['demands',ok({id:demand})],['demand_assignees',failed]])
+  const t=setup([['demands',ok({id:demand,board_id:board})],['demand_assignees',failed],['rpc/board_demand_facts',ok([{id:demand,is_overdue_now:false}])]])
   const r=await t.run('get_demand',{demand_id:demand})
   assert.ok(visible(r),'Lista vazia sem aviso')
 })

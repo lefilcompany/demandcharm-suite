@@ -93,7 +93,7 @@ export function overdueReference(timezone: string | undefined) {
  * Só são consultados IDs que a conta acabou de ler com as próprias políticas.
  * `unknown`: linhas de um quadro cujo resumo a conta não pode ler (ou que falhou) — saem com `is_overdue: null`.
  */
-export async function readOverdue(client: Db, rows: DemandListRow[], timezone: string) {
+export async function readOverdue(client: Db, rows: Array<Pick<Row<"demands">, "id" | "board_id" | "archived">>, timezone: string) {
   const byBoard = new Map<string, string[]>();
   for (const r of rows) {
     if (r.archived) continue;

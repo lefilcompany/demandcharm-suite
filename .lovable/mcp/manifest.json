@@ -5692,7 +5692,7 @@
       {
         "name": "get_demand",
         "title": "Get demand",
-        "description": "Fetch a single demand with its assignees, board and status.",
+        "description": "Fetch a single demand with its responsible and followers. `assignees_status` tells apart: ok, no_responsible (people linked, none marked as responsible), none (nobody linked, confirmed) and unavailable (the people could not be read: `assignees` is null and `partial` is true — do not report the demand as unassigned). `demand.is_overdue` follows the board summary rule on `reference.today` (null when unknown). A demand that does not exist or is not visible returns NOT_FOUND.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -5704,6 +5704,12 @@
             "demand_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "timezone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "IANA timezone used for is_overdue (default America/Fortaleza). Same rule and date as the board summary."
             }
           },
           "required": [
@@ -5765,10 +5771,44 @@
               "description": "Presente no sucesso."
             },
             "assignees": {
-              "type": "array",
-              "items": {
-                "$ref": "#/properties/demand"
-              },
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/properties/demand"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Presente no sucesso."
+            },
+            "responsible": {
+              "anyOf": [
+                {
+                  "$ref": "#/properties/demand"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Presente no sucesso."
+            },
+            "assignees_status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "no_responsible",
+                "none",
+                "unavailable"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "reference": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
               "description": "Presente no sucesso."
             },
             "success": {
@@ -8560,7 +8600,7 @@
       {
         "name": "reschedule_demand",
         "title": "Reschedule demand deadline",
-        "description": "Change a demand deadline with a mandatory justification. The original (first) deadline stays frozen and every change is logged. `effect` is \"already_applied\" when the demand already has that deadline (nothing is logged).",
+        "description": "Change a demand deadline with a mandatory justification. The original (first) deadline stays frozen and every change is logged. `new_due_date` must be a real calendar date. `effect` is \"already_applied\" when the demand already has that deadline (nothing is logged). Send `idempotency_key` so a retried call never logs a second event, even if the deadline changed again in between.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -8583,6 +8623,11 @@
               "minLength": 3,
               "maxLength": 2000,
               "description": "Why the deadline was renegotiated."
+            },
+            "idempotency_key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{8,200}$",
+              "description": "Client-generated key for this write intent (e.g. a UUID, or <recommendation_id>:<action>). Repeating the call with the same key and the same content returns the first result without writing again; the same key with different content is refused. Kept for 7 days, per team, account and tool. Use a different key for each distinct action, even from the same AEIOU recommendation."
             }
           },
           "required": [
@@ -8685,6 +8730,36 @@
               "additionalProperties": true,
               "description": "Presente no sucesso."
             },
+            "idempotency": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "$ref": "#/properties/open_url"
+                },
+                "protected": {
+                  "type": "boolean"
+                },
+                "replayed": {
+                  "type": "boolean",
+                  "description": "true when this result comes from an earlier call with the same key; nothing was written now."
+                },
+                "recorded_at": {
+                  "$ref": "#/properties/open_url"
+                },
+                "expires_at": {
+                  "$ref": "#/properties/open_url"
+                }
+              },
+              "required": [
+                "key",
+                "protected",
+                "replayed",
+                "recorded_at",
+                "expires_at"
+              ],
+              "additionalProperties": false,
+              "description": "Presente no sucesso."
+            },
             "error_code": {
               "type": "string",
               "enum": [
@@ -8756,7 +8831,7 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "retryable": {
-              "type": "boolean",
+              "$ref": "#/properties/idempotency/properties/protected",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "request_id": {
@@ -8802,7 +8877,7 @@
       {
         "name": "demand_deadline_history",
         "title": "Demand deadline history",
-        "description": "Original (frozen) deadline, current deadline, how many times it was rescheduled and the reason of each change.",
+        "description": "Original (frozen) deadline, current deadline and every recorded change, oldest first (ties broken by id), each with its reason, author and kind (first_deadline or reschedule). `history_status` tells apart none (no change, confirmed) from not_visible/unavailable (`changes` is null and `partial` is true — do not report zero reschedules). `checks` says whether the stored deadlines match the events; `is_overdue` follows the board summary rule on `reference.today`.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -8814,6 +8889,12 @@
             "demand_id": {
               "type": "string",
               "format": "uuid"
+            },
+            "timezone": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "IANA timezone used for is_overdue (default America/Fortaleza). Same rule and date as the board summary."
             }
           },
           "required": [
@@ -8883,15 +8964,82 @@
               "description": "Presente no sucesso."
             },
             "reschedule_count": {
-              "type": "integer",
-              "minimum": 0,
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Presente no sucesso."
+            },
+            "event_count": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Presente no sucesso."
+            },
+            "unjustified_count": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "description": "Presente no sucesso."
             },
             "changes": {
-              "type": "array",
-              "items": {
-                "$ref": "#/properties/demand"
-              },
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/properties/demand"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Presente no sucesso."
+            },
+            "history_status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "none",
+                "not_visible",
+                "unavailable"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "checks": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Presente no sucesso."
+            },
+            "is_overdue": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "reference": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
               "description": "Presente no sucesso."
             },
             "success": {

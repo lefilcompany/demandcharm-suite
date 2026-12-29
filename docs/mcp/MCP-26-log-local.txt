@@ -1,0 +1,56 @@
+MCP-26 — detalhe, reagendamento e histórico de prazo no banco local isolado · 2026-12-29T13:54:24.660Z
+conferências: 40 · falhas: 0
+
+## A. get_demand — ausência, erro parcial e demanda indisponível
+ok   | com responsável: situação ok, o responsável é o vínculo principal e a lista confere com a leitura direta | 2 pessoas
+ok   | ninguém vinculado: lista vazia confirmada (none), sem aviso e sem parcial
+ok   | só seguidor: no_responsible, com aviso, lista preservada
+ok   | leitura auxiliar recusada pelo banco: a resposta não é erro, traz a demanda e declara indisponibilidade | Responsável e participantes indisponíveis nesta consulta (assignees: n
+ok   | a mesma falha em demanda sem ninguém também responde indisponível — a ausência não é afirmada
+evidência | resposta de falha auxiliar (get_demand):
+  {"assignees":null,"responsible":null,"assignees_status":"unavailable","partial":true,"warnings":["Responsável e participantes indisponíveis nesta consulta (assignees: null): a leitura não respondeu ou não é visível para esta conta. Isso não significa que a demanda esteja sem responsável."],"demand":{"id":"00000000-0000-4000-8000-000000100001","title":"Demanda fictícia 1","due_date":"2099-03-10T23:59:59+00:00"}}
+ok   | leitura auxiliar com falha da API (500): mesma resposta de indisponibilidade
+ok   | passada a falha, a mesma chamada volta a trazer as pessoas
+ok   | vínculos vazios com responsável apontado na própria demanda: indisponível, não 'nenhum'
+ok   | demanda de outra equipe e demanda inexistente: NOT_FOUND idêntico, sem dados
+ok   | falha da leitura principal: erro (DB_ERROR), diferente de 'não encontrada' e de 'sem responsável'
+ok   | atraso do detalhe coincide com o resumo na mesma data (a marca gravada está falsa) | hoje 2026-12-29
+ok   | leitor de projeto (fora do quadro): vê a demanda, atraso desconhecido (null) e parcial — nunca falso
+
+## B. reschedule_demand — data de calendário, motivo e intenção sem repetição
+ok   | datas que não existem no calendário são recusadas na entrada (30/02, mês 13, 31/04, 29/02 de ano comum…)
+ok   | motivo vazio, curto ou só com pontuação é recusado na entrada
+ok   | a função do banco repete as duas recusas para quem a chamar direto, e nada muda
+ok   | três chamadas (mudança 1, mudança 2, repetição da 1): confirmada, confirmada, já aplicada | OK/OK/OK
+ok   | o banco guarda exatamente dois eventos, cada um com a própria justificativa e o autor
+ok   | os eventos encadeiam: 10/03 → 20/03 → 05/04
+ok   | a repetição devolve o resultado da primeira chamada e não desfaz o prazo atual
+ok   | o prazo original continua congelado e o resultado aponta o evento criado
+ok   | a mesma chave com outra data: CONFLICT, sem evento novo
+ok   | sem chave: mudança, repetição imediata e outra mudança geram dois eventos
+ok   | sem chave a resposta avisa que não há proteção contra repetição tardia
+ok   | 8 chamadas simultâneas iguais com a mesma chave: um evento, uma confirmada e sete repetições | acaaaaaa
+ok   | 8 chamadas simultâneas iguais sem chave: um evento só (o banco não registra mudança para o mesmo dia)
+ok   | 6 mudanças distintas simultâneas: seis eventos, encadeados sem buraco nem evento perdido, e o prazo atual é o fim da cadeia
+obs  | nessa disputa, a ordem por data de registro NÃO coincidiu com a ordem real das mudanças: o banco data o evento pelo início da transação, não pelo momento em que a mudança entrou na fila.
+ok   | o histórico dessa disputa traz os seis eventos e, se a ordem de registro não é a real, avisa em vez de calar | encadeamento: false
+ok   | outra equipe, solicitante que não pediu a demanda e leitor de projeto: recusados, sem evento e sem chave registrada | NOT_FOUND/NOT_FOUND/PERMISSION_DENIED
+ok   | chamando a função do banco direto: outra equipe recebe 'não encontrada' e o leitor de projeto é recusado pela função do aplicativo | NOT_FOUND: demanda n / Sem permissão para a
+
+## C. demand_deadline_history — ordem, situações e conferências
+ok   | histórico das três chamadas: dois eventos, na ordem do banco (data e ID), com as justificativas
+ok   | prazo original, prazo atual e conferências batem com o banco
+evidência | histórico sintético com três chamadas (mudança 1, mudança 2, repetição da 1):
+  {"original_due_date":"2099-03-10T23:59:59+00:00","current_due_date":"2099-04-05T23:59:59+00:00","reschedule_count":2,"history_status":"ok","checks":{"events_chain_consistent":true,"original_matches_first_event":true,"current_matches_last_event":true},"is_overdue":false}
+  {"previous_due_date":"2099-03-10T23:59:59+00:00","new_due_date":"2099-03-20T23:59:59+00:00","reason":"Cliente pediu mais dez dias","kind":"reschedule"}
+  {"previous_due_date":"2099-03-20T23:59:59+00:00","new_due_date":"2099-04-05T23:59:59+00:00","reason":"Aprovação atrasou na diretoria","kind":"reschedule"}
+ok   | situação de atraso confere com o resumo: vencida = atrasada, reagendada para o futuro = em dia | overdue_demands: 1
+ok   | demanda sem mudança, para quem participa do quadro: none confirmado e zero reagendamentos
+ok   | leitor de projeto (o banco não mostra os eventos a quem está fora do quadro): não visível, sem afirmar zero — o banco tem 2
+ok   | falha na leitura dos eventos: erro, nunca histórico vazio
+ok   | sem eventos e sem conseguir conferir a participação: indisponível, não 'nenhum'
+ok   | demanda de outra equipe ou inexistente: NOT_FOUND nos dois casos
+ok   | cinco eventos com o mesmo horário: a ordem é a do ID, igual à referência, em todas as leituras
+obs  | com horários iguais a ordem do ID não é a ordem em que as mudanças aconteceram; por isso a conferência de encadeamento pode acusar divergência nesse caso artificial.
+ok   | mudança gravada direto na demanda aparece como reagendamento sem justificativa, com o autor
+ok   | prazo alterado sem evento (gatilho desligado no teste): a conferência acusa e a resposta avisa

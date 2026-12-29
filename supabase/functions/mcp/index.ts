@@ -213,6 +213,15 @@ function sb(ctx) {
 import { z } from "npm:zod@^3.25.76";
 var zUuid = z.string().uuid();
 var zIsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "ISO date YYYY-MM-DD");
+function isCalendarDay(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (y < 2e3 || y > 2100) return false;
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d;
+}
+var zCalendarDate = zIsoDate.refine(isCalendarDay, "A real calendar date YYYY-MM-DD between 2000 and 2100");
 var zIsoDateTime = z.string().datetime({ offset: true });
 var zPriority = z.enum(["low", "medium", "high", "urgent"]);
 var PRIORITY_DB = { low: "baixa", medium: "m\xE9dia", high: "alta", urgent: "urgente" };
@@ -1601,6 +1610,67 @@ async function callReschedule(client, input) {
   return { result };
 }
 
+// src/lib/mcp/tools/demands/detail.ts
+var ASSIGNEES_UNAVAILABLE = "Respons\xE1vel e participantes indispon\xEDveis nesta consulta (assignees: null): a leitura n\xE3o respondeu ou n\xE3o \xE9 vis\xEDvel para esta conta. Isso n\xE3o significa que a demanda esteja sem respons\xE1vel.";
+var NO_RESPONSIBLE = "A demanda tem participantes, mas nenhum est\xE1 marcado como respons\xE1vel (responsible: null).";
+function assigneeState(read3, assignedTo) {
+  const list2 = !read3.error && Array.isArray(read3.data) ? read3.data : null;
+  if (!list2 || list2.length === 0 && assignedTo) {
+    return { assignees: null, responsible: null, status: "unavailable", warnings: [ASSIGNEES_UNAVAILABLE], partial: true };
+  }
+  const responsible = list2.find((a) => a.is_primary === true) ?? null;
+  if (list2.length === 0) return { assignees: list2, responsible, status: "none", warnings: [], partial: false };
+  if (!responsible) return { assignees: list2, responsible, status: "no_responsible", warnings: [NO_RESPONSIBLE], partial: false };
+  return { assignees: list2, responsible, status: "ok", warnings: [], partial: false };
+}
+var HISTORY_LIMIT = 500;
+var HISTORY_NOT_VISIBLE = "Hist\xF3rico de prazo n\xE3o vis\xEDvel para esta conta (changes: null): s\xF3 quem participa do quadro l\xEA os eventos. Isso n\xE3o significa que o prazo nunca tenha mudado.";
+var HISTORY_UNAVAILABLE = "N\xE3o foi poss\xEDvel confirmar o hist\xF3rico de prazo (changes: null). Isso n\xE3o significa que o prazo nunca tenha mudado.";
+var kindOf = (c) => c.previous_due_date === null ? "first_deadline" : c.new_due_date === null ? "removed" : "reschedule";
+function historyView(demand, rows2, total, access) {
+  const original = deadlineDay(demand.original_due_date);
+  const current = deadlineDay(demand.due_date);
+  if (rows2.length === 0 && access !== "member") {
+    const hidden = access === "not_member";
+    return {
+      status: hidden ? "not_visible" : "unavailable",
+      changes: null,
+      event_count: null,
+      reschedule_count: null,
+      unjustified_count: null,
+      checks: { events_chain_consistent: null, original_matches_first_event: null, current_matches_last_event: null },
+      warnings: [hidden ? HISTORY_NOT_VISIBLE : HISTORY_UNAVAILABLE],
+      partial: true
+    };
+  }
+  const changes = rows2.map((c) => ({ ...c, kind: kindOf(c), justified: !!c.reason?.trim() }));
+  const truncated = total !== null && total > rows2.length;
+  const first = changes[0], last = changes[changes.length - 1];
+  const checks = {
+    // cada evento parte do prazo em que o anterior terminou (na ordem devolvida)
+    events_chain_consistent: changes.every((c, i) => i === 0 || deadlineDay(c.previous_due_date) === deadlineDay(changes[i - 1].new_due_date)),
+    // sem evento, o prazo original só confere se ainda é o prazo atual
+    original_matches_first_event: first ? deadlineDay(first.previous_due_date ?? first.new_due_date) === original : original === current,
+    current_matches_last_event: truncated ? null : last ? deadlineDay(last.new_due_date) === current : original === current
+  };
+  const warnings = [];
+  if (truncated) warnings.push(`O hist\xF3rico tem ${total} eventos e s\xF3 os ${rows2.length} primeiros foram lidos; reschedule_count e a confer\xEAncia do prazo atual n\xE3o est\xE3o dispon\xEDveis.`);
+  if (!checks.events_chain_consistent) warnings.push("Os eventos n\xE3o se encadeiam na ordem de registro (o prazo anterior de um evento n\xE3o \xE9 o prazo novo do evento antes dele): mudan\xE7as simult\xE2neas podem ter sido registradas fora da ordem em que aconteceram. Use previous_due_date e new_due_date de cada evento para reconstituir a sequ\xEAncia.");
+  if (checks.original_matches_first_event === false) warnings.push("O prazo original guardado na demanda n\xE3o confere com o primeiro evento registrado (o hist\xF3rico pode ter come\xE7ado depois da primeira mudan\xE7a).");
+  if (checks.current_matches_last_event === false) warnings.push("O prazo atual da demanda n\xE3o confere com o \xFAltimo evento registrado: houve mudan\xE7a de prazo sem evento vis\xEDvel, ou a ordem de registro n\xE3o \xE9 a ordem real.");
+  const reschedules = changes.filter((c) => c.kind !== "first_deadline");
+  return {
+    status: changes.length ? "ok" : "none",
+    changes,
+    event_count: total ?? changes.length,
+    reschedule_count: truncated ? null : reschedules.length,
+    unjustified_count: truncated ? null : reschedules.filter((c) => !c.justified).length,
+    checks,
+    warnings,
+    partial: truncated
+  };
+}
+
 // src/lib/mcp/tools/demands/index.ts
 var DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
 function allowedStages(rows2, role) {
@@ -1747,20 +1817,39 @@ var searchDemandsTool = defineTool4({
 var getDemandTool = defineTool4({
   name: "get_demand",
   title: "Get demand",
-  description: "Fetch a single demand with its assignees, board and status.",
-  inputSchema: { demand_id: zUuid },
+  description: "Fetch a single demand with its responsible and followers. `assignees_status` tells apart: ok, no_responsible (people linked, none marked as responsible), none (nobody linked, confirmed) and unavailable (the people could not be read: `assignees` is null and `partial` is true \u2014 do not report the demand as unassigned). `demand.is_overdue` follows the board summary rule on `reference.today` (null when unknown). A demand that does not exist or is not visible returns NOT_FOUND.",
+  inputSchema: { demand_id: zUuid, timezone: zListTimezone },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ demand_id }, ctx) => {
+  handler: async ({ demand_id, timezone }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
+    const ref = overdueReference(timezone);
+    if ("error" in ref) return ref.error;
     const client = sb(ctx);
-    const [{ data: demand, error }, { data: assignees }] = await Promise.all([
+    const readPeople = async () => {
+      try {
+        return await client.from("demand_assignees").select("user_id, is_primary, profiles(id, full_name, avatar_url)").eq("demand_id", demand_id);
+      } catch (e) {
+        return { data: null, error: e ?? true };
+      }
+    };
+    const [{ data: demand, error }, people] = await Promise.all([
       client.from("demands").select("*").eq("id", demand_id).maybeSingle(),
-      client.from("demand_assignees").select("user_id, is_primary, profiles(id, full_name, avatar_url)").eq("demand_id", demand_id)
+      readPeople()
     ]);
     if (error) return fromPgError(error);
     if (!demand) return err("NOT_FOUND", "Demand not found");
-    return ok({ demand, assignees: assignees ?? [] }, { open_url: urls.demand(demand_id) });
+    const state = assigneeState(people, demand.assigned_to);
+    const { overdue, unknown } = await readOverdue(client, [demand], ref.reference.timezone);
+    const is_overdue = demand.archived ? false : overdue.get(demand.id) ?? null;
+    return ok({
+      demand: { ...demand, is_overdue },
+      assignees: state.assignees,
+      responsible: state.responsible,
+      assignees_status: state.status,
+      reference: ref.reference,
+      partial: state.partial || unknown > 0
+    }, { open_url: urls.demand(demand_id), warnings: [...state.warnings, ...unknown > 0 ? [overdueUnknownWarning(unknown)] : []] });
   }
 });
 var createDemandTool = defineTool4({
@@ -2168,55 +2257,91 @@ var createDemandWithSubdemandsTool = defineTool4({
 var rescheduleDemandTool = defineTool4({
   name: "reschedule_demand",
   title: "Reschedule demand deadline",
-  description: 'Change a demand deadline with a mandatory justification. The original (first) deadline stays frozen and every change is logged. `effect` is "already_applied" when the demand already has that deadline (nothing is logged).',
+  description: 'Change a demand deadline with a mandatory justification. The original (first) deadline stays frozen and every change is logged. `new_due_date` must be a real calendar date. `effect` is "already_applied" when the demand already has that deadline (nothing is logged). Send `idempotency_key` so a retried call never logs a second event, even if the deadline changed again in between.',
   inputSchema: {
     demand_id: zUuid,
-    new_due_date: zIsoDate,
-    reason: z8.string().trim().min(3).max(2e3).describe("Why the deadline was renegotiated.")
+    new_due_date: zCalendarDate,
+    reason: z8.string().trim().min(3).max(2e3).refine((v) => /[\p{L}\p{N}]/u.test(v), "The reason must contain words, not only punctuation").describe("Why the deadline was renegotiated."),
+    idempotency_key: zIdempotencyKey
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  handler: async ({ demand_id, new_due_date, reason }, ctx) => {
+  handler: async (input, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
+    const { demand_id, new_due_date, reason, idempotency_key } = input;
     const client = sb(ctx);
-    const read3 = await client.from("demands").select("id, due_date, original_due_date").eq("id", demand_id).maybeSingle();
+    const read3 = await client.from("demands").select("id, team_id, due_date, original_due_date").eq("id", demand_id).maybeSingle();
     if (read3.error) return fromPgError(read3.error);
     const current = read3.data;
     if (!current) return noEffect("a demanda");
     const extras = { open_url: urls.demand(demand_id) };
+    if (idempotency_key) {
+      const written = await idempotentWrite(client, {
+        teamId: current.team_id,
+        operation: "reschedule_demand",
+        args: { demand_id, new_due_date, reason },
+        key: idempotency_key,
+        input
+      });
+      if ("error" in written) return written.error;
+      const repeated = written.idempotency.replayed || written.result.effect === "already_applied";
+      return okUpdated({ effect: repeated ? "already_applied" : "confirmed", result: written.result, idempotency: written.idempotency }, extras);
+    }
     if (deadlineDay(current.due_date) === new_due_date) {
       return okUpdated({
         effect: "already_applied",
-        result: { demand_id, original_due_date: current.original_due_date ?? null, new_due_date: current.due_date }
+        result: { demand_id, original_due_date: current.original_due_date ?? null, previous_due_date: current.due_date, new_due_date: current.due_date },
+        idempotency: unprotected()
       }, extras);
     }
     const changed = await callReschedule(client, { demand_id, new_due_date, reason });
     if ("response" in changed) return changed.response;
-    return okUpdated({ result: changed.result }, extras);
+    return okUpdated({
+      result: { ...changed.result, previous_due_date: current.due_date },
+      idempotency: unprotected()
+    }, { ...extras, warnings: [NO_KEY_WARNING] });
   }
 });
 var demandDeadlineHistoryTool = defineTool4({
   name: "demand_deadline_history",
   title: "Demand deadline history",
-  description: "Original (frozen) deadline, current deadline, how many times it was rescheduled and the reason of each change.",
-  inputSchema: { demand_id: zUuid },
+  description: "Original (frozen) deadline, current deadline and every recorded change, oldest first (ties broken by id), each with its reason, author and kind (first_deadline or reschedule). `history_status` tells apart none (no change, confirmed) from not_visible/unavailable (`changes` is null and `partial` is true \u2014 do not report zero reschedules). `checks` says whether the stored deadlines match the events; `is_overdue` follows the board summary rule on `reference.today`.",
+  inputSchema: { demand_id: zUuid, timezone: zListTimezone },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ demand_id }, ctx) => {
+  handler: async ({ demand_id, timezone }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
+    const ref = overdueReference(timezone);
+    if ("error" in ref) return ref.error;
     const client = sb(ctx);
-    const { data: demand, error } = await client.from("demands").select("id, title, board_sequence_number, due_date, original_due_date, is_overdue, delivered_at, archived").eq("id", demand_id).maybeSingle();
+    const { data: demand, error } = await client.from("demands").select("id, title, board_id, board_sequence_number, due_date, original_due_date, is_overdue, delivered_at, archived").eq("id", demand_id).maybeSingle();
     if (error) return fromPgError(error);
     if (!demand) return err("NOT_FOUND", "Demand not found");
-    const { data: changes, error: cErr } = await client.from("demand_due_date_changes").select("previous_due_date, new_due_date, reason, changed_by, created_at").eq("demand_id", demand_id).order("created_at", { ascending: true });
+    const { data: changes, error: cErr, count } = await client.from("demand_due_date_changes").select("id, previous_due_date, new_due_date, reason, changed_by, created_at", { count: "exact" }).eq("demand_id", demand_id).order("created_at", { ascending: true }).order("id", { ascending: true }).limit(HISTORY_LIMIT);
     if (cErr) return fromPgError(cErr);
+    const rows2 = changes ?? [];
+    let access = "member";
+    if (rows2.length === 0) {
+      const member = await client.rpc("is_board_member", { _user_id: ctx.getUserId(), _board_id: demand.board_id });
+      access = member.error ? "unknown" : member.data === true ? "member" : "not_member";
+    }
+    const history = historyView(demand, rows2, count ?? null, access);
+    const { overdue, unknown } = await readOverdue(client, [demand], ref.reference.timezone);
+    const is_overdue = demand.archived ? false : overdue.get(demand.id) ?? null;
     return ok({
-      demand,
+      demand: { ...demand, is_overdue },
       original_due_date: demand.original_due_date,
       current_due_date: demand.due_date,
-      reschedule_count: (changes ?? []).length,
-      changes: changes ?? []
-    }, { open_url: urls.demand(demand_id) });
+      reschedule_count: history.reschedule_count,
+      event_count: history.event_count,
+      unjustified_count: history.unjustified_count,
+      changes: history.changes,
+      history_status: history.status,
+      checks: history.checks,
+      is_overdue,
+      reference: ref.reference,
+      partial: history.partial || unknown > 0
+    }, { open_url: urls.demand(demand_id), warnings: [...history.warnings, ...unknown > 0 ? [overdueUnknownWarning(unknown)] : []] });
   }
 });
 
@@ -4794,7 +4919,13 @@ var OUTPUT_CONTRACTS = {
   // ---- demandas
   list_demands: pageOf("demands", { reference: record.describe("Date, timezone and rule used for is_overdue (same as the board summary).") }),
   search_demands: pageOf("demands", { reference: record.describe("Date, timezone and rule used for is_overdue (same as the board summary).") }),
-  get_demand: read({ demand: record, assignees: rows }),
+  get_demand: read({
+    demand: record,
+    assignees: rows.nullable().describe("null when the people of the demand could not be read (see assignees_status); never an empty list in that case."),
+    responsible: row.describe("Primary assignee; null when there is none or when assignees_status is unavailable."),
+    assignees_status: z22.enum(["ok", "no_responsible", "none", "unavailable"]).describe("ok = responsible present; no_responsible = people linked, none marked as responsible; none = nobody linked (confirmed); unavailable = could not be read, absence NOT confirmed."),
+    reference: record.describe("Date, timezone and rule used for demand.is_overdue (same as the board summary).")
+  }),
   create_demand: created({ effect, demand: record, assignees: list, responsible_user_id: str, idempotency }),
   update_demand: updated({ demand: record.optional(), deadline: record.optional() }),
   move_demand: updated({ demand: record }),
@@ -4805,13 +4936,19 @@ var OUTPUT_CONTRACTS = {
   archive_demand: updated({ demand: record }),
   delete_demand: deleted({ mode: z22.enum(["trash", "permanent"]), restorable_until: nstr }),
   create_demand_with_subdemands: created({ result: record, idempotency }),
-  reschedule_demand: updated({ result: record }),
+  reschedule_demand: updated({ result: record, idempotency }),
   demand_deadline_history: read({
     demand: record,
     original_due_date: nstr,
     current_due_date: nstr,
-    reschedule_count: num2.int().nonnegative(),
-    changes: rows
+    reschedule_count: num2.int().nonnegative().nullable().describe("Changes of an existing deadline (the first deadline is not a reschedule); null when the history could not be read."),
+    event_count: num2.int().nonnegative().nullable().describe("All recorded events, including the first deadline."),
+    unjustified_count: num2.int().nonnegative().nullable().describe("Reschedules recorded without a reason."),
+    changes: rows.nullable().describe("Oldest first (created_at, then id); null when history_status is not_visible or unavailable."),
+    history_status: z22.enum(["ok", "none", "not_visible", "unavailable"]).describe("none = no change recorded (confirmed); not_visible/unavailable = absence NOT confirmed."),
+    checks: record.describe("Whether the stored original and current deadlines match the first and last events; null when not verifiable."),
+    is_overdue: bool.nullable().describe("Overdue by the board summary rule on reference.today; null when unknown."),
+    reference: record.describe("Date, timezone and rule used for is_overdue.")
   }),
   // ---- subtarefas
   list_subtasks: pageOf("subtasks"),

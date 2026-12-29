@@ -195,7 +195,13 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   // ---- demandas
   list_demands: pageOf("demands", { reference: record.describe("Date, timezone and rule used for is_overdue (same as the board summary).") }),
   search_demands: pageOf("demands", { reference: record.describe("Date, timezone and rule used for is_overdue (same as the board summary).") }),
-  get_demand: read({ demand: record, assignees: rows }),
+  get_demand: read({
+    demand: record,
+    assignees: rows.nullable().describe("null when the people of the demand could not be read (see assignees_status); never an empty list in that case."),
+    responsible: row.describe("Primary assignee; null when there is none or when assignees_status is unavailable."),
+    assignees_status: z.enum(["ok", "no_responsible", "none", "unavailable"]).describe("ok = responsible present; no_responsible = people linked, none marked as responsible; none = nobody linked (confirmed); unavailable = could not be read, absence NOT confirmed."),
+    reference: record.describe("Date, timezone and rule used for demand.is_overdue (same as the board summary)."),
+  }),
   create_demand: created({ effect, demand: record, assignees: list, responsible_user_id: str, idempotency }),
   update_demand: updated({ demand: record.optional(), deadline: record.optional() }),
   move_demand: updated({ demand: record }),
@@ -206,9 +212,17 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   archive_demand: updated({ demand: record }),
   delete_demand: deleted({ mode: z.enum(["trash", "permanent"]), restorable_until: nstr }),
   create_demand_with_subdemands: created({ result: record, idempotency }),
-  reschedule_demand: updated({ result: record }),
+  reschedule_demand: updated({ result: record, idempotency }),
   demand_deadline_history: read({
-    demand: record, original_due_date: nstr, current_due_date: nstr, reschedule_count: num.int().nonnegative(), changes: rows,
+    demand: record, original_due_date: nstr, current_due_date: nstr,
+    reschedule_count: num.int().nonnegative().nullable().describe("Changes of an existing deadline (the first deadline is not a reschedule); null when the history could not be read."),
+    event_count: num.int().nonnegative().nullable().describe("All recorded events, including the first deadline."),
+    unjustified_count: num.int().nonnegative().nullable().describe("Reschedules recorded without a reason."),
+    changes: rows.nullable().describe("Oldest first (created_at, then id); null when history_status is not_visible or unavailable."),
+    history_status: z.enum(["ok", "none", "not_visible", "unavailable"]).describe("none = no change recorded (confirmed); not_visible/unavailable = absence NOT confirmed."),
+    checks: record.describe("Whether the stored original and current deadlines match the first and last events; null when not verifiable."),
+    is_overdue: bool.nullable().describe("Overdue by the board summary rule on reference.today; null when unknown."),
+    reference: record.describe("Date, timezone and rule used for is_overdue."),
   }),
 
   // ---- subtarefas

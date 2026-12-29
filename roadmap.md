@@ -1,5 +1,14 @@
 # Roadmap
 
+## MCP-26 — detalhe e histórico verificáveis (29/12/2026)
+- [x] get_demand separa responsável presente, sem responsável marcado, ninguém (confirmado) e indisponível (assignees null, aviso, parcial); atraso pela regra do resumo. E06 passa (suíte da revisão 11/13).
+- [x] reschedule_demand: dia de calendário, motivo com palavra, mesma data = já aplicado; com idempotency_key a repetição tardia devolve o primeiro resultado (função protegida, fila por demanda).
+- [x] demand_deadline_history: ordem por data e ID, autor e tipo de cada evento, não visível/indisponível sem afirmar zero, conferências entre eventos e prazos guardados, atraso pela regra do resumo.
+- [x] Banco local isolado: 40 conferências, 0 falhas em 6 rodadas (docs/mcp/MCP-26-log-local.txt); 28 testes novos; MCP-25 48/0, MCP-18 61/0.
+- [ ] Decisão do Kelven: instalar docs/mcp/sql/MCP-26-reagendamento-sem-evento-repetido.sql; até lá, reschedule_demand com idempotency_key responde UNSUPPORTED (sem chave funciona como hoje).
+- [ ] Aguardando publicação autorizada: as três ferramentas no servidor publicado com conta de teste (não exercitado).
+- [ ] Limite conhecido: mudanças distintas e simultâneas da mesma demanda podem ser registradas fora da ordem real (o banco data o evento pelo início da transação); o histórico acusa, corrigir exige mudar o gatilho do aplicativo.
+
 ## MCP-25 — listas e busca de demandas (29/12/2026)
 - [x] list_demands e search_demands com filtro de responsável (vínculo principal; assignee_role any inclui seguidores), combinado no banco com etapa, prioridade, quadro e equipe.
 - [x] Busca literal: acentos e pontuação respeitados; %, _ e * deixaram de ser curingas.
@@ -452,5 +461,5 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] MCP-19 (código) — validação do token explícita e mais estrita na camada HTTP, conferência de identidade em todas as ferramentas, cliente de dados só com token verificado. Ambiente isolado: 29 testes (credencial adequada 200, inválida/expirada 401, escopo insuficiente 403 com configuração de teste). Evidências em docs/mcp/MCP-19-identidade-e-limites-do-token.md.
 - [x] MCP-19 conferências com token real (29/12/2026) — conta de teste, fluxo de autorização completo, servidor publicado e código atual: 23 conferências, 0 falhas; token traz role authenticated, client_id e escopos de identidade. Roteiros locais repetidos: paginação 103/0, idempotência 61/0. Falta: token real expirado, tela de consentimento no site publicado, lista de clientes na função publicada, homologação por jornada. O servidor publicado já estava na revisão 407f7bdd.
 - [ ] MCP-19 configuração externa (responsável técnico a definir) — destinatário próprio do MCP e escopo próprio do MCP dependem do emissor; lista de clientes permitidos (SOMA_MCP_ALLOWED_CLIENTS) desligada, falta alguém informar os IDs.
-- [ ] MCP-25 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [ ] MCP-27 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 
