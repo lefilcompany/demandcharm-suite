@@ -1,0 +1,63 @@
+MCP-27 — mover, seguidores e lixeira no banco local isolado · 2026-12-29T14:13:42.706Z
+conferências: 41 · falhas: 0
+
+## A. move_demand — estado repetido, etapa do quadro e regra de entrega
+antes | repetir a gravação antiga para a mesma etapa desloca a data da transição: 2026-12-29T14:13:41.548442+00:00 → 2026-12-29T11:30:00+00:00
+ok   | o defeito de referência existe no banco: a data enviada numa repetição é aceita
+antes | gravar a etapa de outro quadro não dá erro: o banco troca em silêncio e a demanda vai para "A Iniciar"
+ok   | o defeito de referência existe no banco: etapa de outro quadro é trocada em silêncio, sem recusa
+ok   | mover para uma etapa ativa do próprio quadro confirma, com a data do banco e quem moveu | 2026-12-01T10:00:00+00:00 → 2026-12-29T14:13:41.598557+00:00
+ok   | três repetições (uma por outra conta): já aplicado, sem nova data, sem trocar quem moveu e sem nenhuma gravação na demanda | transição 2026-12-29T14:13:41.598557+00:00 · alterada em 2026-12-29T14:13:41.598557+00:00
+evidência | resposta da repetição (move_demand):
+  {"effect":"already_applied","transition":{"changed":false,"from_status_id":"00000000-0000-4000-8000-000000000302","from_stage":"Fazendo","to_status_id":"00000000-0000-4000-8000-000000000302","to_stage":"Fazendo","changed_at":"2026-12-29T14:13:41.598557+00:00","changed_by":"00000000-0000-4000-8000-000000000003","delivered_at":null}}
+ok   | etapa de outro quadro da mesma equipe (conta participa dos dois): VALIDATION e a demanda fica intacta | A etapa informada não é uma etapa ativa do quadro desta dema
+ok   | etapa inativa no quadro: VALIDATION e a demanda fica intacta | A etapa informada não é uma etapa ativa do quadro desta dema
+ok   | etapa inexistente: VALIDATION e a demanda fica intacta | A etapa informada não é uma etapa ativa do quadro desta dema
+ok   | etapa oculta para o papel de agente: VALIDATION e a demanda fica intacta | A etapa informada não é uma etapa ativa do quadro desta dema
+ok   | etapa informada pelo ID do vínculo: VALIDATION e a demanda fica intacta | O valor enviado é o ID do vínculo da etapa. Envie o status_i
+ok   | a etapa oculta para o agente vale para a coordenadora
+ok   | subdemanda com dependência não entregue: recusa de validação, sem o título da outra demanda e sem gravar | Esta subdemanda depende de outra que ainda não foi entregue e não pode
+ok   | entrar em Entregue grava a data de entrega do banco e a resposta a devolve
+ok   | repetir a entrega responde já aplicado; tirar a demanda de Entregue é recusado; data de entrega e de transição intactas
+ok   | demanda na lixeira não muda de etapa
+ok   | solicitante não move; demanda de outra equipe e inexistente recebem a mesma recusa | solicitante: NOT_FOUND
+ok   | 20 chamadas iguais ao mesmo tempo: uma grava, as outras respondem já aplicado, todas com a mesma data de transição | confirmadas 1 · já aplicadas 19 · outras 0
+
+## B. add_follower e remove_follower — o responsável é preservado
+antes | incluir a responsável como seguidora pelo incluir-ou-atualizar antigo: agenteA:seguidor (a demanda fica sem responsável)
+ok   | o defeito de referência existe no banco: o incluir-ou-atualizar rebaixa o responsável
+ok   | responsável adicionada como seguidora: permanece principal, já aplicado com aviso, nenhum vínculo alterado | agenteA:principal coordA:seguidor
+evidência | resposta (add_follower com a responsável):
+  {"effect":"already_applied","role":"responsible","already_linked":true,"warnings":["A pessoa já é a responsável por esta demanda e continua responsável: nada foi gravado. Para trocar o responsável, use assign_demand."]}
+ok   | seguidora já ligada: já aplicado, mesma data do vínculo
+ok   | pessoa nova do quadro: incluída como seguidora, responsável intacta | agenteA:principal coordA:seguidor agente2:seguidor
+ok   | pessoa da equipe que não participa do quadro, pessoa de outra equipe e pessoa inexistente: mesma recusa, nada incluído
+ok   | solicitante que não criou a demanda não inclui ninguém | NOT_FOUND
+ok   | demanda de outra equipe e inexistente: mesma recusa
+ok   | demanda na lixeira não recebe acompanhante
+ok   | 20 inclusões iguais ao mesmo tempo: um vínculo só, uma confirmada e as demais já aplicadas | confirmadas 1 · já aplicadas 19
+comparação | vínculos antes da retirada: agenteA:principal coordA:seguidor agente2:seguidor
+ok   | pedir a retirada da responsável: recusa, vínculos intactos | A pessoa informada é a responsável por esta demanda, não uma
+ok   | retirar a seguidora: confirma, informa a responsável e só aquele vínculo sai
+comparação | vínculos depois da retirada: agenteA:principal agente2:seguidor
+ok   | repetir a retirada não confirma outra e nada muda
+ok   | única pessoa de uma demanda sem responsável marcado não é retirada
+ok   | demanda de outra equipe: NOT_FOUND
+ok   | 20 rodadas de retirada × promoção simultâneas: a demanda nunca fica sem responsável e a promovida nunca é retirada | sem responsável 0 · responsável retirada 0
+obs  | 20× retirada OK · troca OK → agenteA:seguidor coordA:principal
+
+## C. archive_demand — primeira data preservada e restauração
+antes | repetir a gravação antiga sobre demanda já na lixeira troca a data: 2026-12-29T09:00:00+00:00 → 2026-12-29T13:00:00+00:00
+ok   | o defeito de referência existe no banco: a data enviada numa repetição substitui a primeira
+ok   | a primeira chamada só pede confirmação e não grava
+ok   | arquivar confirma com a data do banco, 30 dias para restaurar e a orientação de restauração | na lixeira desde 2026-12-29T14:13:42.492587+00:00
+ok   | três repetições (uma por outra conta): já aplicado, mesma primeira data, mesma expiração e nenhuma gravação na demanda | data 2026-12-29T14:13:42.492587+00:00 · OK/already_applied OK/already_applied OK/already_applied
+evidência | resposta da repetição (archive_demand):
+  {"effect":"already_applied","trash":{"archived_at":"2026-12-29T14:13:42.492587+00:00","restorable_until":"2027-01-28T14:13:42.492587+00:00"},"restore":{"available_in_mcp":false,"how":"Na tela do SoMA+: abrir o quadro (Kanban ou Demandas), abrir a Lixeira e escolher Restaurar na demanda. Qualquer integrante do quadro pode restaurar enquanto a demanda não expirar.","effect":"A demanda volta às telas ativas na etapa em que estava; a data de envio à lixeira e a data de expiração são apagadas. Enviar de novo à lixeira registra uma nova data.","verify":"Chamar get_demand: demand.archived volta a false, com archived_at e trash_expires_at nulos."}}
+ok   | demanda que já estava na lixeira há dias: a data original é devolvida e mantida
+ok   | 20 arquivamentos confirmados ao mesmo tempo: um grava, os outros respondem já aplicado, todos com a mesma primeira data | confirmadas 1 · já aplicadas 19 · outras 0
+ok   | restaurar como a tela: get_demand mostra a demanda fora da lixeira, sem datas de lixeira, na etapa em que estava
+comparação | na lixeira: archived=true, archived_at=2026-12-29T14:13:42.646406+00:00 · restaurada: archived=false, archived_at=null, etapa=Fazendo
+ok   | depois de restaurada, arquivar de novo confirma e registra uma nova data, posterior à primeira | 2026-12-29T14:13:42.646406+00:00 → 2026-12-29T14:13:42.688494+00:00
+ok   | demanda entregue não vai para a lixeira
+ok   | demanda de outra equipe e inexistente: mesma recusa, sem pedido de confirmação

@@ -10,6 +10,7 @@ import { affectedRow, applyState, noEffect } from "../../_shared/effect";
 import { urls } from "../../_shared/urls";
 import { zUuid, zPriority, zIsoDate, zCalendarDate, zAeiouOrigin, PRIORITY_DB, definedOnly } from "../../_shared/zod-common";
 import { assigneeState, historyView, HISTORY_LIMIT, type HistoryAccess } from "./detail";
+import { KEPT_RESPONSIBLE_WARNING, RESTORE_GUIDE, deliveredRefusal, isDeliveredStage, lastParticipant, linkRole, moveError, responsibleNotFollower, stageRefusal, trashState, trashedRefusal, type AssigneeLink } from "./transitions";
 import { callReschedule, decideDeadline, deadlineDay, mixedDeadlineRefusal } from "./deadline";
 
 const DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
@@ -384,20 +385,89 @@ export const updateDemandTool = defineTool({
   },
 });
 
+const MOVE_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at, status_changed_at, status_changed_by";
+
 export const moveDemandTool = defineTool({
   name: "move_demand",
   title: "Move demand (change status)",
-  description: "Move a demand to a different status column on its board.",
+  description:
+    "Move a demand to another stage of its own board. `status_id` must be the status_id of an active stage of the " +
+    "demand's board that your role can see (from list_board_statuses; not the board-stage link id): a stage of another " +
+    "board or an inactive one is refused and nothing is written. Delivered demands and demands in the trash are not " +
+    "moved. `effect` is \"confirmed\" when moved now and \"already_applied\" when the demand already was in that stage: " +
+    "a repeat writes nothing and keeps the original transition date (`transition.changed_at`).",
   inputSchema: { demand_id: zUuid, status_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, status_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("demands")
-      .update({ status_id, status_changed_at: new Date().toISOString(), status_changed_by: ctx.getUserId() })
-      .eq("id", demand_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    if (!data) return noEffect("a demanda");
-    return okUpdated({ demand: data }, { open_url: urls.demand(demand_id) });
+    const client = sb(ctx);
+    const userId = ctx.getUserId()!;
+    const extras = { open_url: urls.demand(demand_id) };
+
+    // Leitura com as políticas da conta: demanda invisível e inexistente recebem a mesma recusa.
+    const read = await client.from("demands").select(MOVE_COLS).eq("id", demand_id).maybeSingle();
+    if (read.error) return fromPgError(read.error);
+    const current = read.data;
+    if (!current) return noEffect("a demanda");
+    if (current.archived) return trashedRefusal("demandas na lixeira não mudam de etapa");
+
+    // Etapas ativas do quadro DA DEMANDA: a etapa pedida precisa estar entre elas.
+    const [stagesRes, memberRes] = await Promise.all([
+      client.from("board_statuses")
+        .select("id, status_id, position, is_active, visible_to_roles, status:demand_statuses(id, name)")
+        .eq("board_id", current.board_id)
+        .eq("is_active", true)
+        .order("position", { ascending: true })
+        .order("id", { ascending: true }),
+      client.from("board_members").select("role").eq("board_id", current.board_id).eq("user_id", userId).maybeSingle(),
+    ]);
+    if (stagesRes.error) return fromPgError(stagesRes.error);
+    if (memberRes.error) return fromPgError(memberRes.error);
+    const active = allowedStages(stagesRes.data, null);
+    const stages = allowedStages(stagesRes.data, memberRes.data?.role ?? null);
+    const target = stages.find((s) => s.status_id === status_id);
+    if (!target) return stageRefusal(active.some((s) => s.link_id === status_id));
+    const from = active.find((s) => s.status_id === current.status_id) ?? null;
+    const transitionOf = (row: typeof current, changed: boolean) => ({
+      changed,
+      from_status_id: current.status_id, from_stage: from?.name ?? null,
+      to_status_id: target.status_id, to_stage: target.name,
+      changed_at: row.status_changed_at ?? null, changed_by: row.status_changed_by ?? null,
+      delivered_at: row.delivered_at ?? null,
+    });
+
+    // Repetição: a demanda já está na etapa pedida. Nada é gravado, a data da transição fica como estava.
+    if (current.status_id === status_id) {
+      return okUpdated({ effect: "already_applied", demand: current, transition: transitionOf(current, false) }, extras);
+    }
+    if (isDeliveredStage(from?.name)) return deliveredRefusal();
+
+    // A data da transição é do banco (gatilho, só quando a etapa muda); a condição da etapa lida impede que
+    // duas chamadas iguais gravem duas vezes.
+    const { data, error } = await client.from("demands")
+      .update({ status_id, status_changed_by: userId })
+      .eq("id", demand_id).eq("status_id", current.status_id).eq("archived", false)
+      .select(MOVE_COLS).maybeSingle();
+    if (error) return moveError(error);
+    const demand = affectedRow(data);
+    if (!demand) {
+      const again = await client.from("demands").select(MOVE_COLS).eq("id", demand_id).maybeSingle();
+      if (again.error) return fromPgError(again.error);
+      if (!again.data) return noEffect("a demanda");
+      if (again.data.status_id === status_id && !again.data.archived) {
+        return okUpdated({ effect: "already_applied", demand: again.data, transition: transitionOf(again.data, false) }, extras);
+      }
+      if (again.data.status_id !== current.status_id || again.data.archived) {
+        return err("CONFLICT", "A demanda mudou de etapa ou foi para a lixeira durante a chamada. Nada foi gravado por esta chamada.", {
+          recovery: ["Ler a demanda com get_demand e decidir de novo"],
+        });
+      }
+      return noEffect("a demanda");
+    }
+    if (demand.status_id !== status_id) {
+      return err("DB_ERROR", "A mudança foi enviada, mas o banco manteve a demanda em outra etapa. Consulte get_demand antes de repetir.");
+    }
+    return okUpdated({ demand, transition: transitionOf(demand, true) }, extras);
   },
 });
 
@@ -427,35 +497,96 @@ export const assignDemandTool = defineTool({
   },
 });
 
+const LINK_COLS = "id, demand_id, user_id, is_primary, assigned_at";
+
 export const addFollowerTool = defineTool({
   name: "add_follower",
   title: "Add follower",
-  description: "Add a follower (non-primary assignee) to a demand.",
+  description:
+    "Add a follower (non-primary assignee) to a demand. The person must be a member of the demand's board. Someone who " +
+    "is already linked keeps the current role: the responsible stays responsible and nothing is written (`effect` " +
+    "\"already_applied\", `role` tells which one). To change the responsible use assign_demand.",
   inputSchema: { demand_id: zUuid, user_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, user_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_assignees")
-      .upsert({ demand_id, user_id, is_primary: false }, { onConflict: "demand_id,user_id" })
-      .select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okCreated({ assignee: data });
+    const client = sb(ctx);
+    const extras = { open_url: urls.demand(demand_id) };
+    const dem = await client.from("demands").select("id, board_id, archived").eq("id", demand_id).maybeSingle();
+    if (dem.error) return fromPgError(dem.error);
+    if (!dem.data) return noEffect("a demanda");
+
+    const readLink = () => client.from("demand_assignees").select(LINK_COLS).eq("demand_id", demand_id).eq("user_id", user_id).maybeSingle();
+    // Quem já está ligado à demanda fica como está: nunca um incluir-ou-atualizar, que rebaixaria o responsável.
+    const kept = (link: AssigneeLink) => okCreated(
+      { effect: "already_applied", assignee: link, role: linkRole(link), already_linked: true },
+      link.is_primary ? { ...extras, warnings: [KEPT_RESPONSIBLE_WARNING] } : extras,
+    );
+    const existing = await readLink();
+    if (existing.error) return fromPgError(existing.error);
+    if (existing.data) return kept(existing.data);
+    if (dem.data.archived) return trashedRefusal("não recebe acompanhantes");
+
+    const member = await client.from("board_members").select("user_id").eq("board_id", dem.data.board_id).eq("user_id", user_id).maybeSingle();
+    if (member.error) return fromPgError(member.error);
+    if (!member.data) {
+      return err("VALIDATION", "A pessoa informada não participa do quadro desta demanda ou não está visível para sua conta. Ninguém foi incluído.", {
+        recovery: ["Consultar list_board_members do quadro da demanda"],
+      });
+    }
+
+    const { data, error } = await client.from("demand_assignees")
+      .insert({ demand_id, user_id, is_primary: false }).select(LINK_COLS).maybeSingle();
+    if (error) {
+      if (error.code === "23505") {
+        // outra chamada incluiu a mesma pessoa no intervalo: vale o vínculo que ficou
+        const again = await readLink();
+        if (again.data) return kept(again.data);
+      }
+      return transactionError(error, "a demanda", "Ninguém foi incluído.");
+    }
+    const link = affectedRow(data);
+    if (!link) return noEffect("a demanda");
+    return okCreated({ effect: "confirmed", assignee: link, role: linkRole(link), already_linked: false }, extras);
   },
 });
 
 export const removeFollowerTool = defineTool({
   name: "remove_follower",
   title: "Remove follower",
-  description: "Remove a follower (non-primary) from a demand.",
+  description:
+    "Remove a follower (non-primary) from a demand. The responsible is never removed here: asking for the " +
+    "responsible is refused and nothing is written (change it first with assign_demand). The only person linked to a " +
+    "demand that has no responsible is not removed either. Someone who is not linked returns NOT_FOUND with effect \"none\".",
   inputSchema: { demand_id: zUuid, user_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, user_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_assignees").delete()
-      .eq("demand_id", demand_id).eq("user_id", user_id).eq("is_primary", false).select("user_id");
+    const client = sb(ctx);
+    const dem = await client.from("demands").select("id").eq("id", demand_id).maybeSingle();
+    if (dem.error) return fromPgError(dem.error);
+    if (!dem.data) return noEffect("a demanda");
+    const people = await client.from("demand_assignees").select("id, user_id, is_primary").eq("demand_id", demand_id);
+    if (people.error) return fromPgError(people.error);
+    const links = people.data ?? [];
+    const link = links.find((p) => p.user_id === user_id);
+    if (!link) return noEffect("o acompanhante da demanda");
+    if (link.is_primary) return responsibleNotFollower();
+    const responsible = links.find((p) => p.is_primary) ?? null;
+    if (!responsible && links.length === 1) return lastParticipant();
+
+    // A condição `is_primary = false` vale no banco no instante da exclusão: quem virou responsável no intervalo fica.
+    const { data, error } = await client.from("demand_assignees").delete()
+      .eq("id", link.id).eq("is_primary", false).select("id, user_id");
     if (error) return fromPgError(error);
-    if (!affectedRow(data)) return noEffect("o acompanhante da demanda");
-    return okDeleted(user_id);
+    if (!affectedRow(data)) {
+      const again = await client.from("demand_assignees").select("id, is_primary").eq("id", link.id).maybeSingle();
+      if (again.data?.is_primary) return responsibleNotFollower();
+      return noEffect("o acompanhante da demanda");
+    }
+    return okDeleted(user_id, { open_url: urls.demand(demand_id) }, {
+      demand_id, responsible_user_id: responsible?.user_id ?? null, remaining_people: links.length - 1,
+    });
   },
 });
 
@@ -474,21 +605,43 @@ export const addDependencyTool = defineTool({
   },
 });
 
+const ARCHIVE_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at, archived_at, trash_expires_at";
+
 export const archiveDemandTool = defineTool({
   name: "archive_demand",
   title: "Archive demand",
-  description: "Send a demand to the trash (reversible for 30 days — removes it from active views). Same effect as delete_demand without `permanent`. `effect` is \"confirmed\" when it was moved now and \"already_applied\" when it was already in the trash.",
+  description:
+    "Send a demand to the trash (reversible for 30 days — removes it from active views). Same effect as delete_demand " +
+    "without `permanent`. `effect` is \"confirmed\" when it was moved now and \"already_applied\" when it was already in " +
+    "the trash: a repeat writes nothing and `trash.archived_at` keeps the first date. `restore` explains how the demand " +
+    "is restored in the SoMA+ app (the MCP does not restore) and how to verify it with get_demand.",
   inputSchema: { demand_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id }, ctx) => {
     const a = requireAuth(ctx); if (a) return a;
-    const r = await applyState(sb(ctx), {
-      table: "demands", match: { id: demand_id },
-      patch: { archived: true, archived_at: new Date().toISOString() },
-      isApplied: (row) => row.archived === true, resource: "a demanda", select: DEMAND_COLS,
-    });
-    if ("response" in r) return r.response;
-    return okUpdated({ demand: r.row, effect: r.effect });
+    const client = sb(ctx);
+    const extras = { open_url: urls.demand(demand_id) };
+    const read = await client.from("demands").select(ARCHIVE_COLS).eq("id", demand_id).maybeSingle();
+    if (read.error) return fromPgError(read.error);
+    if (!read.data) return noEffect("a demanda");
+    if (read.data.archived) {
+      return okUpdated({ effect: "already_applied", demand: read.data, trash: trashState(read.data), restore: RESTORE_GUIDE }, extras);
+    }
+    // A data da lixeira é do banco (gatilho) e só na primeira vez: nada de data enviada daqui, e a condição
+    // `archived = false` impede que uma repetição simultânea grave por cima.
+    const { data, error } = await client.from("demands")
+      .update({ archived: true }).eq("id", demand_id).eq("archived", false).select(ARCHIVE_COLS).maybeSingle();
+    if (error) return fromPgError(error);
+    const demand = affectedRow(data);
+    if (!demand) {
+      const again = await client.from("demands").select(ARCHIVE_COLS).eq("id", demand_id).maybeSingle();
+      if (again.error) return fromPgError(again.error);
+      if (again.data?.archived) {
+        return okUpdated({ effect: "already_applied", demand: again.data, trash: trashState(again.data), restore: RESTORE_GUIDE }, extras);
+      }
+      return noEffect("a demanda");
+    }
+    return okUpdated({ demand, trash: trashState(demand), restore: RESTORE_GUIDE }, extras);
   },
 });
 

@@ -6570,7 +6570,7 @@
       {
         "name": "move_demand",
         "title": "Move demand (change status)",
-        "description": "Move a demand to a different status column on its board.",
+        "description": "Move a demand to another stage of its own board. `status_id` must be the status_id of an active stage of the demand's board that your role can see (from list_board_statuses; not the board-stage link id): a stage of another board or an inactive one is refused and nothing is written. Delivered demands and demands in the trash are not moved. `effect` is \"confirmed\" when moved now and \"already_applied\" when the demand already was in that stage: a repeat writes nothing and keeps the original transition date (`transition.changed_at`).",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -6682,6 +6682,12 @@
               "description": "Sucesso e erro."
             },
             "demand": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Presente no sucesso."
+            },
+            "transition": {
               "type": "object",
               "properties": {},
               "additionalProperties": true,
@@ -7047,7 +7053,7 @@
       {
         "name": "add_follower",
         "title": "Add follower",
-        "description": "Add a follower (non-primary assignee) to a demand.",
+        "description": "Add a follower (non-primary assignee) to a demand. The person must be a member of the demand's board. Someone who is already linked keeps the current role: the responsible stays responsible and nothing is written (`effect` \"already_applied\", `role` tells which one). To change the responsible use assign_demand.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -7131,6 +7137,33 @@
               "const": "create",
               "description": "Presente no sucesso."
             },
+            "effect": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "confirmed",
+                    "already_applied"
+                  ]
+                },
+                {
+                  "anyOf": [
+                    {
+                      "not": {}
+                    },
+                    {
+                      "type": "string",
+                      "enum": [
+                        "none",
+                        "partial",
+                        "unverified"
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "description": "Sucesso e erro."
+            },
             "assignee": {
               "anyOf": [
                 {
@@ -7142,6 +7175,18 @@
                   "type": "null"
                 }
               ],
+              "description": "Presente no sucesso."
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "responsible",
+                "follower"
+              ],
+              "description": "Presente no sucesso."
+            },
+            "already_linked": {
+              "type": "boolean",
               "description": "Presente no sucesso."
             },
             "error_code": {
@@ -7215,21 +7260,12 @@
               "description": "Presente no erro de negócio (isError: true)."
             },
             "retryable": {
-              "type": "boolean",
+              "$ref": "#/properties/already_linked",
               "description": "Presente no erro de negócio (isError: true)."
             },
             "request_id": {
               "type": "string",
               "minLength": 1,
-              "description": "Presente no erro de negócio (isError: true)."
-            },
-            "effect": {
-              "type": "string",
-              "enum": [
-                "none",
-                "partial",
-                "unverified"
-              ],
               "description": "Presente no erro de negócio (isError: true)."
             },
             "attachment_id": {
@@ -7270,7 +7306,7 @@
       {
         "name": "remove_follower",
         "title": "Remove follower",
-        "description": "Remove a follower (non-primary) from a demand.",
+        "description": "Remove a follower (non-primary) from a demand. The responsible is never removed here: asking for the responsible is refused and nothing is written (change it first with assign_demand). The only person linked to a demand that has no responsible is not removed either. Someone who is not linked returns NOT_FOUND with effect \"none\".",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -7384,6 +7420,18 @@
                 }
               ],
               "description": "Sucesso e erro."
+            },
+            "demand_id": {
+              "$ref": "#/properties/generated_at",
+              "description": "Presente no sucesso."
+            },
+            "responsible_user_id": {
+              "$ref": "#/properties/open_url",
+              "description": "Presente no sucesso."
+            },
+            "remaining_people": {
+              "type": "number",
+              "description": "Presente no sucesso."
             },
             "error_code": {
               "type": "string",
@@ -7727,7 +7775,7 @@
       {
         "name": "archive_demand",
         "title": "Archive demand",
-        "description": "Send a demand to the trash (reversible for 30 days — removes it from active views). Same effect as delete_demand without `permanent`. `effect` is \"confirmed\" when it was moved now and \"already_applied\" when it was already in the trash. SENSITIVE: requires the user's confirmation. The first call returns CONFIRMATION_REQUIRED with the target, the reach and a `confirmation.token`; repeat the same call with `confirmation_token` only after the user confirms what was described.",
+        "description": "Send a demand to the trash (reversible for 30 days — removes it from active views). Same effect as delete_demand without `permanent`. `effect` is \"confirmed\" when it was moved now and \"already_applied\" when it was already in the trash: a repeat writes nothing and `trash.archived_at` keeps the first date. `restore` explains how the demand is restored in the SoMA+ app (the MCP does not restore) and how to verify it with get_demand. SENSITIVE: requires the user's confirmation. The first call returns CONFIRMATION_REQUIRED with the target, the reach and a `confirmation.token`; repeat the same call with `confirmation_token` only after the user confirms what was described.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": true,
@@ -7840,6 +7888,18 @@
               "description": "Sucesso e erro."
             },
             "demand": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Presente no sucesso."
+            },
+            "trash": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": true,
+              "description": "Presente no sucesso."
+            },
+            "restore": {
               "type": "object",
               "properties": {},
               "additionalProperties": true,

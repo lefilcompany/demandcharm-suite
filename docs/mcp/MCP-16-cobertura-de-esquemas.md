@@ -38,12 +38,12 @@
 | get_demand | leitura | demand, assignees, responsible, assignees_status, reference | 1 |
 | create_demand | criação | success, operation, effect, demand, assignees, responsible_user_id | 1 |
 | update_demand | alteração | success, operation, effect, demand, deadline | 3 |
-| move_demand | alteração | success, operation, effect, demand | 1 |
+| move_demand | alteração | success, operation, effect, demand, transition | 1 |
 | assign_demand | alteração | success, operation, effect, assignee, previous_responsible_user_id, assignees | 1 |
-| add_follower | criação | success, operation, assignee | 1 |
-| remove_follower | exclusão | success, operation, deleted_id, effect | 1 |
+| add_follower | criação | success, operation, effect, assignee, role, already_linked | 1 |
+| remove_follower | exclusão | success, operation, deleted_id, effect, demand_id, responsible_user_id, remaining_people | 1 |
 | add_dependency | criação | success, operation, dependency | 1 |
-| archive_demand | alteração | success, operation, effect, demand | 1 |
+| archive_demand | alteração | success, operation, effect, demand, trash, restore | 1 |
 | delete_demand | exclusão | success, operation, deleted_id, effect, mode, restorable_until | 3 |
 | create_demand_with_subdemands | criação | success, operation, result | 1 |
 | reschedule_demand | alteração | success, operation, effect, result, idempotency | 4 |

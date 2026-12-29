@@ -101,7 +101,11 @@ describe("MCP-20 — papel por operação: a recusa sai antes de qualquer grava�
     for (const role of ROLES) {
       const passes = allowed.includes(role);
       it(`${name} | ${role ?? "fora do quadro"} → ${passes ? "segue para o banco" : "recusado, nada gravado"}`, async () => {
-        const w = world({ role, rows: { recurring_demands: { id: uid(70), title: "Recorrência", board_id: BOARD, team_id: TEAM, created_by: OTHER, is_active: true } } });
+        const w = world({ role, rows: {
+          recurring_demands: { id: uid(70), title: "Recorrência", board_id: BOARD, team_id: TEAM, created_by: OTHER, is_active: true },
+          // move_demand confere a etapa pedida entre as etapas ativas do quadro da demanda (MCP-27)
+          board_statuses: { id: uid(98), status_id: uid(41), position: 1, is_active: true, visible_to_roles: null, status: { id: uid(41), name: "Aprovação" } },
+        } });
         const r = await call(name, args);
         if (passes) {
           expect(sc(r).domain_code, JSON.stringify(sc(r).detail)).not.toBe("PERMISSION_DENIED");
@@ -152,6 +156,15 @@ describe("MCP-20 — papel por operação: a recusa sai antes de qualquer grava�
     expect(strip(a)).toEqual(strip(b));
     expect(sc(a)).toMatchObject({ domain_code: "NOT_FOUND", effect: "none" });
     for (const w of [w1, w2]) { expect(w.writes()).toEqual([]); expect(w.calls.map((c) => c.target)).toEqual(["demands"]); }
+  });
+
+  it("repetir o movimento para a etapa em que a demanda entregue já está não é recusa: responde já aplicado, sem gravar (MCP-27)", async () => {
+    const delivered = demandRow(D1, { status: { name: "Entregue" }, status_id: uid(41) });
+    const w = world({ role: "executor", demands: { [D1]: delivered }, rows: { board_statuses: { id: uid(98), status_id: uid(41), position: 1, is_active: true, visible_to_roles: null, status: { id: uid(41), name: "Entregue" } } } });
+    const same = await call("move_demand", { demand_id: D1, status_id: uid(41) });
+    expect(sc(same)).toMatchObject({ success: true, effect: "already_applied" });
+    expect(sc(await call("move_demand", { demand_id: D1, status_id: uid(40) })).domain_code).toBe("PERMISSION_DENIED");
+    expect(w.writes()).toEqual([]);
   });
 
   it("demanda entregue não é editada, movida nem enviada à lixeira, por nenhum papel; na lixeira a regra não bloqueia a exclusão", async () => {

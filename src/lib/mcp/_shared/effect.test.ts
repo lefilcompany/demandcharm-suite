@@ -8,7 +8,7 @@ import { revokeDemandShareTokenTool } from "../tools/sharing";
 import { deleteRecurringTool, pauseRecurringTool, resumeRecurringTool, updateRecurringDemandTool } from "../tools/recurring";
 import { deleteCommentTool } from "../tools/comments";
 import { updateBoardMemberRoleTool, updateBoardTool } from "../tools/boards";
-import { archiveDemandTool, moveDemandTool, removeFollowerTool } from "../tools/demands";
+import { archiveDemandTool } from "../tools/demands";
 import { archiveNoteTool, updateNoteTool } from "../tools/notes";
 import { markNotificationReadTool } from "../tools/notifications";
 import { updateProfileTool } from "../tools/session";
@@ -53,7 +53,7 @@ const DELETES: Array<[string, any, any]> = [
   ["delete_recurring", deleteRecurringTool, { recurring_id: ID }],
   ["delete_comment", deleteCommentTool, { comment_id: ID }],
   // remove_board_member: coberto em tools/boards/membership.test.ts (MCP-23), com a leitura do vínculo antes da gravação
-  ["remove_follower", removeFollowerTool, { demand_id: ID, user_id: OTHER }],
+  // remove_follower: coberto em tools/demands/transitions.test.ts (MCP-27), com a leitura do vínculo antes da exclusão
 ];
 
 const UPDATES: Array<[string, any, any]> = [
@@ -65,7 +65,7 @@ const UPDATES: Array<[string, any, any]> = [
   ["resume_recurring", resumeRecurringTool, { recurring_id: ID }],
   ["update_board", updateBoardTool, { board_id: ID, name: "Quadro fictício" }],
   ["update_board_member_role", updateBoardMemberRoleTool, { board_id: ID, user_id: OTHER, role: "executor" }],
-  ["move_demand", moveDemandTool, { demand_id: ID, status_id: OTHER }],
+  // move_demand: coberto em tools/demands/transitions.test.ts (MCP-27), com a conferência da etapa do quadro
   ["archive_demand", archiveDemandTool, { demand_id: ID }],
   ["update_note", updateNoteTool, { note_id: ID, title: "Nota fictícia" }],
   ["archive_note", archiveNoteTool, { note_id: ID }],

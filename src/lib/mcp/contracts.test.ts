@@ -108,8 +108,11 @@ describe("MCP-16 — handlers reais atrás do contrato (banco fictício)", () =>
         // remove_board_member: o quadro tem outro administrador e a função do último administrador confirma a retirada
         const removedAdmin = (target: string, single: boolean) => target === "board_members" && !single ? { data: [fakeRow(), fakeRow({ user_id: ID })], error: null }
           : target === "rpc/mcp_change_board_member" ? { data: { applied: true, member: fakeRow() }, error: null } : undefined;
+        // remove_follower: a pessoa pedida é acompanhante e a demanda tem outra pessoa como responsável
+        const follower = (target: string, single: boolean) => target === "demand_assignees" && !single
+          ? { data: [fakeRow({ user_id: ID, is_primary: false }), fakeRow()], error: null } : undefined;
         const special: Record<string, (target: string, single: boolean) => { data: unknown; error: unknown } | undefined> = {
-          create_demand_share_token: noActiveLink, join_team_with_code: joinedTeam, create_board: createdBoard, remove_board_member: removedAdmin,
+          create_demand_share_token: noActiveLink, join_team_with_code: joinedTeam, create_board: createdBoard, remove_board_member: removedAdmin, remove_follower: follower,
         };
         vi.mocked(sb).mockReturnValue(fakeBackend(special[tool.name]).client);
         // ações sensíveis (MCP-20): a pessoa confirma e a chamada é repetida com o código

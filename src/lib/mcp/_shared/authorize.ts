@@ -42,6 +42,8 @@ export type Target = {
   ownerId: string | null;
   archived?: boolean;
   delivered?: boolean;
+  /** Etapa atual da demanda (status_id). */
+  statusId?: string | null;
   /** Integrante alvo, nas ferramentas de participação do quadro. */
   member?: { userId: string; role: string | null; name: string | null };
 };
@@ -59,12 +61,12 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
 
 async function readDemand(client: Db, id: string): Promise<Located> {
   const { data, error } = await client.from("demands")
-    .select("id, title, board_id, team_id, created_by, archived, status:demand_statuses(name)").eq("id", id).maybeSingle();
+    .select("id, title, board_id, team_id, created_by, archived, status_id, status:demand_statuses(name)").eq("id", id).maybeSingle();
   if (error) return { response: fromPgError(error) };
   if (!data) return { response: noEffect("a demanda") };
   return { target: {
     kind: "a demanda", id: data.id, label: clip(data.title), boardId: data.board_id, teamId: data.team_id, demandId: data.id,
-    createdBy: data.created_by, ownerId: data.created_by, archived: data.archived === true, delivered: data.status?.name === DELIVERED_STAGE,
+    createdBy: data.created_by, ownerId: data.created_by, archived: data.archived === true, delivered: data.status?.name === DELIVERED_STAGE, statusId: data.status_id,
   } };
 }
 
@@ -385,7 +387,9 @@ export async function authorize(name: string, permission: Permission, args: Args
   }
 
   // Regra do produto: demanda entregue não é editada nem enviada à lixeira, por nenhum papel.
-  if (permission.deliveredLock && target.delivered && !target.archived) {
+  // Repetir o movimento para a etapa em que a demanda já está não altera nada: o handler responde "já aplicado".
+  const sameStage = name === "move_demand" && !!target.statusId && (args as { status_id?: unknown }).status_id === target.statusId;
+  if (permission.deliveredLock && target.delivered && !target.archived && !sameStage) {
     return denied(`A demanda está na etapa ${DELIVERED_STAGE}: demandas entregues não são editadas, movidas nem enviadas à lixeira.`);
   }
 

@@ -1671,6 +1671,66 @@ function historyView(demand, rows2, total, access) {
   };
 }
 
+// src/lib/mcp/tools/demands/transitions.ts
+var DELIVERED_NAME = "entregue";
+var isDeliveredStage = (name) => String(name ?? "").trim().toLowerCase() === DELIVERED_NAME;
+var linkRole = (link) => link.is_primary ? "responsible" : "follower";
+var KEPT_RESPONSIBLE_WARNING = "A pessoa j\xE1 \xE9 a respons\xE1vel por esta demanda e continua respons\xE1vel: nada foi gravado. Para trocar o respons\xE1vel, use assign_demand.";
+function stageRefusal(isLinkId) {
+  return err(
+    "VALIDATION",
+    isLinkId ? "O valor enviado \xE9 o ID do v\xEDnculo da etapa. Envie o status_id da etapa, como devolvido por list_board_statuses. A demanda n\xE3o foi movida." : "A etapa informada n\xE3o \xE9 uma etapa ativa do quadro desta demanda dispon\xEDvel para o seu papel. A demanda n\xE3o foi movida.",
+    { recovery: ["Consultar list_board_statuses do quadro da demanda e usar o status_id"] }
+  );
+}
+function trashedRefusal(action2) {
+  return err("VALIDATION", `A demanda est\xE1 na lixeira: ${action2}. Nada foi alterado.`, {
+    recovery: ["Restaurar a demanda pela Lixeira do quadro, na tela do SoMA+, e repetir a chamada"]
+  });
+}
+function deliveredRefusal() {
+  const out = err("PERMISSION_DENIED", "A demanda est\xE1 na etapa Entregue: demandas entregues n\xE3o s\xE3o movidas. Nada foi alterado.", {
+    recovery: ["Pedir a a\xE7\xE3o a um administrador ou coordenador do quadro", "Criar uma solicita\xE7\xE3o"]
+  });
+  return { ...out, structuredContent: { ...out.structuredContent, effect: "none" } };
+}
+function moveError(e) {
+  const message = e.message ?? "";
+  if (message.startsWith("BOARD_FROZEN")) {
+    return err("VALIDATION", "O projeto deste quadro est\xE1 inativo: as demandas n\xE3o mudam de etapa. A demanda n\xE3o foi movida.", {
+      recovery: ["Reativar o projeto na tela do SoMA+"],
+      raw: `${e.code ?? "-"} ${message}`
+    });
+  }
+  if (/^Subdemanda depende de/.test(message)) {
+    return err("VALIDATION", "Esta subdemanda depende de outra que ainda n\xE3o foi entregue e n\xE3o pode entrar em Fazendo. A demanda n\xE3o foi movida.", {
+      recovery: ["Consultar as depend\xEAncias com get_demand", "Concluir antes a demanda da qual esta depende"],
+      raw: `${e.code ?? "-"} ${message}`
+    });
+  }
+  return fromPgError(e);
+}
+function responsibleNotFollower() {
+  return err("VALIDATION", "A pessoa informada \xE9 a respons\xE1vel por esta demanda, n\xE3o uma acompanhante. O respons\xE1vel n\xE3o \xE9 retirado por aqui. Nada foi alterado.", {
+    recovery: ["Trocar o respons\xE1vel com assign_demand; a pessoa anterior passa a acompanhante e ent\xE3o pode ser retirada"]
+  });
+}
+function lastParticipant() {
+  return err("VALIDATION", "Esta \xE9 a \xFAnica pessoa ligada \xE0 demanda e n\xE3o h\xE1 respons\xE1vel marcado: a demanda n\xE3o fica sem ningu\xE9m. Nada foi alterado.", {
+    recovery: ["Definir um respons\xE1vel com assign_demand antes de retirar esta pessoa"]
+  });
+}
+var RESTORE_GUIDE = {
+  available_in_mcp: false,
+  how: "Na tela do SoMA+: abrir o quadro (Kanban ou Demandas), abrir a Lixeira e escolher Restaurar na demanda. Qualquer integrante do quadro pode restaurar enquanto a demanda n\xE3o expirar.",
+  effect: "A demanda volta \xE0s telas ativas na etapa em que estava; a data de envio \xE0 lixeira e a data de expira\xE7\xE3o s\xE3o apagadas. Enviar de novo \xE0 lixeira registra uma nova data.",
+  verify: "Chamar get_demand: demand.archived volta a false, com archived_at e trash_expires_at nulos."
+};
+var trashState = (row2) => ({
+  archived_at: row2.archived_at ?? null,
+  restorable_until: row2.trash_expires_at ?? null
+});
+
 // src/lib/mcp/tools/demands/index.ts
 var DEMAND_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at";
 function allowedStages(rows2, role) {
@@ -2009,19 +2069,70 @@ var updateDemandTool = defineTool4({
     return okUpdated({ demand }, extras);
   }
 });
+var MOVE_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at, status_changed_at, status_changed_by";
 var moveDemandTool = defineTool4({
   name: "move_demand",
   title: "Move demand (change status)",
-  description: "Move a demand to a different status column on its board.",
+  description: 'Move a demand to another stage of its own board. `status_id` must be the status_id of an active stage of the demand\'s board that your role can see (from list_board_statuses; not the board-stage link id): a stage of another board or an inactive one is refused and nothing is written. Delivered demands and demands in the trash are not moved. `effect` is "confirmed" when moved now and "already_applied" when the demand already was in that stage: a repeat writes nothing and keeps the original transition date (`transition.changed_at`).',
   inputSchema: { demand_id: zUuid, status_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, status_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demands").update({ status_id, status_changed_at: (/* @__PURE__ */ new Date()).toISOString(), status_changed_by: ctx.getUserId() }).eq("id", demand_id).select().maybeSingle();
-    if (error) return fromPgError(error);
-    if (!data) return noEffect("a demanda");
-    return okUpdated({ demand: data }, { open_url: urls.demand(demand_id) });
+    const client = sb(ctx);
+    const userId = ctx.getUserId();
+    const extras = { open_url: urls.demand(demand_id) };
+    const read3 = await client.from("demands").select(MOVE_COLS).eq("id", demand_id).maybeSingle();
+    if (read3.error) return fromPgError(read3.error);
+    const current = read3.data;
+    if (!current) return noEffect("a demanda");
+    if (current.archived) return trashedRefusal("demandas na lixeira n\xE3o mudam de etapa");
+    const [stagesRes, memberRes] = await Promise.all([
+      client.from("board_statuses").select("id, status_id, position, is_active, visible_to_roles, status:demand_statuses(id, name)").eq("board_id", current.board_id).eq("is_active", true).order("position", { ascending: true }).order("id", { ascending: true }),
+      client.from("board_members").select("role").eq("board_id", current.board_id).eq("user_id", userId).maybeSingle()
+    ]);
+    if (stagesRes.error) return fromPgError(stagesRes.error);
+    if (memberRes.error) return fromPgError(memberRes.error);
+    const active = allowedStages(stagesRes.data, null);
+    const stages = allowedStages(stagesRes.data, memberRes.data?.role ?? null);
+    const target = stages.find((s) => s.status_id === status_id);
+    if (!target) return stageRefusal(active.some((s) => s.link_id === status_id));
+    const from = active.find((s) => s.status_id === current.status_id) ?? null;
+    const transitionOf = (row2, changed) => ({
+      changed,
+      from_status_id: current.status_id,
+      from_stage: from?.name ?? null,
+      to_status_id: target.status_id,
+      to_stage: target.name,
+      changed_at: row2.status_changed_at ?? null,
+      changed_by: row2.status_changed_by ?? null,
+      delivered_at: row2.delivered_at ?? null
+    });
+    if (current.status_id === status_id) {
+      return okUpdated({ effect: "already_applied", demand: current, transition: transitionOf(current, false) }, extras);
+    }
+    if (isDeliveredStage(from?.name)) return deliveredRefusal();
+    const { data, error } = await client.from("demands").update({ status_id, status_changed_by: userId }).eq("id", demand_id).eq("status_id", current.status_id).eq("archived", false).select(MOVE_COLS).maybeSingle();
+    if (error) return moveError(error);
+    const demand = affectedRow(data);
+    if (!demand) {
+      const again = await client.from("demands").select(MOVE_COLS).eq("id", demand_id).maybeSingle();
+      if (again.error) return fromPgError(again.error);
+      if (!again.data) return noEffect("a demanda");
+      if (again.data.status_id === status_id && !again.data.archived) {
+        return okUpdated({ effect: "already_applied", demand: again.data, transition: transitionOf(again.data, false) }, extras);
+      }
+      if (again.data.status_id !== current.status_id || again.data.archived) {
+        return err("CONFLICT", "A demanda mudou de etapa ou foi para a lixeira durante a chamada. Nada foi gravado por esta chamada.", {
+          recovery: ["Ler a demanda com get_demand e decidir de novo"]
+        });
+      }
+      return noEffect("a demanda");
+    }
+    if (demand.status_id !== status_id) {
+      return err("DB_ERROR", "A mudan\xE7a foi enviada, mas o banco manteve a demanda em outra etapa. Consulte get_demand antes de repetir.");
+    }
+    return okUpdated({ demand, transition: transitionOf(demand, true) }, extras);
   }
 });
 var assignDemandTool = defineTool4({
@@ -2045,33 +2156,83 @@ var assignDemandTool = defineTool4({
     }, { open_url: urls.demand(demand_id) });
   }
 });
+var LINK_COLS = "id, demand_id, user_id, is_primary, assigned_at";
 var addFollowerTool = defineTool4({
   name: "add_follower",
   title: "Add follower",
-  description: "Add a follower (non-primary assignee) to a demand.",
+  description: 'Add a follower (non-primary assignee) to a demand. The person must be a member of the demand\'s board. Someone who is already linked keeps the current role: the responsible stays responsible and nothing is written (`effect` "already_applied", `role` tells which one). To change the responsible use assign_demand.',
   inputSchema: { demand_id: zUuid, user_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, user_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_assignees").upsert({ demand_id, user_id, is_primary: false }, { onConflict: "demand_id,user_id" }).select().maybeSingle();
-    if (error) return fromPgError(error);
-    return okCreated({ assignee: data });
+    const client = sb(ctx);
+    const extras = { open_url: urls.demand(demand_id) };
+    const dem = await client.from("demands").select("id, board_id, archived").eq("id", demand_id).maybeSingle();
+    if (dem.error) return fromPgError(dem.error);
+    if (!dem.data) return noEffect("a demanda");
+    const readLink = () => client.from("demand_assignees").select(LINK_COLS).eq("demand_id", demand_id).eq("user_id", user_id).maybeSingle();
+    const kept = (link2) => okCreated(
+      { effect: "already_applied", assignee: link2, role: linkRole(link2), already_linked: true },
+      link2.is_primary ? { ...extras, warnings: [KEPT_RESPONSIBLE_WARNING] } : extras
+    );
+    const existing = await readLink();
+    if (existing.error) return fromPgError(existing.error);
+    if (existing.data) return kept(existing.data);
+    if (dem.data.archived) return trashedRefusal("n\xE3o recebe acompanhantes");
+    const member = await client.from("board_members").select("user_id").eq("board_id", dem.data.board_id).eq("user_id", user_id).maybeSingle();
+    if (member.error) return fromPgError(member.error);
+    if (!member.data) {
+      return err("VALIDATION", "A pessoa informada n\xE3o participa do quadro desta demanda ou n\xE3o est\xE1 vis\xEDvel para sua conta. Ningu\xE9m foi inclu\xEDdo.", {
+        recovery: ["Consultar list_board_members do quadro da demanda"]
+      });
+    }
+    const { data, error } = await client.from("demand_assignees").insert({ demand_id, user_id, is_primary: false }).select(LINK_COLS).maybeSingle();
+    if (error) {
+      if (error.code === "23505") {
+        const again = await readLink();
+        if (again.data) return kept(again.data);
+      }
+      return transactionError(error, "a demanda", "Ningu\xE9m foi inclu\xEDdo.");
+    }
+    const link = affectedRow(data);
+    if (!link) return noEffect("a demanda");
+    return okCreated({ effect: "confirmed", assignee: link, role: linkRole(link), already_linked: false }, extras);
   }
 });
 var removeFollowerTool = defineTool4({
   name: "remove_follower",
   title: "Remove follower",
-  description: "Remove a follower (non-primary) from a demand.",
+  description: 'Remove a follower (non-primary) from a demand. The responsible is never removed here: asking for the responsible is refused and nothing is written (change it first with assign_demand). The only person linked to a demand that has no responsible is not removed either. Someone who is not linked returns NOT_FOUND with effect "none".',
   inputSchema: { demand_id: zUuid, user_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id, user_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const { data, error } = await sb(ctx).from("demand_assignees").delete().eq("demand_id", demand_id).eq("user_id", user_id).eq("is_primary", false).select("user_id");
+    const client = sb(ctx);
+    const dem = await client.from("demands").select("id").eq("id", demand_id).maybeSingle();
+    if (dem.error) return fromPgError(dem.error);
+    if (!dem.data) return noEffect("a demanda");
+    const people = await client.from("demand_assignees").select("id, user_id, is_primary").eq("demand_id", demand_id);
+    if (people.error) return fromPgError(people.error);
+    const links = people.data ?? [];
+    const link = links.find((p) => p.user_id === user_id);
+    if (!link) return noEffect("o acompanhante da demanda");
+    if (link.is_primary) return responsibleNotFollower();
+    const responsible = links.find((p) => p.is_primary) ?? null;
+    if (!responsible && links.length === 1) return lastParticipant();
+    const { data, error } = await client.from("demand_assignees").delete().eq("id", link.id).eq("is_primary", false).select("id, user_id");
     if (error) return fromPgError(error);
-    if (!affectedRow(data)) return noEffect("o acompanhante da demanda");
-    return okDeleted(user_id);
+    if (!affectedRow(data)) {
+      const again = await client.from("demand_assignees").select("id, is_primary").eq("id", link.id).maybeSingle();
+      if (again.data?.is_primary) return responsibleNotFollower();
+      return noEffect("o acompanhante da demanda");
+    }
+    return okDeleted(user_id, { open_url: urls.demand(demand_id) }, {
+      demand_id,
+      responsible_user_id: responsible?.user_id ?? null,
+      remaining_people: links.length - 1
+    });
   }
 });
 var addDependencyTool = defineTool4({
@@ -2088,25 +2249,36 @@ var addDependencyTool = defineTool4({
     return okCreated({ dependency: data });
   }
 });
+var ARCHIVE_COLS = "id, title, description, status_id, board_id, team_id, due_date, original_due_date, priority, board_sequence_number, service_id, parent_demand_id, is_overdue, archived, delivered_at, created_by, created_at, updated_at, archived_at, trash_expires_at";
 var archiveDemandTool = defineTool4({
   name: "archive_demand",
   title: "Archive demand",
-  description: 'Send a demand to the trash (reversible for 30 days \u2014 removes it from active views). Same effect as delete_demand without `permanent`. `effect` is "confirmed" when it was moved now and "already_applied" when it was already in the trash.',
+  description: 'Send a demand to the trash (reversible for 30 days \u2014 removes it from active views). Same effect as delete_demand without `permanent`. `effect` is "confirmed" when it was moved now and "already_applied" when it was already in the trash: a repeat writes nothing and `trash.archived_at` keeps the first date. `restore` explains how the demand is restored in the SoMA+ app (the MCP does not restore) and how to verify it with get_demand.',
   inputSchema: { demand_id: zUuid },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ demand_id }, ctx) => {
     const a = requireAuth(ctx);
     if (a) return a;
-    const r = await applyState(sb(ctx), {
-      table: "demands",
-      match: { id: demand_id },
-      patch: { archived: true, archived_at: (/* @__PURE__ */ new Date()).toISOString() },
-      isApplied: (row2) => row2.archived === true,
-      resource: "a demanda",
-      select: DEMAND_COLS
-    });
-    if ("response" in r) return r.response;
-    return okUpdated({ demand: r.row, effect: r.effect });
+    const client = sb(ctx);
+    const extras = { open_url: urls.demand(demand_id) };
+    const read3 = await client.from("demands").select(ARCHIVE_COLS).eq("id", demand_id).maybeSingle();
+    if (read3.error) return fromPgError(read3.error);
+    if (!read3.data) return noEffect("a demanda");
+    if (read3.data.archived) {
+      return okUpdated({ effect: "already_applied", demand: read3.data, trash: trashState(read3.data), restore: RESTORE_GUIDE }, extras);
+    }
+    const { data, error } = await client.from("demands").update({ archived: true }).eq("id", demand_id).eq("archived", false).select(ARCHIVE_COLS).maybeSingle();
+    if (error) return fromPgError(error);
+    const demand = affectedRow(data);
+    if (!demand) {
+      const again = await client.from("demands").select(ARCHIVE_COLS).eq("id", demand_id).maybeSingle();
+      if (again.error) return fromPgError(again.error);
+      if (again.data?.archived) {
+        return okUpdated({ effect: "already_applied", demand: again.data, trash: trashState(again.data), restore: RESTORE_GUIDE }, extras);
+      }
+      return noEffect("a demanda");
+    }
+    return okUpdated({ demand, trash: trashState(demand), restore: RESTORE_GUIDE }, extras);
   }
 });
 var TRASH_COLS = "id, title, archived, archived_at, trash_expires_at";
@@ -4926,12 +5098,24 @@ var OUTPUT_CONTRACTS = {
   }),
   create_demand: created({ effect, demand: record, assignees: list, responsible_user_id: str, idempotency }),
   update_demand: updated({ demand: record.optional(), deadline: record.optional() }),
-  move_demand: updated({ demand: record }),
+  move_demand: updated({
+    demand: record,
+    transition: record.describe("changed (false on a repeat), from/to status_id and stage name, changed_at (kept on a repeat), changed_by, delivered_at.")
+  }),
   assign_demand: updated({ assignee: record, previous_responsible_user_id: nstr, assignees: list }),
-  add_follower: created({ assignee: row }),
-  remove_follower: deleted(),
+  add_follower: created({
+    effect,
+    assignee: row,
+    role: z22.enum(["responsible", "follower"]).describe("Role the person has on the demand after the call; an existing responsible stays responsible."),
+    already_linked: bool
+  }),
+  remove_follower: deleted({ demand_id: str, responsible_user_id: nstr, remaining_people: num2 }),
   add_dependency: created({ dependency: row }),
-  archive_demand: updated({ demand: record }),
+  archive_demand: updated({
+    demand: record,
+    trash: record.describe("archived_at (first date the demand entered the trash; kept on a repeat) and restorable_until."),
+    restore: record.describe("How the demand is restored in the SoMA+ app and how to verify it; the MCP does not restore.")
+  }),
   delete_demand: deleted({ mode: z22.enum(["trash", "permanent"]), restorable_until: nstr }),
   create_demand_with_subdemands: created({ result: record, idempotency }),
   reschedule_demand: updated({ result: record, idempotency }),
@@ -5312,7 +5496,7 @@ var clip = (text, max = 80) => {
 };
 var str2 = (v) => typeof v === "string" && v ? v : null;
 async function readDemand(client, id) {
-  const { data, error } = await client.from("demands").select("id, title, board_id, team_id, created_by, archived, status:demand_statuses(name)").eq("id", id).maybeSingle();
+  const { data, error } = await client.from("demands").select("id, title, board_id, team_id, created_by, archived, status_id, status:demand_statuses(name)").eq("id", id).maybeSingle();
   if (error) return { response: fromPgError(error) };
   if (!data) return { response: noEffect("a demanda") };
   return { target: {
@@ -5325,7 +5509,8 @@ async function readDemand(client, id) {
     createdBy: data.created_by,
     ownerId: data.created_by,
     archived: data.archived === true,
-    delivered: data.status?.name === DELIVERED_STAGE
+    delivered: data.status?.name === DELIVERED_STAGE,
+    statusId: data.status_id
   } };
 }
 async function readBoard2(client, id) {
@@ -5613,7 +5798,8 @@ async function authorize(name, permission, args, token, ctx) {
     const outcome = await membershipOutcome(name, client, args);
     if ("response" in outcome) return outcome.response;
   }
-  if (permission.deliveredLock && target.delivered && !target.archived) {
+  const sameStage = name === "move_demand" && !!target.statusId && args.status_id === target.statusId;
+  if (permission.deliveredLock && target.delivered && !target.archived && !sameStage) {
     return denied(`A demanda est\xE1 na etapa ${DELIVERED_STAGE}: demandas entregues n\xE3o s\xE3o editadas, movidas nem enviadas \xE0 lixeira.`);
   }
   if (permission.confirm) {
