@@ -120,8 +120,8 @@ export const PERMISSIONS: Readonly<Record<string, Permission>> = {
 
   // ── comentários ──
   list_comments: read("board", { userContent: true }),
-  post_comment: { kind: "write", scope: "board", roles: "quem enxerga a demanda e o canal (interno ou público)", mcp: "identity", db: "demand_interactions (inserção): integrante da equipe + can_view_demand_channel", hints: h(false, false) },
-  delete_comment: { kind: "write", scope: "board", roles: "só quem escreveu o comentário", mcp: "owner", locate: "comment", db: "demand_interactions (exclusão): só o próprio comentário", confirm: true, hints: h(true, true) },
+  post_comment: { kind: "write", scope: "board", roles: "quem enxerga a demanda e o canal (interno: administrador, coordenador ou agente do quadro)", mcp: "visible", locate: "demand", db: "demand_interactions (inserção): integrante da equipe + can_view_demand_channel", confirm: true, hints: h(false, false) },
+  delete_comment: { kind: "write", scope: "board", roles: "só quem escreveu o comentário; eventos do histórico não são excluídos", mcp: "owner", locate: "comment", db: "demand_interactions (exclusão): só o próprio registro do tipo comentário", confirm: true, hints: h(true, true) },
 
   // ── anexos ──
   list_attachments: read("board", { userContent: true }),

@@ -54,6 +54,7 @@ describe("MCP-20 — mapa de permissões por operação", () => {
     expect([...CONFIRMED_TOOLS].sort()).toEqual([
       "add_board_member", "archive_demand", "archive_note", "create_demand_share_token",
       "delete_attachment", "delete_comment", "delete_demand", "delete_recurring", "delete_subtask", "delete_template",
+      "post_comment", // MCP-30: destino, audiência e texto são confirmados pela pessoa
       "remove_board_member", "update_board_member_role",
     ]);
     // toda exclusão do catálogo que grava pede confirmação

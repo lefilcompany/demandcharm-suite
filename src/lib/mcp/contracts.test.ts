@@ -119,9 +119,11 @@ describe("MCP-16 — handlers reais atrás do contrato (banco fictício)", () =>
         const freeLink = (target: string, single: boolean) => target === "demands" && !single ? { data: [fakeRow(), fakeRow({ id: OTHER_DEMAND })], error: null }
           : target === "demand_dependencies" && !single ? { data: [], error: null }
             : target === "demand_dependencies" && linkReads++ === 0 ? { data: null, error: null } : undefined;
+        // post_comment (MCP-30): a função de gravação protegida devolve o comentário criado
+        const postedComment = (target: string) => target === "rpc/mcp_idempotent_write" ? { data: { replayed: false, result: { row: fakeRow() } }, error: null } : undefined;
         const special: Record<string, (target: string, single: boolean) => { data: unknown; error: unknown } | undefined> = {
           create_demand_share_token: noActiveLink, join_team_with_code: joinedTeam, create_board: createdBoard, remove_board_member: removedAdmin, remove_follower: follower,
-          add_dependency: freeLink,
+          add_dependency: freeLink, post_comment: postedComment,
         };
         vi.mocked(sb).mockReturnValue(fakeBackend(special[tool.name]).client);
         // ações sensíveis (MCP-20): a pessoa confirma e a chamada é repetida com o código

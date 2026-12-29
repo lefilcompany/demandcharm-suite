@@ -1,0 +1,174 @@
+MCP-30 — canais de comentários no banco local isolado · 2026-12-29T15:02:06.869Z
+conferências: 74 · falhas: 0
+obs  | massa: 70 registros (45 comentários, 25 eventos); conversa principal com 61 registros, 21 horários repetidos
+
+## A. list_comments — matriz de canais por papel (conversa com 30 registros internos e 31 gerais)
+papel | pedido | MCP: resposta · registros · total contado | banco (API de dados, mesma sessão): registros | interno no retorno
+administradora | todos os que alcança | OK · 61 · 61 | 61 | SIM
+ok   | administradora · todos: os mesmos registros do banco na mesma sessão, na mesma ordem, e o total contado é o dos canais que a conta lê | 61 de 61
+administradora | general | OK · 31 · 31 | 31 | não
+ok   | administradora · general: os mesmos registros do banco na mesma sessão, na mesma ordem, e o total contado é o dos canais que a conta lê | 31 de 31
+administradora | internal | OK · 30 · 30 | 30 | SIM
+ok   | administradora · internal: os mesmos registros do banco na mesma sessão, na mesma ordem, e o total contado é o dos canais que a conta lê | 30 de 30
+coordenador | todos os que alcança | OK · 61 · 61 | 61 | SIM
+ok   | coordenador · todos: os mesmos registros do banco na mesma sessão, na mesma ordem, e o total contado é o dos canais que a conta lê | 61 de 61
+coordenador | general | OK · 31 · 31 | 31 | não
+ok   | coordenador · general: os mesmos registros do banco na mesma sessão, na mesma ordem, e o total contado é o dos canais que a conta lê | 31 de 31
+coordenador | internal | OK · 30 · 30 | 30 | SIM
+ok   | coordenador · internal: os mesmos registros do banco na mesma sessão, na mesma ordem, e o total contado é o dos canais que a conta lê | 30 de 30
+agente | todos os que alcança | OK · 61 · 61 | 61 | SIM
+ok   | agente · todos: os mesmos registros do banco na mesma sessão, na mesma ordem, e o total contado é o dos canais que a conta lê | 61 de 61
+agente | general | OK · 31 · 31 | 31 | não
+ok   | agente · general: os mesmos registros do banco na mesma sessão, na mesma ordem, e o total contado é o dos canais que a conta lê | 31 de 31
+agente | internal | OK · 30 · 30 | 30 | SIM
+ok   | agente · internal: os mesmos registros do banco na mesma sessão, na mesma ordem, e o total contado é o dos canais que a conta lê | 30 de 30
+solicitante | todos os que alcança | OK · 31 · 31 | 31 | não
+ok   | solicitante · todos: os mesmos registros do banco na mesma sessão, na mesma ordem, e o total contado é o dos canais que a conta lê | 31 de 31
+solicitante | general | OK · 31 · 31 | 31 | não
+ok   | solicitante · general: os mesmos registros do banco na mesma sessão, na mesma ordem, e o total contado é o dos canais que a conta lê | 31 de 31
+solicitante | internal | PERMISSION_DENIED · 0 · — | 0 | não
+ok   | solicitante · interno: recusado sem conteúdo nem contagem; o banco também não entrega linha
+equipe, fora do quadro | todos os que alcança | NOT_FOUND · 0 · — | 0 | não
+ok   | equipe, fora do quadro · todos: sem acesso à demanda, nada é lido e nada é contado
+equipe, fora do quadro | general | NOT_FOUND · 0 · — | 0 | não
+ok   | equipe, fora do quadro · general: sem acesso à demanda, nada é lido e nada é contado
+equipe, fora do quadro | internal | NOT_FOUND · 0 · — | 0 | não
+ok   | equipe, fora do quadro · internal: sem acesso à demanda, nada é lido e nada é contado
+outra equipe | todos os que alcança | NOT_FOUND · 0 · — | 0 | não
+ok   | outra equipe · todos: sem acesso à demanda, nada é lido e nada é contado
+outra equipe | general | NOT_FOUND · 0 · — | 0 | não
+ok   | outra equipe · general: sem acesso à demanda, nada é lido e nada é contado
+outra equipe | internal | NOT_FOUND · 0 · — | 0 | não
+ok   | outra equipe · internal: sem acesso à demanda, nada é lido e nada é contado
+ok   | solicitante: a resposta declara os canais lidos (só Geral) e que não há acesso ao interno | {"requested":null,"included":["general"],"internal_access":false}
+ok   | solicitante: nem a contagem de eventos inclui o canal interno | eventos gerais: 11
+ok   | solicitante em demanda que não pediu: NOT_FOUND, sem contagem
+ok   | cada registro sai marcado: comentário (tipo comment) ou evento (os outros tipos) | comentários: 38 · eventos: 23
+ok   | kind: "comments" devolve só esse grupo, com o total dele | 38
+ok   | kind: "events" devolve só esse grupo, com o total dele | 23
+obs  | tamanho com 61 registros: 25036 caracteres (completo) · 14422 (modo curto)
+
+## B. list_comments — ordem cronológica entre páginas, com horários repetidos
+ok   | agente, todos os canais, páginas de 7: a união das páginas é a conversa inteira, sem repetir nem pular, em ordem cronológica | 9 páginas · 61 de 61
+ok   | agente, todos os canais, páginas de 2 (menores que um grupo de mesmo horário): a união das páginas é a conversa inteira, sem repetir nem pular, em ordem cronológica | 31 páginas · 61 de 61
+ok   | solicitante (só Geral), páginas de 4: a união das páginas é a conversa inteira, sem repetir nem pular, em ordem cronológica | 8 páginas · 31 de 31
+ok   | coordenador, canal interno, páginas de 5: a união das páginas é a conversa inteira, sem repetir nem pular, em ordem cronológica | 6 páginas · 30 de 30
+ok   | administradora, só comentários, páginas de 3: a união das páginas é a conversa inteira, sem repetir nem pular, em ordem cronológica | 13 páginas · 38 de 38
+ok   | agente, só eventos do canal Geral, páginas de 1: a união das páginas é a conversa inteira, sem repetir nem pular, em ordem cronológica | 11 páginas · 11 de 11
+ok   | mensagem publicada entre duas páginas: as anteriores saem uma vez só, na ordem; a nova aparece em uma nova leitura
+ok   | o cursor de uma conta com canal interno não serve para o solicitante continuar a leitura
+
+## C. post_comment — destino, audiência e texto na confirmação; uma intenção, um comentário
+banco | a mesma publicação enviada duas vezes pela API de dados: 2 comentários
+ok   | o risco de referência existe no banco: repetir a gravação duplica a mensagem
+ok   | a primeira chamada não grava e mostra o destino (demanda e quadro), o canal, quem lê e o texto exato
+evidência | pedido de confirmação (post_comment), sem o código:
+{
+ "tool": "post_comment",
+ "token": "(oculto)",
+ "expires_at": "2026-12-29T15:12:04.000Z",
+ "target": {
+  "type": "a demanda",
+  "id": "00000000-0000-4000-8000-000000100002",
+  "label": "Demanda fictícia 2"
+ },
+ "reach": "Publica um comentário no canal Interno da demanda. Quem lê: Só administradores, coordenadores e agentes do quadro. Solicitantes (clientes) não veem. Texto: \"Orçamento fictício aprovado\"",
+ "reversible": true,
+ "details": {
+  "destination": {
+   "demand_id": "00000000-0000-4000-8000-000000100002",
+   "demand_title": "Demanda fictícia 2",
+   "board_id": "00000000-0000-4000-8000-000000000201"
+  },
+  "channel": "internal",
+  "channel_label": "Interno",
+  "channel_defaulted": false,
+  "audience": "Só administradores, coordenadores e agentes do quadro. Solicitantes (clientes) não veem.",
+  "content": "Orçamento fictício aprovado"
+ }
+}
+ok   | confirmada, cria um comentário: tipo comment, canal pedido, autoria da conta, texto sem espaços nas pontas
+ok   | repetir a intenção confirmada (1 vez + 8 simultâneas) devolve o mesmo comentário: um registro, uma gravação | comentários: 1 · gravações: 1
+evidência | resposta da repetição (post_comment):
+{
+ "success": true,
+ "comment_id": "8f3ea129-78f1-4a38-912a-78064d9450a4",
+ "channel": "internal",
+ "audience": "Só administradores, coordenadores e agentes do quadro. Solicitantes (clientes) não veem.",
+ "intent": "confirmation",
+ "idempotency": {
+  "key": "(oculta)",
+  "protected": true,
+  "replayed": true,
+  "recorded_at": "2026-12-29T15:02:04.983208+00:00",
+  "expires_at": "2027-01-05T15:02:04.983208+00:00"
+ }
+}
+ok   | 8 primeiras chamadas simultâneas com a mesma confirmação: um comentário só, todas com o mesmo ID, no canal Geral declarado como padrão | novas: 1 · repetições: 7
+ok   | a confirmação não vale para outro texto: novo pedido de confirmação, nada publicado
+ok   | a confirmação não vale para outro canal: novo pedido de confirmação, nada publicado
+ok   | a confirmação não vale para outra demanda: novo pedido de confirmação, nada publicado
+ok   | a confirmação não vale para outra conta: novo pedido de confirmação, nada publicado
+ok   | com idempotency_key, uma segunda confirmação do mesmo pedido não duplica; a mesma chave com outro texto é recusada (CONFLICT)
+ok   | sem chave, duas confirmações distintas são duas intenções (dois comentários) e a resposta avisa
+ok   | solicitante no canal interno: recusado sem pedir confirmação e sem gravar | PERMISSION_DENIED · O canal interno é só de administradores, coordenadores e agentes do quadro. Nada foi alterado.
+ok   | solicitante no canal interno pelo alias: recusado sem pedir confirmação e sem gravar | PERMISSION_DENIED · O canal interno é só de administradores, coordenadores e agentes do quadro. Nada foi alterado.
+ok   | pessoa da equipe fora do quadro: recusado sem pedir confirmação e sem gravar | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a ação não é permitida p
+ok   | texto só com espaços: recusado sem pedir confirmação e sem gravar | VALIDATION · O texto do comentário está em branco depois de remover os espaços. Nada foi publicado.
+ok   | canal e alias contraditórios: recusado sem pedir confirmação e sem gravar | VALIDATION · `channel` e `internal` pedem canais diferentes. Informe só um. Nada foi publicado.
+ok   | demanda na lixeira: recusado sem pedir confirmação e sem gravar | VALIDATION · A demanda está na lixeira e não recebe comentários. Nada foi publicado.
+ok   | demanda de outra equipe: recusado sem pedir confirmação e sem gravar | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a ação não é permitida p
+ok   | demanda inexistente: recusado sem pedir confirmação e sem gravar | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a ação não é permitida p
+ok   | solicitante em demanda que não pediu: recusado sem pedir confirmação e sem gravar | NOT_FOUND · Nenhuma alteração foi feita: a demanda não existe, não está visível para sua conta ou a ação não é permitida p
+ok   | as chaves dos pedidos recusados não ficaram registradas
+ok   | solicitante publica no canal Geral da demanda que pediu, depois de confirmar
+banco | solicitante gravando no canal interno pela API de dados: recusado
+ok   | o banco também recusa o solicitante no canal interno (a recusa do MCP não é a única barreira)
+ok   | nenhuma publicação criou registro de outro tipo: tudo o que foi gravado nesta seção é comentário | gravações: 6
+
+## D. delete_comment — só comentário, só do autor, sem tocar em eventos
+ok   | evento (mudança de etapa) da própria administradora: recusado sem pedir confirmação; nenhum registro alterado | VALIDATION · Este registro é um evento do histórico da demanda, não um comentário. Eventos não são excluídos por aqui. Nada
+ok   | evento (pedido de ajuste) do próprio agente: recusado sem pedir confirmação; nenhum registro alterado | VALIDATION · Este registro é um evento do histórico da demanda, não um comentário. Eventos não são excluídos por aqui. Nada
+ok   | comentário de outra pessoa, pela administradora do quadro: recusado sem pedir confirmação; nenhum registro alterado | PERMISSION_DENIED · Só quem criou o comentário pode fazer esta ação. Nada foi alterado.
+ok   | comentário de outra pessoa, pelo coordenador: recusado sem pedir confirmação; nenhum registro alterado | PERMISSION_DENIED · Só quem criou o comentário pode fazer esta ação. Nada foi alterado.
+ok   | comentário interno, pelo solicitante (não enxerga): recusado sem pedir confirmação; nenhum registro alterado | NOT_FOUND · Nenhuma alteração foi feita: o comentário não existe, não está visível para sua conta ou a ação não é permitid
+ok   | comentário de outra equipe: recusado sem pedir confirmação; nenhum registro alterado | NOT_FOUND · Nenhuma alteração foi feita: o comentário não existe, não está visível para sua conta ou a ação não é permitid
+ok   | registro inexistente: recusado sem pedir confirmação; nenhum registro alterado | NOT_FOUND · Nenhuma alteração foi feita: o comentário não existe, não está visível para sua conta ou a ação não é permitid
+banco | autora excluindo o próprio evento pela API de dados: 0 linha(s) afetada(s), sem erro
+ok   | o banco também não apaga evento (0 linhas, sem erro): só a linha devolvida comprova uma exclusão
+ok   | a confirmação identifica o comentário pelo texto e pelo canal e diz que eventos e outras mensagens não mudam
+ok   | a confirmação de um comentário não exclui outro
+ok   | a exclusão confirmada informa só o item afetado e apaga exatamente um registro, do tipo comentário
+evidência | resposta da exclusão (delete_comment):
+{
+ "success": true,
+ "operation": "delete",
+ "deleted_id": "00000000-0000-4000-8000-000000300913",
+ "effect": "confirmed",
+ "comment": {
+  "id": "00000000-0000-4000-8000-000000300913",
+  "demand_id": "00000000-0000-4000-8000-000000100005",
+  "channel": "internal",
+  "interaction_type": "comment",
+  "created_at": "2026-12-03T10:02:00+00:00"
+ },
+ "deleted_count": 1,
+ "attachments_kept": 1,
+ "warnings": [
+  "1 arquivo(s) enviado(s) com o comentário continuam na demanda; para apagá-los use delete_attachment."
+ ]
+}
+ok   | os eventos de outro tipo ficaram idênticos (mesmo conteúdo, mesmas datas) e as outras mensagens da demanda continuam
+ok   | o arquivo enviado com o comentário continua na demanda, sem a ligação com a mensagem, e a resposta avisa
+ok   | repetir (com o mesmo código ou do começo) não declara outra exclusão e não grava
+evidência | resposta da repetição (delete_comment):
+{
+ "success": false,
+ "domain_code": "NOT_FOUND",
+ "effect": "none",
+ "detail": "Nenhuma alteração foi feita: o comentário não existe, não está visível para sua conta ou a ação não é permitida para você."
+}
+ok   | 6 exclusões simultâneas do mesmo comentário: uma confirma, as outras respondem que nada foi alterado; uma gravação | confirmadas: 1 · sem efeito: 5
+ok   | solicitante exclui o próprio comentário do canal Geral
+ok   | quem deixou de participar do canal interno não alcança mais o comentário interno que escreveu (não é lido nem confirmado)
+ok   | no fim da seção, os eventos de outro tipo seguem idênticos e nenhuma gravação tocou um evento | gravações: DELETE:comment, INSERT:comment

@@ -1,5 +1,14 @@
 # Roadmap
 
+## MCP-30 — canais de comentários (29/12/2026)
+
+- [x] list_comments marca comentário × evento (`kind`), aplica o canal na consulta pelo papel de quem chama e declara os canais lidos; post_comment virou ação confirmada (destino, canal, quem lê e texto na confirmação) e grava sempre pela função protegida — uma confirmação, um comentário; delete_comment recusa evento do histórico e devolve só o item afetado. Sem migração.
+- [x] Banco local isolado: 74 conferências, 0 falhas em 9 rodadas (docs/mcp/MCP-30-log-local.txt); 27 testes novos, 1.428 no projeto; MCP-17 103/0, MCP-18 62/0, matriz MCP-20 812/0, MCP-27 41/0, MCP-29 46/0.
+- [ ] Configurar a chave privada SOMA_MCP_CONFIRMATION_SECRET (não está nos segredos do projeto): sem ela, depois de publicado, post_comment e as outras 12 ações sensíveis respondem UNSUPPORTED. Responsável a definir.
+- [ ] MCP-30 no servidor publicado — após publicação autorizada, repetir a matriz de canais e o ciclo publicar/repetir/excluir com contas de teste; não exercitado.
+- [ ] Decisão do Kelven: padrão de list_comments (hoje comentários e eventos, marcados) e canal padrão de post_comment (hoje Geral, declarado na confirmação).
+- [ ] Decisão do Kelven: levar ao MCP a regra da tela que esconde o canal Geral em demanda só de internos, e o aviso aos participantes a cada mensagem.
+
 ## MCP-29 — gravações de subtarefas (29/12/2026)
 
 - [x] create_subtask lê a demanda, limpa o título (em branco é recusado) e grava a posição "último + 1"; toggle_subtask é estado desejado e não grava em repetição; update_subtask troca só o título; delete_subtask devolve o item excluído e a demanda, e a repetição responde NOT_FOUND. Sem migração.
@@ -487,5 +496,5 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [x] MCP-19 (código) — validação do token explícita e mais estrita na camada HTTP, conferência de identidade em todas as ferramentas, cliente de dados só com token verificado. Ambiente isolado: 29 testes (credencial adequada 200, inválida/expirada 401, escopo insuficiente 403 com configuração de teste). Evidências em docs/mcp/MCP-19-identidade-e-limites-do-token.md.
 - [x] MCP-19 conferências com token real (29/12/2026) — conta de teste, fluxo de autorização completo, servidor publicado e código atual: 23 conferências, 0 falhas; token traz role authenticated, client_id e escopos de identidade. Roteiros locais repetidos: paginação 103/0, idempotência 61/0. Falta: token real expirado, tela de consentimento no site publicado, lista de clientes na função publicada, homologação por jornada. O servidor publicado já estava na revisão 407f7bdd.
 - [ ] MCP-19 configuração externa (responsável técnico a definir) — destinatário próprio do MCP e escopo próprio do MCP dependem do emissor; lista de clientes permitidos (SOMA_MCP_ALLOWED_CLIENTS) desligada, falta alguém informar os IDs.
-- [ ] MCP-30 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
+- [ ] MCP-31 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.
 

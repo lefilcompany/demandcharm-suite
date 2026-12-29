@@ -24,6 +24,10 @@ import { stable } from "./pagination";
 import { runtimeEnv } from "./env";
 import { permissionFor, type Locator, type McpRule, type Permission } from "../permissions";
 import { MEMBERSHIP_TOOLS, membershipOutcome, type BoardRole, type MembershipTool } from "../tools/boards/membership";
+import {
+  AUDIENCE, BLANK_CONTENT, CHANNEL_CONFLICT, CHANNEL_LABEL, COMMENT_TYPE, INTERNAL_DENIED, channelAccess, cleanContent, requestedChannel,
+  type Channel,
+} from "../tools/comments/channels";
 
 type Result = { content?: unknown; structuredContent?: Record<string, unknown>; isError?: boolean };
 type Args = Record<string, unknown>;
@@ -102,10 +106,15 @@ const LOCATORS: Record<Locator, (client: Db, args: Args, userId: string) => Prom
     return { target: { ...demand.target, kind: "a subtarefa", id: data.id, label: `${clip(data.title)} (demanda: ${demand.target.label})` } };
   },
   comment: async (client, args) => {
-    const { data, error } = await client.from("demand_interactions").select("id, user_id, demand_id, content, created_at").eq("id", String(args.comment_id)).maybeSingle();
+    const { data, error } = await client.from("demand_interactions").select("id, user_id, demand_id, content, interaction_type, channel, created_at").eq("id", String(args.comment_id)).maybeSingle();
     if (error) return { response: fromPgError(error) };
     if (!data) return { response: noEffect("o comentário") };
-    return { target: { kind: "o comentário", id: data.id, label: clip(data.content, 60), boardId: null, teamId: null, demandId: data.demand_id, createdBy: data.user_id, ownerId: data.user_id } };
+    // MCP-30: a tabela também guarda eventos do histórico; esta ferramenta só alcança comentários.
+    if (data.interaction_type !== COMMENT_TYPE) {
+      return { response: err("VALIDATION", "Este registro é um evento do histórico da demanda, não um comentário. Eventos não são excluídos por aqui. Nada foi excluído.") };
+    }
+    const channel = CHANNEL_LABEL[data.channel as Channel] ?? data.channel;
+    return { target: { kind: "o comentário", id: data.id, label: `${clip(data.content, 60) || "(sem texto)"} · canal ${channel}`, boardId: null, teamId: null, demandId: data.demand_id, createdBy: data.user_id, ownerId: data.user_id } };
   },
   attachment: async (client, args) => {
     const { data, error } = await client.from("demand_attachments").select("id, file_name, uploaded_by, demand_id").eq("id", String(args.attachment_id)).maybeSingle();
@@ -240,7 +249,7 @@ export const CONFIRMATION_SECRET_ENV = "SOMA_MCP_CONFIRMATION_SECRET";
 const ROLE_LABEL: Record<string, string> = { admin: "administrador", moderator: "coordenador", executor: "agente", requester: "solicitante" };
 const roleName = (r: unknown) => ROLE_LABEL[String(r)] ?? String(r);
 
-type Reach = { text: string; reversible: boolean };
+type Reach = { text: string; reversible: boolean; /** O que a pessoa precisa ver antes de confirmar, em campos (destino, audiência, texto). */ details?: Record<string, unknown> };
 /** Alcance de cada ação sensível, em palavras, a partir dos argumentos e do alvo lido. */
 const REACH: Record<string, (args: Args, t: Target) => Reach> = {
   archive_demand: () => ({ text: "A demanda vai para a lixeira e sai das telas ativas; pode ser restaurada por 30 dias.", reversible: true }),
@@ -248,7 +257,19 @@ const REACH: Record<string, (args: Args, t: Target) => Reach> = {
     ? { text: "Exclusão DEFINITIVA da demanda que está na lixeira, com subtarefas, comentários e anexos. Não pode ser desfeita.", reversible: false }
     : { text: "A demanda vai para a lixeira e sai das telas ativas; pode ser restaurada por 30 dias.", reversible: true },
   delete_subtask: () => ({ text: "A subtarefa é apagada da demanda. Não pode ser desfeita.", reversible: false }),
-  delete_comment: () => ({ text: "O comentário é apagado da conversa da demanda. Não pode ser desfeito.", reversible: false }),
+  post_comment: (a, t) => {
+    const { channel, defaulted } = requestedChannel(a) ?? { channel: "general" as Channel, defaulted: true };
+    const content = cleanContent(a.content);
+    return {
+      text: `Publica um comentário no canal ${CHANNEL_LABEL[channel]} da demanda${defaulted ? " (canal não informado: vale o Geral)" : ""}. Quem lê: ${AUDIENCE[channel]} Texto: "${clip(content, 300)}"`,
+      reversible: true,
+      details: {
+        destination: { demand_id: t.id, demand_title: t.label, board_id: t.boardId },
+        channel, channel_label: CHANNEL_LABEL[channel], channel_defaulted: defaulted, audience: AUDIENCE[channel], content,
+      },
+    };
+  },
+  delete_comment: () => ({ text: "O comentário é apagado da conversa da demanda; eventos do histórico e as outras mensagens não mudam. Anexos enviados com ele continuam na demanda. Não pode ser desfeito.", reversible: false }),
   delete_attachment: () => ({ text: "O arquivo e o registro do anexo são apagados. Não pode ser desfeito.", reversible: false }),
   delete_template: () => ({ text: "O modelo é apagado para toda a equipe. Não pode ser desfeito.", reversible: false }),
   delete_recurring: () => ({ text: "A recorrência é apagada e deixa de gerar demandas; as já criadas ficam. Não pode ser desfeito.", reversible: false }),
@@ -333,6 +354,7 @@ function confirmationRequired(tool: string, target: Target, reach: Reach, issued
         target: { type: target.kind, id: target.id, label: target.label, ...(target.member ? { member_user_id: target.member.userId, member_name: target.member.name } : {}) },
         reach: reach.text,
         reversible: reach.reversible,
+        ...(reach.details ? { details: reach.details } : {}),
       },
     },
   };
@@ -369,6 +391,10 @@ export async function authorize(name: string, permission: Permission, args: Args
   if (name === "create_demand_share_token" && args.confirm_public_access !== true) {
     return err("VALIDATION", "Confirme o alcance público com confirm_public_access: true. Nenhum link foi criado.");
   }
+  if (name === "post_comment") {
+    if (!cleanContent(args.content)) return err("VALIDATION", BLANK_CONTENT);
+    if (!requestedChannel(args)) return err("VALIDATION", CHANNEL_CONFLICT);
+  }
   const needsTarget = permission.locate !== undefined;
   if (!needsTarget) return null;
   const client = sb(ctx);
@@ -384,6 +410,16 @@ export async function authorize(name: string, permission: Permission, args: Args
   if (MEMBERSHIP_TOOLS.includes(name)) {
     const outcome = await membershipOutcome(name as MembershipTool, client, args as { board_id: string; user_id: string; role?: BoardRole });
     if ("response" in outcome) return outcome.response;
+  }
+
+  // MCP-30: destino e canal são conferidos antes de pedir a confirmação — a pessoa só confirma o que pode acontecer.
+  if (name === "post_comment") {
+    if (target.archived) return err("VALIDATION", "A demanda está na lixeira e não recebe comentários. Nada foi publicado.", { recovery: ["Restaurar a demanda pela Lixeira do quadro, na tela do SoMA+, e repetir a chamada"] });
+    if (requestedChannel(args)?.channel === "internal") {
+      const access = await channelAccess(client, target.boardId, userId);
+      if ("response" in access) return access.response;
+      if (!access.internal) return denied(INTERNAL_DENIED);
+    }
   }
 
   // Regra do produto: demanda entregue não é editada nem enviada à lixeira, por nenhum papel.
@@ -407,6 +443,19 @@ export async function authorize(name: string, permission: Permission, args: Args
   return null;
 }
 
+/** Código de confirmação que autorizou esta chamada (só existe depois de conferido). */
+const CONFIRMED = new WeakMap<object, string>();
+/**
+ * Identificador estável da intenção confirmada: a mesma confirmação, repetida, é a mesma intenção.
+ * Sai de um resumo do código — o código em si nunca é gravado.
+ */
+export async function confirmedIntent(ctx: ToolContext): Promise<string | null> {
+  const token = CONFIRMED.get(ctx);
+  if (!token) return null;
+  const digest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)));
+  return `confirmed-${Array.from(digest.slice(0, 20), (b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
 type AnyTool = { name: string; description?: string; inputSchema?: Record<string, unknown>; handler: (...args: any[]) => any };
 
 /** Envolve o handler; a decisão é tomada a cada chamada, com o alvo lido naquele momento. */
@@ -418,6 +467,7 @@ export function withPermission<T extends AnyTool>(tool: T): T {
     const { confirmation_token, ...args } = (input ?? {}) as Args;
     const refusal = await authorize(tool.name, permission, args, confirmation_token, ctx);
     if (refusal) return refusal;
+    if (permission.confirm && typeof confirmation_token === "string") CONFIRMED.set(ctx, confirmation_token);
     const result = await original(permission.confirm ? args : input, ctx, ...rest);
     // Marca própria, fora de `warnings`: um aviso continua significando que algo saiu diferente do pedido.
     if (permission.userContent && result?.structuredContent && result.isError !== true && result.structuredContent.success !== false) {

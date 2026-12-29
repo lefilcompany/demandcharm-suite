@@ -19,7 +19,7 @@ export function fakeRow(overrides: Record<string, unknown> = {}) {
   return {
     id: ID, user_id: USER, created_by: USER, uploaded_by: USER, board_id: ID, team_id: ID, demand_id: ID,
     status_id: ID, service_id: ID, parent_demand_id: null, title: "Demanda fictícia", name: "Registro fictício",
-    role: "admin", status: "pending", archived: false, archived_at: null, is_active: true, read: false,
+    role: "admin", status: "pending", interaction_type: "comment", channel: "general", archived: false, archived_at: null, is_active: true, read: false,
     due_date: "2099-01-01", original_due_date: "2099-01-01", delivered_at: null, expires_at: null,
     file_path: "pasta/arquivo.txt", file_name: "arquivo.txt", position: 1, duration_seconds: 10,
     started_at: "2099-01-01T10:00:00Z", ended_at: null, completed: false, is_primary: true, auto_join_board: false,

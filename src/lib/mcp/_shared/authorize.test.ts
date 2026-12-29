@@ -43,6 +43,11 @@ function world(w: World = {}) {
         if (eq("user_id") === (w.me ?? ME)) return one(w.role ? { role: w.role, user_id: w.me ?? ME } : null);
         return one(w.memberRole ? { role: w.memberRole, user_id: eq("user_id") } : null);
       }
+      // MCP-30: a publicação de comentário grava pela função protegida, que devolve a linha criada
+      if (target === "rpc/mcp_idempotent_write") {
+        const sent = (call.steps.find((s) => s[0] === "args")?.[1] as any)?.p_args?.row ?? {};
+        return { data: { replayed: false, result: { row: { id: uid(99), ...sent, user_id: w.me ?? ME, created_at: "2099-01-01T10:00:00Z" } } }, error: null };
+      }
       if (target === "team_members") return one(w.teamMember === false ? null : { role: "executor" });
       if (target === "demand_assignees" && !write) return one(w.assignee ? { user_id: ME } : null);
       // MCP-28: as duas pontas de uma dependência são lidas de uma vez, e a ligação ainda não existe
@@ -57,7 +62,7 @@ function world(w: World = {}) {
       if (w.rows && target in w.rows && !write) return one(w.rows[target]);
       return one({ id: eq("id") ?? uid(99), user_id: ME, uploaded_by: ME, created_by: ME, demand_id: D1, board_id: BOARD, team_id: TEAM,
         title: "Registro fictício", name: "Registro fictício", content: "Texto fictício", file_name: "arquivo.txt", file_path: "pasta/arquivo.txt",
-        role: "executor", archived: false, completed: false, is_active: true, expires_at: null, auto_join_board: false, created_at: "2099-01-01T10:00:00Z",
+        role: "executor", interaction_type: "comment", channel: "general", archived: false, completed: false, is_active: true, expires_at: null, auto_join_board: false, created_at: "2099-01-01T10:00:00Z",
         object_exists: false, other_references: 0 });
     };
     const builder: any = new Proxy({}, {
@@ -211,7 +216,7 @@ describe("MCP-20 — papel por operação: a recusa sai antes de qualquer grava�
 
   it("só o autor exclui comentário e só quem enviou exclui anexo: os demais nem recebem pedido de confirmação", async () => {
     for (const [name, args, table] of [["delete_comment", { comment_id: uid(80) }, "demand_interactions"], ["delete_attachment", { attachment_id: uid(81) }, "demand_attachments"]] as const) {
-      const w = world({ role: "admin", rows: { [table]: { id: uid(80), user_id: OTHER, uploaded_by: OTHER, demand_id: D1, content: "Texto", file_name: "a.txt" } } });
+      const w = world({ role: "admin", rows: { [table]: { id: uid(80), user_id: OTHER, uploaded_by: OTHER, demand_id: D1, content: "Texto", file_name: "a.txt", interaction_type: "comment", channel: "general" } } });
       const r = await call(name, args);
       expect(sc(r).domain_code, name).toBe("PERMISSION_DENIED");
       expect(sc(r).confirmation).toBeUndefined();
@@ -219,20 +224,26 @@ describe("MCP-20 — papel por operação: a recusa sai antes de qualquer grava�
     }
   });
 
-  it("comentário comum usa o canal general do banco; interno usa internal", async () => {
+  it("comentário comum usa o canal general do banco; interno usa internal (MCP-30: depois da confirmação, pela função protegida)", async () => {
     for (const internal of [false, true]) {
       const w = world({ role: "executor" });
-      await call("post_comment", { demand_id: D1, content: "Texto", internal });
-      const insert = w.calls.find((c) => c.target === "demand_interactions")?.steps.find((s) => s[0] === "insert")?.[1];
-      expect(insert).toMatchObject({ channel: internal ? "internal" : "general", user_id: ME });
+      const first = await call("post_comment", { demand_id: D1, content: "Texto", internal });
+      expect(sc(first).domain_code).toBe("CONFIRMATION_REQUIRED");
+      expect(w.writes()).toEqual([]);
+      const done = await call("post_comment", { demand_id: D1, content: "Texto", internal, confirmation_token: sc(first).confirmation.token });
+      expect(done.isError, JSON.stringify(sc(done))).toBeFalsy();
+      const sent = (w.calls.find((c) => c.target === "rpc/mcp_idempotent_write")?.steps.find((s) => s[0] === "args")?.[1] as any).p_args.row;
+      expect(sent).toMatchObject({ channel: internal ? "internal" : "general", interaction_type: "comment" });
+      // a autoria nunca vai na linha: a função do banco impõe a conta do token
+      expect(sent.user_id).toBeUndefined();
     }
   });
 
   it("leituras e escritas só com identidade não ganham consulta extra", async () => {
     const w = world({ role: "requester" });
     await call("list_demands", { board_id: BOARD });
-    await call("post_comment", { demand_id: D1, content: "Comentário" });
-    expect(w.calls.map((c) => c.target)).toEqual(["demands", "demand_interactions"]);
+    await call("list_subtasks", { demand_id: D1 });
+    expect(w.calls.map((c) => c.target)).toEqual(["demands", "demand_subtasks"]);
   });
 });
 
@@ -393,6 +404,7 @@ describe("MCP-20 — texto de nota ou comentário não inicia exclusão, compart
       create_demand_share_token: { demand_id: D1, confirm_public_access: true, expires_in: "never", auto_join_board: true, confirm_auto_join: true },
       add_board_member: { board_id: BOARD, user_id: MEMBER, role: "admin" }, update_board_member_role: { board_id: BOARD, user_id: MEMBER, role: "admin" },
       remove_board_member: { board_id: BOARD, user_id: MEMBER },
+      post_comment: { demand_id: D1, content: "Texto fictício" }, // MCP-30
     };
     expect(Object.keys(samples).sort()).toEqual([...CONFIRMED_TOOLS].sort());
     for (const [name, args] of Object.entries(samples)) {

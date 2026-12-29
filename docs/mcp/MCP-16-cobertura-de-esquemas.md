@@ -2,14 +2,14 @@
 |---|---|---|
 | alteração | 18 | 32 |
 | ação | 5 | 5 |
-| criação | 18 | 24 |
+| criação | 18 | 23 |
 | exclusão | 9 | 11 |
 | indisponível | 4 | 0 |
 | leitura | 20 | 20 |
 | lista | 3 | 3 |
 | página | 19 | 19 |
 | resumo | 5 | 5 |
-| **Total** | **101 de 101** | **119** |
+| **Total** | **101 de 101** | **118** |
 
 | Ferramenta | Família | Chaves próprias (além do envelope) | Respostas de sucesso |
 |---|---|---|---|
@@ -54,9 +54,9 @@
 | toggle_subtask | alteração | success, operation, effect, subtask | 3 |
 | update_subtask | alteração | success, operation, effect, subtask | 2 |
 | delete_subtask | exclusão | success, operation, deleted_id, effect, subtask, demand_id, deleted_count | 1 |
-| list_comments | página | comments, count, returned_count, limit, has_more, next_cursor, total_count | 1 |
-| post_comment | criação | success, operation, comment, idempotency | 2 |
-| delete_comment | exclusão | success, operation, deleted_id, effect | 1 |
+| list_comments | página | comments, count, returned_count, limit, has_more, next_cursor, total_count, channels, kind | 1 |
+| post_comment | criação | success, operation, comment, destination, channel, audience, intent, idempotency | 1 |
+| delete_comment | exclusão | success, operation, deleted_id, effect, comment, demand_id, deleted_count, attachments_kept | 1 |
 | list_attachments | página | attachments, count, returned_count, limit, has_more, next_cursor, total_count | 1 |
 | get_attachment_url | leitura | url, file_name, expires_in | 1 |
 | delete_attachment | exclusão | success, operation, deleted_id, effect, steps, resumed, attachment | 1 |

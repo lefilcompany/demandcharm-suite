@@ -19,6 +19,7 @@ const API = process.env.MCP17_URL!, PG = process.env.MCP17_PG!;
 if (!/^http:\/\/127\.0\.0\.1:/.test(API ?? "") || !/@127\.0\.0\.1:/.test(PG ?? "")) throw new Error("Este teste só roda contra o ambiente local (127.0.0.1).");
 process.env.SUPABASE_URL = "http://mcp17.local";
 process.env.SUPABASE_PUBLISHABLE_KEY = "chave-local";
+process.env.SOMA_MCP_CONFIRMATION_SECRET = "chave-sintetica-local-com-mais-de-32-caracteres"; // MCP-30: post_comment é ação confirmada
 process.env.SOMA_MCP_RELEASED_TOOLS = "create_demand"; // só neste ambiente local: a função da MCP-09 está instalada aqui
 const realFetch = globalThis.fetch;
 globalThis.fetch = ((input: any, init?: any) => {
@@ -34,12 +35,24 @@ const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}
 const A1 = U(1), A2 = U(2), B1 = U(3), AB = U(4);
 const TEAM_A = U(10), TEAM_B = U(11), BOARD_A = U(20), BOARD_B = U(21), ST_IN = U(31), ST_DOING = U(32), ST_DONE = U(33), DEMAND_A = U(40), DEMAND_B = U(41);
 const b64 = (s: string) => Buffer.from(s).toString("base64url");
+/** Uma sessão por conta: o código de confirmação é preso à sessão. */
+const sessions = new Map<string, string>();
 const jwt = (sub: string) => {
+  if (!sessions.has(sub)) sessions.set(sub, newJwt(sub));
+  return sessions.get(sub)!;
+};
+const newJwt = (sub: string) => {
   const body = `${b64(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64(JSON.stringify({ role: "authenticated", sub, exp: Math.floor(Date.now() / 1000) + 3600 }))}`;
   return `${body}.${createHmac("sha256", "segredo-local-de-teste-com-mais-de-32-caracteres").update(body).digest("base64url")}`;
 };
 const ctxOf = (id: string) => ({ isAuthenticated: () => true, getUserId: () => id, getToken: () => jwt(id), getClientId: () => 'cliente-de-teste', getClaims: () => ({ role: 'authenticated' }) });
-const call = async (user: string, name: string, input: Record<string, unknown>) => (tools.get(name) as any).handler(input, ctxOf(user));
+/** MCP-30: quando a ferramenta pede confirmação (post_comment), a chamada é repetida com o código, como a pessoa confirmando. */
+const call = async (user: string, name: string, input: Record<string, unknown>) => {
+  const first = await (tools.get(name) as any).handler(input, ctxOf(user));
+  const token = first?.structuredContent?.confirmation?.token;
+  if (first?.structuredContent?.domain_code !== "CONFIRMATION_REQUIRED" || !token) return first;
+  return (tools.get(name) as any).handler({ ...input, confirmation_token: token }, ctxOf(user));
+};
 const direct = (user: string) => createClient("http://mcp17.local", "chave-local", { global: { headers: { Authorization: `Bearer ${jwt(user)}` } }, auth: { persistSession: false } });
 const sql = (q: string) => execFileSync("psql", ["-q", "-At", "-v", "ON_ERROR_STOP=1", PG, "-c", q], { encoding: "utf8", env: { PATH: process.env.PATH!, PGSSLMODE: "disable" } }).trim();
 const n = (q: string) => Number(sql(`select count(*) from ${q}`));
@@ -200,6 +213,16 @@ section("6. Efeito e registro na mesma transação");
 section("7. Clientes sem chave");
 for (const op of OPS) {
   const before = n(`${op.table} where ${op.where}`);
+  if (op.tool === "post_comment") {
+    // MCP-30: sem chave, a publicação é identificada pela confirmação — duas confirmações distintas são duas intenções.
+    const one = await call(A1, op.tool, op.input);
+    await new Promise((r) => setTimeout(r, 1100)); // o código de confirmação muda a cada segundo
+    const two = await call(A1, op.tool, op.input);
+    check("post_comment | sem chave: cada confirmação é uma intenção (2 confirmações = 2 comentários), protegida contra a repetição dela mesma, e a resposta avisa",
+      code(one) === "OK" && code(two) === "OK" && sc(one).comment.id !== sc(two).comment.id && n(`${op.table} where ${op.where}`) - before === 2
+      && sc(one).intent === "confirmation" && sc(one).idempotency?.protected === true && sc(one).warnings.some((w: string) => /idempotency_key/.test(w)));
+    continue;
+  }
   const one = await call(A1, op.tool, op.input); const two = await call(A1, op.tool, op.input);
   const s = sc(one);
   check(`${op.tool} | sem chave grava como antes (2 chamadas = 2 efeitos) e a resposta avisa que não há proteção`,
@@ -231,7 +254,10 @@ section("9. Banco sem a migração instalada");
   const withKey = await call(A1, "post_comment", { demand_id: DEMAND_A, content: "MCP18 sem migração", idempotency_key: "sem-migracao-0001" });
   check("com chave: UNSUPPORTED e nada gravado (nunca grava sem a proteção pedida)", code(withKey) === "UNSUPPORTED" && sc(withKey).retryable === false && n(`demand_interactions where demand_id='${DEMAND_A}'`) === before, sc(withKey).detail);
   const noKey = await call(A1, "post_comment", { demand_id: DEMAND_A, content: "MCP18 sem migração" });
-  check("sem chave: o comando continua funcionando como hoje", code(noKey) === "OK" && n(`demand_interactions where demand_id='${DEMAND_A}'`) === before + 1);
+  check("post_comment sem chave (MCP-30: a confirmação identifica a publicação, pela mesma função): UNSUPPORTED e nada gravado", code(noKey) === "UNSUPPORTED" && n(`demand_interactions where demand_id='${DEMAND_A}'`) === before);
+  const itemsBefore = n(`demand_subtasks where demand_id='${DEMAND_A}'`);
+  const subNoKey = await call(A1, "create_subtask", { demand_id: DEMAND_A, title: "MCP18 sem migração item" });
+  check("sem chave, os comandos sem confirmação continuam funcionando como hoje (create_subtask)", code(subNoKey) === "OK" && n(`demand_subtasks where demand_id='${DEMAND_A}'`) === itemsBefore + 1);
   const comp = await call(A1, "create_demand_with_subdemands", { parent: { board_id: BOARD_A, title: "MCP18 sem migração composta" }, subdemands: [{ title: "MCP18 sem migração sub" }] });
   check("criação composta sem chave e sem origem: funciona pela função do aplicativo, com equipe e etapa do quadro", code(comp) === "OK" && n(`demands where title like 'MCP18 sem migração%' and team_id = '${TEAM_A}' and status_id = '${ST_IN}'`) === 2);
   const compOrigin = await call(A1, "create_demand_with_subdemands", { parent: { board_id: BOARD_A, title: "MCP18 sem migração origem" }, aeiou_origin: ORIGIN });

@@ -254,9 +254,26 @@ export const OUTPUT_CONTRACTS: Readonly<Record<string, OutputContract>> = {
   }),
 
   // ---- comentários
-  list_comments: pageOf("comments"),
-  post_comment: created({ comment: row, idempotency }),
-  delete_comment: deleted(),
+  list_comments: pageOf("comments", {
+    channels: z.object({
+      requested: z.enum(["general", "internal"]).nullable().describe("Channel asked for; null = every channel this account can read."),
+      included: z.array(z.enum(["general", "internal"])).describe("Channels this page was read from."),
+      internal_access: bool.describe("Whether this account takes part in the internal channel of the demand's board."),
+    }),
+    kind: z.enum(["all", "comments", "events"]).describe("Which records were listed."),
+  }),
+  post_comment: created({
+    comment: record.describe("The comment as stored (id, demand_id, user_id, content, interaction_type, channel, created_at)."),
+    destination: z.object({ demand_id: str, demand_title: nstr, board_id: nstr }),
+    channel: z.enum(["general", "internal"]), audience: str.describe("Who can read the comment."),
+    intent: z.enum(["idempotency_key", "confirmation"]).describe("What identifies this publication when the call is repeated."),
+    idempotency,
+  }),
+  delete_comment: deleted({
+    comment: record.describe("The deleted comment as it was (id, demand_id, channel, interaction_type, created_at); never its text."),
+    demand_id: str, deleted_count: z.literal(1),
+    attachments_kept: num.int().nonnegative().describe("Files sent with the comment; they stay on the demand."),
+  }),
 
   // ---- anexos
   list_attachments: pageOf("attachments"),

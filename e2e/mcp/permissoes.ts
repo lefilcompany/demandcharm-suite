@@ -9,7 +9,8 @@
  * Antes e depois de cada chamada, o estado local completo é lido pelo administrador do banco de teste: toda recusa
  * precisa deixar o estado idêntico.
  *
- * Uso (na raiz do projeto), após subir as fixtures permissoes-* e executar permissoes-seed.ts:
+ * Uso (na raiz do projeto), após subir as fixtures permissoes-* mais docs/mcp/sql/MCP-18-idempotencia-de-gravacoes.sql
+ * (MCP-30: post_comment grava pela função protegida) e executar permissoes-seed.ts:
  *   MCP17_URL=http://127.0.0.1:55480 MCP17_PG=postgresql://postgres@127.0.0.1:55432/mcp17 bun e2e/mcp/permissoes.ts /tmp/mcp20-local.json
  * ambiente.json (fora do repositório): { teamA, teamB, boardA, boardB,
  *   users: { adminA, moderatorA, executorA, requesterA, extraA, adminB, requesterB: { id, token } } }

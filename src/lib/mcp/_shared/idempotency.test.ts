@@ -4,7 +4,7 @@ import mcp from "../index";
 import { IDEMPOTENT_OPERATIONS, NO_KEY_WARNING, RETENTION_DAYS, idempotentWrite, requestHash, writeError, zIdempotencyKey } from "./idempotency";
 import { ERROR_CODES } from "./envelope";
 import { sb } from "./supabase";
-import { fakeBackend, fakeCtx, ID } from "../test-support/fake-backend";
+import { callConfirmed, fakeBackend, fakeCtx, ID } from "../test-support/fake-backend";
 
 vi.mock("./supabase", () => ({ sb: vi.fn() }));
 
@@ -19,7 +19,7 @@ function fakeDb(answer: (args: any) => { data?: unknown; error?: unknown }) {
   return { calls, client: { rpc: (fn: string, args: any) => { calls.push({ fn, args }); return Promise.resolve({ data: null, error: null, ...answer(args) }); } } as any };
 }
 
-beforeEach(() => { vi.spyOn(console, "error").mockImplementation(() => {}); process.env.SOMA_MCP_RELEASED_TOOLS = "create_demand"; });
+beforeEach(() => { vi.spyOn(console, "error").mockImplementation(() => {}); process.env.SOMA_MCP_RELEASED_TOOLS = "create_demand"; process.env.SOMA_MCP_CONFIRMATION_SECRET = "chave-sintetica-local-com-mais-de-32-caracteres"; });
 
 describe("MCP-18 — impressão digital do pedido", () => {
   const base = { demand_id: ID, content: "Texto", internal: false };
@@ -120,6 +120,9 @@ describe("MCP-18 — comandos protegidos", () => {
   const writes = (calls: Array<[string, ...unknown[]]>) => calls.filter(([c]) => /\.(insert|update|upsert|delete)$/.test(c) || (/^rpc:/.test(c) && !/^rpc:(is|can|has)_/.test(c))).map(([c]) => c);
   /** MCP-22: create_board passa pela função protegida também sem chave (fila por nome na equipe). */
   const ALWAYS_PROTECTED_PATH = ["create_board"];
+  /** MCP-30: post_comment é ação confirmada e sempre identificada — sem chave, a intenção é a própria confirmação. */
+  const INTENT_FROM_CONFIRMATION = ["post_comment"];
+  const run = (name: string, input: Record<string, unknown>) => callConfirmed(tools.get(name), input, fakeCtx);
 
   it("inventário: os comandos protegidos aceitam idempotency_key opcional e publicam o estado da proteção", () => {
     expect([...IDEMPOTENT_OPERATIONS].sort()).toEqual(Object.keys(inputs).sort());
@@ -138,7 +141,7 @@ describe("MCP-18 — comandos protegidos", () => {
         ? { data: { replayed: true, result: { row: { id: ID, demand_id: ID }, demand: { id: ID }, board: { id: ID }, assignees: [], parent_id: ID, subdemand_ids: [] }, recorded_at: "2026-12-28T10:00:00Z", expires_at: "2027-01-04T10:00:00Z" }, error: null }
         : undefined);
       vi.mocked(sb).mockReturnValue(backend.client);
-      const r = await tools.get(name).handler({ ...inputs[name], idempotency_key: KEY }, fakeCtx);
+      const r = await run(name, { ...inputs[name], idempotency_key: KEY });
       expect(r.isError, JSON.stringify(sc(r))).toBeFalsy();
       expect(writes(backend.calls)).toEqual(["rpc:mcp_idempotent_write"]);
       const call = backend.calls.find(([c]) => c === "rpc:mcp_idempotent_write")![1] as any;
@@ -155,12 +158,23 @@ describe("MCP-18 — comandos protegidos", () => {
       const backend = fakeBackend((target) => target === "rpc/mcp_idempotent_write"
         ? { data: null, error: { code: "P0001", message: "IDEMPOTENCY_CONFLICT: a chave já foi usada com outro conteúdo" } } : undefined);
       vi.mocked(sb).mockReturnValue(backend.client);
-      const r = await tools.get(name).handler({ ...inputs[name], idempotency_key: KEY }, fakeCtx);
+      const r = await run(name, { ...inputs[name], idempotency_key: KEY });
       expect(sc(r)).toMatchObject({ domain_code: "CONFLICT", retryable: false });
       expect(writes(backend.calls)).toEqual(["rpc:mcp_idempotent_write"]);
     });
 
-    it(`${name} sem chave: ${ALWAYS_PROTECTED_PATH.includes(name) ? "passa pela função transacional sem registrar chave" : "grava pelo caminho de antes"} e avisa que não há proteção`, async () => {
+    it(`${name} sem chave: ${INTENT_FROM_CONFIRMATION.includes(name) ? "a confirmação identifica a publicação; título antigo:" : ""} ${ALWAYS_PROTECTED_PATH.includes(name) ? "passa pela função transacional sem registrar chave" : "grava pelo caminho de antes"} e avisa que não há proteção`, async () => {
+      if (INTENT_FROM_CONFIRMATION.includes(name)) {
+        const backend = fakeBackend((target) => target === "rpc/mcp_idempotent_write" ? { data: { replayed: false, result: { row: { id: ID, demand_id: ID } }, recorded_at: "2026-12-28T10:00:00Z", expires_at: "2027-01-04T10:00:00Z" }, error: null } : undefined);
+        vi.mocked(sb).mockReturnValue(backend.client);
+        const r = await run(name, inputs[name]);
+        expect(r.isError, JSON.stringify(sc(r))).toBeFalsy();
+        expect(writes(backend.calls)).toEqual(["rpc:mcp_idempotent_write"]);
+        const sent = backend.calls.find(([c]) => c === "rpc:mcp_idempotent_write")![1] as any;
+        expect(sent.p_idempotency_key).toMatch(/^confirmed-[0-9a-f]{40}$/);
+        expect(sc(r)).toMatchObject({ intent: "confirmation", idempotency: { protected: true, replayed: false } });
+        return;
+      }
       const viaFunction = ALWAYS_PROTECTED_PATH.includes(name);
       const backend = fakeBackend(viaFunction ? (target) => target === "rpc/mcp_idempotent_write" ? { data: { replayed: false, result: { board: { id: ID } } }, error: null } : undefined : undefined);
       vi.mocked(sb).mockReturnValue(backend.client);
@@ -213,7 +227,7 @@ describe("MCP-18 — comandos protegidos", () => {
     for (const name of ["post_comment", "log_time_entry", "create_subtask"]) {
       const backend = fakeBackend((target, single) => (target === "demands" && single ? { data: null, error: null } : undefined));
       vi.mocked(sb).mockReturnValue(backend.client);
-      const r = await tools.get(name).handler({ ...inputs[name], idempotency_key: KEY }, fakeCtx);
+      const r = await run(name, { ...inputs[name], idempotency_key: KEY });
       expect(sc(r).domain_code, name).toBe("NOT_FOUND");
       expect(writes(backend.calls), name).toEqual([]);
     }
