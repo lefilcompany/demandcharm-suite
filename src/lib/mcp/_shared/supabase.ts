@@ -20,11 +20,6 @@ type PendingFunctions = {
     Args: { p_demand_id: string; p_user_id: string };
     Returns: Json;
   };
-  // MCP-23: docs/mcp/sql/MCP-23-ultimo-administrador-do-quadro.sql
-  mcp_change_board_member: {
-    Args: { p_board_id: string; p_user_id: string; p_expected_role: Database["public"]["Enums"]["team_role"]; p_new_role?: Database["public"]["Enums"]["team_role"] };
-    Returns: Json;
-  };
 };
 type Installed = keyof PendingFunctions & keyof Database["public"]["Functions"];
 /** Só compila enquanto nenhuma função pendente existe nos tipos gerados. */
