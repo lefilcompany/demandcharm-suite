@@ -395,8 +395,9 @@ Causa provável no navegador: o worker guardava TODAS as respostas do backend po
 - [ ] MCP-17 com sessão real e no servidor publicado — repetir um percurso com contas de teste (políticas por linha, ordenação de nomes acentuados) e, após publicação autorizada, com OAuth de teste, inclusive tools/list; não exercitado.
 - [ ] Projeção padrão das listas — hoje `full` (compatível); trocar para `summary` aguarda decisão do Kelven.
 - [x] MCP-18 (código) — idempotency_key por equipe, conta e operação em seis comandos (criar demanda, criar com subdemandas, solicitação, comentário, tempo, subtarefa), com efeito e registro na mesma transação, conflito para conteúdo diferente e retenção de 7 dias; origem AEIOU também nas criações compostas. Banco local isolado: 61 conferências, 0 falhas. Evidências em docs/mcp/MCP-18-escritas-sem-duplicidade.md.
-- [ ] MCP-18 (banco) — aguarda o Kelven autorizar: instalar docs/mcp/sql/MCP-18-idempotencia-de-gravacoes.sql e repetir repetição, conflito e concorrência com contas de teste. Até lá, chamadas com chave respondem UNSUPPORTED sem gravar.
-- [ ] MCP-18 sem chave — em uso: gravar e avisar; aguarda o Kelven confirmar ou pedir recusa quando houver origem AEIOU.
+- [x] MCP-18 (banco) — instalada em 29/12/2026 (drizzle/migrations/0164_mcp18_idempotent_writes.sql, idêntica a docs/mcp/sql/MCP-18-*.sql). Conferida em operação desfeita: repetição devolve o mesmo ID com uma linha só, conteúdo diferente dá conflito, conta de outra equipe e visitante são recusados; nada ficou gravado.
+- [x] MCP-18 sem chave — confirmado pelo Kelven em 29/12/2026: gravar e avisar.
+- [ ] MCP-18 no servidor publicado — concorrência real (duas chamadas simultâneas) e repetição pelo Marketing OS com OAuth de teste, após publicação autorizada; no banco do SoMA+ só a repetição em sequência foi conferida. create_demand com chave segue na trava até a MCP-09.
 - [ ] MCP-18 próxima leva — create_note, create_template, create_recurring_demand, create_project, create_board e confirm_attachment_upload ainda duplicam se repetidos.
 - [ ] Origem AEIOU em solicitações — demand_requests não tem a coluna; a demanda criada pela aprovação fica sem origem.
 - [ ] MCP-19 em diante — só quando o Kelven enviar cada issue; não avançar sozinho.

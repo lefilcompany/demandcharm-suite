@@ -24,7 +24,7 @@ Data: 28/12/2026 · Dependências conferidas: MCP-08 (efeito confirmado), MCP-15
 
 ### Clientes sem chave
 
-Decisão em uso (aguarda confirmação do Kelven): **gravar como antes e avisar**. A resposta traz `idempotency.protected: false` e um aviso em `warnings`. A origem AEIOU não é usada como chave, porque uma recomendação pode gerar várias ações legítimas, e conteúdo igual também não (dois comentários iguais são legítimos). Alternativa oferecida: recusar criações com origem AEIOU sem chave.
+Decisão confirmada pelo Kelven em 29/12/2026: **gravar como antes e avisar**. A resposta traz `idempotency.protected: false` e um aviso em `warnings`. A origem AEIOU não é usada como chave, porque uma recomendação pode gerar várias ações legítimas, e conteúdo igual também não (dois comentários iguais são legítimos). Alternativa oferecida: recusar criações com origem AEIOU sem chave.
 
 ### Banco sem a migração
 
@@ -64,7 +64,7 @@ Alterados: `tools/{demands,requests,comments,time,subtasks}/index.ts`, `contract
 
 ## 5. Migração e reversão
 
-`docs/mcp/sql/MCP-18-idempotencia-de-gravacoes.sql` — **não instalada**. Acrescenta a tabela `mcp_idempotency_keys` (cada conta só lê, grava e apaga as próprias chaves, e só grava em equipe da qual participa; sem acesso anônimo) e a função `mcp_idempotent_write`. Não altera nada existente.
+`docs/mcp/sql/MCP-18-idempotencia-de-gravacoes.sql` — **instalada em 29/12/2026** com autorização do Kelven, como `drizzle/migrations/0164_mcp18_idempotent_writes.sql` (conteúdo idêntico). Acrescenta a tabela `mcp_idempotency_keys` (cada conta só lê, grava e apaga as próprias chaves, e só grava em equipe da qual participa; sem acesso anônimo) e a função `mcp_idempotent_write`. Não altera nada existente.
 
 Reversão do banco: remover a função e a tabela (comandos no cabeçalho do arquivo). Reversão do código: desfazer o commit; por rota, a suspensão da MCP-14.
 
@@ -103,16 +103,36 @@ Resumo do banco local:
 
 | Critério | Resultado |
 |---|---|
-| Intenção simultânea ou repetida produz um efeito e devolve os mesmos IDs | Atendido no banco local; **não atendido no banco do SoMA+** (migração não instalada) |
-| Mesma chave com outro conteúdo gera conflito | Atendido no banco local |
+| Intenção simultânea ou repetida produz um efeito e devolve os mesmos IDs | Repetição: atendido no banco local e, após a instalação, no banco do SoMA+ para subtarefa (operação desfeita). Simultânea: atendido só no banco local; **não exercitado no banco do SoMA+** |
+| Mesma chave com outro conteúdo gera conflito | Atendido no banco local e no banco do SoMA+ (operação desfeita) |
 | Duas intenções da mesma recomendação têm chaves independentes | Atendido |
 | Nenhuma equipe recupera resultado de outra | Atendido no banco local, com a política da tabela de chaves ativa; as políticas reais das demais tabelas não foram exercitadas |
-| Há estratégia para clientes sem chave | Atendido (gravar e avisar), aguardando confirmação |
+| Há estratégia para clientes sem chave | Atendido (gravar e avisar), confirmado pelo Kelven em 29/12/2026 |
 
 ## 8. Pendências
 
-- Instalar a migração (pergunta aberta) e repetir repetição, conflito e concorrência com contas de teste no banco do SoMA+: as políticas por linha e os gatilhos reais de demandas, comentários, tempo, subtarefas e solicitações só existem lá. Não foi possível conferir em operação desfeita: a conexão disponível aqui não cria tabela.
+- Migração instalada em 29/12/2026 (ver "Conferência depois da instalação"). Falta no banco do SoMA+: concorrência real e os outros quatro comandos (solicitação, comentário, tempo e criação com subdemandas) com contas de teste; só a subtarefa foi exercitada lá.
 - `create_demand` e `create_demand_with_subdemands` com origem: a criação simples depende também da MCP-09.
 - Origem AEIOU em solicitações: `demand_requests` não tem a coluna; a aprovação cria a demanda sem origem. Exige coluna nova e ajuste em `approve_demand_request` — fora desta issue.
 - Próxima leva de comandos sem proteção (§3).
 - Servidor publicado e Marketing OS real: não exercitados.
+
+## Conferência depois da instalação (29/12/2026)
+
+Feita no banco do SoMA+ em uma única operação desfeita ao final, com uma subtarefa fictícia em uma demanda existente; nada ficou gravado (0 chaves e 0 subtarefas de teste conferidas depois).
+
+| Situação | Resposta |
+|---|---|
+| Primeira chamada com chave | gravou, `replayed: false` |
+| Repetição com a mesma chave e o mesmo conteúdo | `replayed: true`, mesmo ID, 1 linha |
+| Mesma chave com outro conteúdo | `IDEMPOTENCY_CONFLICT`, nada gravado |
+| Chave nova para a mesma ação | nova linha, `replayed: false` |
+| Sem chave | gravou, sem registro nem validade |
+| Operação fora da lista protegida | `VALIDATION` |
+| Conta de outra equipe, informando a equipe alheia | `NOT_FOUND`; não enxerga nenhuma chave |
+| Conta de outra equipe, informando a própria equipe e a demanda alheia | `NOT_FOUND` |
+| Visitante sem login | função e tabela recusadas (42501) |
+
+Estrutura conferida: regras por linha ligadas, 3 políticas, função com a identidade de quem chama, sem execução para visitante. Tipos gerados de novo; `mcp_idempotent_write` saiu de `PendingFunctions`.
+
+Não exercitado no banco do SoMA+: duas chamadas simultâneas (só no banco local, onde passou) e o percurso pelo servidor publicado com o Marketing OS. `create_demand` com chave continua na trava até a MCP-09.

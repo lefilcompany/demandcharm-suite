@@ -4035,6 +4035,55 @@ export type Database = {
         }
         Relationships: []
       }
+      mcp_idempotency_keys: {
+        Row: {
+          created_at: string
+          expires_at: string
+          idempotency_key: string
+          operation: string
+          request_hash: string
+          result: NonNullable<Json>
+          team_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          expires_at?: string
+          idempotency_key: string
+          operation: string
+          request_hash: string
+          result: NonNullable<Json>
+          team_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          idempotency_key?: string
+          operation?: string
+          request_hash?: string
+          result?: NonNullable<Json>
+          team_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mcp_idempotency_keys_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mcp_idempotency_keys_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       member_access_profiles: {
         Row: {
           all_projects: boolean
@@ -7746,6 +7795,16 @@ export type Database = {
           similarity: number
           title: string
         }[]
+      }
+      mcp_idempotent_write: {
+        Args: {
+          p_args: Json
+          p_idempotency_key?: string
+          p_operation: string
+          p_request_hash?: string
+          p_team_id: string
+        }
+        Returns: Json
       }
       move_board_demands_to_project: {
         Args: { _demand_ids: string[]; _project_id: string }

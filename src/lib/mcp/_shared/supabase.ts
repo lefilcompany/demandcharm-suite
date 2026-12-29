@@ -5,7 +5,7 @@ import type { Database } from "../../../integrations/supabase/types";
 type Json = Database["public"]["Tables"]["demands"]["Row"]["aeiou_origin"];
 
 /**
- * Funções preparadas em migração ainda não instalada (docs/mcp/sql/MCP-09-*.sql e MCP-18-*.sql). Os tipos gerados
+ * Funções preparadas em migração ainda não instalada (docs/mcp/sql/MCP-09-*.sql). Os tipos gerados
  * não as conhecem, então a assinatura fica declarada aqui, igual à do arquivo da migração. Quando a
  * migração for instalada e os tipos forem gerados de novo, `PendingStillPending` deixa de compilar:
  * é o aviso para apagar a entrada daqui.
@@ -17,11 +17,6 @@ type PendingFunctions = {
   };
   set_demand_responsible: {
     Args: { p_demand_id: string; p_user_id: string };
-    Returns: Json;
-  };
-  /** docs/mcp/sql/MCP-18-idempotencia-de-gravacoes.sql */
-  mcp_idempotent_write: {
-    Args: { p_team_id: string; p_operation: string; p_args: Json; p_idempotency_key?: string; p_request_hash?: string };
     Returns: Json;
   };
 };
